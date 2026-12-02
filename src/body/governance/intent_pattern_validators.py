@@ -12,8 +12,11 @@ from __future__ import annotations
 
 import ast
 import builtins
+import importlib.machinery
 import importlib.util
 import symtable
+from collections.abc import Sequence
+from pathlib import Path
 
 from mind.governance.violation_report import ViolationReport
 from shared.logger import getLogger
@@ -298,7 +301,10 @@ class PatternValidators:
     @classmethod
     # ID: 2781e0e8-0fff-4764-8c11-b6cfbc508a65
     def validate_test_file_pattern(
-        cls, code: str, target_path: str
+        cls,
+        code: str,
+        target_path: str,
+        source_roots: Sequence[Path] | None = None,
     ) -> list[ViolationReport]:
         """Validate generated test code for import resolution + absolute-import discipline.
 
@@ -312,7 +318,11 @@ class PatternValidators:
         Rules enforced:
         - ``code.imports.generated_must_resolve`` — every absolute ``import`` /
           ``from M import …`` must resolve to a module on the Python path.
-          ``__future__`` imports are skipped (always valid).
+          ``__future__`` imports are skipped (always valid). A module that
+          the running process cannot find still resolves when it exists under
+          one of ``source_roots`` (the source tree of the repository the code
+          is generated for): CORE runs the live release, so a module that is
+          on main but not live yet is not on its own path.
         - ``code.imports.generated_no_relative`` — relative imports
           (``from .foo import x``, ``from ..pkg import y``) are forbidden in
           generated code. Reported, and the resolve check is skipped for the
@@ -375,7 +385,7 @@ class PatternValidators:
                         )
                     )
                     continue
-                if node.module and not cls._module_resolves(node.module):
+                if node.module and not cls._module_resolves(node.module, source_roots):
                     violations.append(
                         ViolationReport(
                             rule_name=_GENERATED_RESOLVE_RULE_ID,
@@ -396,7 +406,7 @@ class PatternValidators:
             elif isinstance(node, ast.Import):
                 for alias in node.names:
                     module_name = alias.name
-                    if not cls._module_resolves(module_name):
+                    if not cls._module_resolves(module_name, source_roots):
                         violations.append(
                             ViolationReport(
                                 rule_name=_GENERATED_RESOLVE_RULE_ID,
@@ -418,18 +428,52 @@ class PatternValidators:
         return violations + tier2_violations
 
     @staticmethod
-    def _module_resolves(module_name: str) -> bool:
-        """Return True iff ``importlib.util.find_spec(module_name)`` finds a spec.
+    def _module_resolves(
+        module_name: str, source_roots: Sequence[Path] | None = None
+    ) -> bool:
+        """Return True iff the module is on this process's path or under a source root.
 
         ``find_spec`` raises on malformed names or when a parent package fails
         to import (its own broken import). Treated identically here: any
         exception means "does not resolve cleanly", which is the property the
         generated-must-resolve rule cares about.
+
+        ``find_spec`` alone sees only the code this process runs. CORE's
+        daemon runs the live release, so a module added on main after the
+        last promotion was reported unresolvable and the test generator gave
+        up on every symbol in it. *source_roots* are searched without
+        importing anything.
         """
         try:
-            return importlib.util.find_spec(module_name) is not None
+            if importlib.util.find_spec(module_name) is not None:
+                return True
         except (ModuleNotFoundError, ImportError, ValueError):
-            return False
+            pass
+        return any(
+            PatternValidators._resolves_under_root(module_name, root)
+            for root in source_roots or ()
+        )
+
+    @staticmethod
+    def _resolves_under_root(module_name: str, root: Path) -> bool:
+        """True when *module_name* names a module or package under *root*.
+
+        Walks the dotted name with ``PathFinder`` one part at a time, as the
+        import system would with *root* first on ``sys.path``; nothing is
+        imported and ``sys.modules`` is not consulted.
+        """
+        search: list[str] | None = [str(root)]
+        spec = None
+        parts = module_name.split(".")
+        for i in range(len(parts)):
+            if not search:
+                return False
+            name = ".".join(parts[: i + 1])
+            spec = importlib.machinery.PathFinder.find_spec(name, search)
+            if spec is None:
+                return False
+            search = list(spec.submodule_search_locations or [])
+        return spec is not None
 
     @classmethod
     def _load_generated_import_rule_statements(cls) -> dict[str, str]:
@@ -817,6 +861,7 @@ class PatternValidators:
         pattern_id: str,
         component_type: str,
         target_path: str = "",
+        source_roots: Sequence[Path] | None = None,
     ) -> list[ViolationReport]:
         """Dispatch to the appropriate per-pattern validator by ``pattern_id``.
 
@@ -848,4 +893,4 @@ class PatternValidators:
                 component_type,
             )
             return []
-        return validator(code, target_path)
+        return validator(code, target_path, source_roots)
