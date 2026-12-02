@@ -523,8 +523,14 @@ class IntentGuard:
         # empty list when no validator applies (issue #210). target_path is
         # forwarded so dispatched per-pattern validators receive the path
         # they expect.
+        # The repository's own source tree: a generated import of a module
+        # that is on main but not in the release this process runs must
+        # still resolve.
+        source_roots = [
+            root for root in (self.repo_path / "src", self.repo_path) if root.is_dir()
+        ]
         pattern_violations = PatternValidators.validate(
-            code, pattern_id, component_type, target_path
+            code, pattern_id, component_type, target_path, source_roots
         )
         for v in pattern_violations:
             result.add_violation(v)

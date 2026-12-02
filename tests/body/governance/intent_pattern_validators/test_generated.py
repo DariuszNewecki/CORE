@@ -21,7 +21,7 @@ def test_PatternValidators_validate() -> None:
             "path/to/target",
         )
 
-    mock_validator.assert_called_once_with("some code", "path/to/target")
+    mock_validator.assert_called_once_with("some code", "path/to/target", None)
     assert result is sentinel_violations
 
 
@@ -173,8 +173,8 @@ def test_PatternValidators_validate_test_file_pattern() -> None:
     )
 
     assert result == []
-    cls._module_resolves.assert_any_call("os")
-    cls._module_resolves.assert_any_call("sys")
+    cls._module_resolves.assert_any_call("os", None)
+    cls._module_resolves.assert_any_call("sys", None)
 
 
 # ID: 3af3c4fa-5786-40ca-b9f8-0cece89953f9

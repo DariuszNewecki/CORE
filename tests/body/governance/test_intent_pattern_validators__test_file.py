@@ -162,3 +162,63 @@ def test_dispatch_via_validate_routes_to_test_file_validator() -> None:
 
 if __name__ == "__main__":  # pragma: no cover
     pytest.main([__file__, "-v"])
+
+
+def _repo_with_module(tmp_path, dotted: str):
+    """A source tree under tmp_path/src holding the module *dotted*."""
+    src = tmp_path / "src"
+    parts = dotted.split(".")
+    pkg = src
+    for part in parts[:-1]:
+        pkg = pkg / part
+        pkg.mkdir(parents=True, exist_ok=True)
+        (pkg / "__init__.py").write_text("")
+    (pkg / f"{parts[-1]}.py").write_text("def f():\n    return 1\n")
+    return src
+
+
+# ID: 031204b3-6518-46b3-977c-665b2b53260d
+def test_module_on_main_but_not_in_running_release_resolves(tmp_path) -> None:
+    """A new submodule of an already-imported package, present only in the repo.
+
+    CORE's daemon runs the live release; a module merged to main after the
+    last promotion is not on its path. The generator gave up on every symbol
+    of mind/logic/engines/contract.py and record_contract.py this way
+    (2026-11-12 to 2026-11-14). With the repository's source tree as a root
+    the import resolves.
+    """
+    import mind.logic  # noqa: F401  (the parent package is already imported)
+
+    dotted = "mind.logic.zz_only_on_main_probe"
+    src = _repo_with_module(tmp_path, dotted)
+    code = f"from {dotted} import f\n"
+
+    without = PatternValidators.validate_test_file_pattern(code, "tests/t.py")
+    assert [v.rule_name for v in without] == ["code.imports.generated_must_resolve"]
+
+    with_roots = PatternValidators.validate_test_file_pattern(
+        code, "tests/t.py", source_roots=[src]
+    )
+    assert with_roots == []
+
+
+# ID: ed4b68fc-b497-4287-b7ea-6fcc7890083c
+def test_source_roots_do_not_hide_a_hallucinated_module(tmp_path) -> None:
+    """A module in neither the running code nor the repo stays unresolvable."""
+    src = _repo_with_module(tmp_path, "mind.logic.zz_real_probe")
+    code = "from mind.logic.zz_not_there_probe import f\nimport zz_toplevel_absent\n"
+    out = PatternValidators.validate_test_file_pattern(
+        code, "tests/t.py", source_roots=[src]
+    )
+    assert [v.rule_name for v in out] == ["code.imports.generated_must_resolve"] * 2
+
+
+# ID: 7afdf8c3-2519-482b-bda5-967fee71a16d
+def test_dispatch_forwards_source_roots(tmp_path) -> None:
+    """validate() passes source_roots to the test_file validator."""
+    dotted = "zz_new_pkg_probe.mod"
+    src = _repo_with_module(tmp_path, dotted)
+    out = PatternValidators.validate(
+        f"import {dotted}\n", "test_file", "test", "tests/t.py", [src]
+    )
+    assert out == []
