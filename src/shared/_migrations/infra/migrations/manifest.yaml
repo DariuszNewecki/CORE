@@ -116,6 +116,9 @@ migrations:
     # Applied by hand on the live database (20260722_active_finding_ROLLOUT.md)
     # before it was ledgered -- reconcilable so that database records the fact
     # instead of re-running the files (ADR-162 D6, D12 §2).
+    # Catalog only: NOT NULL on last_seen_at already rules out null rows. A
+    # row check here scanned every blackboard row at each service start
+    # (32 s at 4M rows) and pushed startup past the watchdog (#1483).
     20260722_active_finding_dedup.sql:
       reconcilable: true
       verify: >-
@@ -125,8 +128,6 @@ migrations:
            and exists (select 1 from information_schema.columns
                        where table_schema = 'core' and table_name = 'blackboard_entries'
                          and column_name = 'last_seen_at' and is_nullable = 'NO')
-           and not exists (select 1 from core.blackboard_entries t
-                           where (to_jsonb(t) ->> 'last_seen_at') is null)
     20260722_active_finding_reconcile.sql:
       reconcilable: true
       verify: >-
