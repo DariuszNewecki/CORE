@@ -311,8 +311,6 @@ def test_role() -> None:
     assert any("r2" in m for m in messages)
 
 
-
-
 # ID: 4531c1e5-4eb6-4bfb-a9f9-2fd98f03faa6
 def test_reference():
     fake_items = MagicMock(return_value=[])
@@ -336,3 +334,66 @@ def test_reference():
     fake_items.assert_called_once_with(record)
     fake_refs.assert_not_called()
     fake_finding.assert_not_called()
+
+
+
+from mind.logic.engines.publication_gate.rules import raci
+
+
+# ID: 6650a227-b03a-45a6-a9f3-fdff121ac0e9
+def test_raci():
+    raci_item = {
+        "type": "raci",
+        "reference": [{"relation": "occurrence", "to": "proc-1", "occurrence": 0}],
+        "value": {"assignment": ["A", "R"]},
+    }
+    process_item = {
+        "type": "process",
+        "reference": [{"relation": "contains", "to": "step-1", "occurrence": 0}],
+    }
+    step_item = {"type": "step"}
+
+    record = {
+        "items": {
+            "raci-1": raci_item,
+            "proc-1": process_item,
+            "step-1": step_item,
+        }
+    }
+
+    mock_finding = MagicMock(return_value="finding")
+    with (
+        patch("mind.logic.engines.publication_gate.rules._finding", mock_finding),
+        patch(
+            "mind.logic.engines.publication_gate.rules._items",
+            side_effect=lambda rec: list(rec.get("items", {}).items()),
+        ),
+        patch(
+            "mind.logic.engines.publication_gate.rules._refs",
+            side_effect=lambda item, rels: [
+                {"to": r["to"], "occurrence": r.get("occurrence")}
+                for r in item.get("reference", [])
+                if r.get("relation") in rels
+            ],
+        ),
+        patch(
+            "mind.logic.engines.publication_gate.rules._value",
+            side_effect=lambda item: item.get("value", {}),
+        ),
+        patch(
+            "mind.logic.engines.publication_gate.rules._letters",
+            side_effect=lambda assignment: list(assignment or []),
+        ),
+        patch(
+            "mind.logic.engines.publication_gate.rules._positions",
+            side_effect=lambda process, rel: [
+                (r.get("occurrence"), r["to"])
+                for r in process.get("reference", [])
+                if r.get("relation") == rel
+            ],
+        ),
+    ):
+        result = raci(record, "raci-rule", {})
+
+    assert result == []
+    mock_finding.assert_not_called()
