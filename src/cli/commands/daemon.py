@@ -744,13 +744,16 @@ async def _watchdog_pinger() -> None:
         "CORE daemon: systemd watchdog pinger started (interval=%.1fs)",
         interval_sec,
     )
+    # Ping first, then every interval: the first ping must not wait a whole
+    # interval, or a start slower than WatchdogSec - interval is killed before
+    # it ever pinged (2026-12-03 restart loop, #1483).
     while True:
-        await asyncio.sleep(interval_sec)
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
                 sock.sendto(b"WATCHDOG=1", sock_addr)
         except OSError as exc:
             logger.warning("CORE daemon: watchdog ping failed: %s", exc)
+        await asyncio.sleep(interval_sec)
 
 
 # ID: ea1f2f3a-280e-4d88-a120-4b310a2ef31f
@@ -801,6 +804,14 @@ async def _run_daemon_locked(only: str | None = None) -> None:
     from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
 
     logger.info("CORE daemon starting...")
+
+    # Systemd watchdog pinger (ADR-081; see _watchdog_pinger): started before
+    # the startup work below, which awaits the database, Qdrant and the
+    # knowledge graph and can take longer than WatchdogSec when every unit
+    # starts at once (#1483). Cancelled at shutdown below.
+    watchdog_task: asyncio.Task[None] = asyncio.create_task(
+        _watchdog_pinger(), name="watchdog_pinger"
+    )
 
     # ADR-169 D3 / ADR-030: fingerprint src/ before anything else, in every
     # process (main and --only): this is the code the process is loading. An
@@ -1183,12 +1194,6 @@ async def _run_daemon_locked(only: str | None = None) -> None:
             "(ADR-081 Step 3a) — %d worker(s) registered for attribution.",
             len(workers_by_stem),
         )
-
-    # Systemd watchdog pinger — must be started before stop_event.wait() so it
-    # keeps pinging for the full daemon lifetime (ADR-081; see _watchdog_pinger).
-    watchdog_task: asyncio.Task[None] = asyncio.create_task(
-        _watchdog_pinger(), name="watchdog_pinger"
-    )
 
     # loop is acquired above (ADR-081 Step 0); reuse it for signal handling.
     stop_event = asyncio.Event()
