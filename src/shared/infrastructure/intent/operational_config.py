@@ -216,6 +216,15 @@ class BlackboardConfig:
     # ~100 samples/24h); the ADR-082 query safety cap (2000) is rarely
     # reached in practice.
     telemetry_keep_last_per_worker: int = 100
+    # #1486: terminal heartbeats and reports older than history_ttl_days are
+    # deleted, keeping the newest row of every subject ("last heartbeat",
+    # "last run" stay answerable). history_keep_prefixes are never deleted
+    # (thesis.measures:: is the thesis record). history_batch_max caps one
+    # cycle; at ~20k new rows a day it also drains an old backlog.
+    history_ttl_days: int = 30
+    history_entry_types: tuple[str, ...] = ("heartbeat", "report")
+    history_keep_prefixes: tuple[str, ...] = ("thesis.measures::",)
+    history_batch_max: int = 20000
 
 
 @dataclass(frozen=True)
