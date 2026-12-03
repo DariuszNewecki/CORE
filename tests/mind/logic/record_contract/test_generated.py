@@ -385,3 +385,56 @@ def test_RecordFinding():
     first = RecordFinding(rule="R", message="m", blocking=False)
     second = RecordFinding(rule="R", message="m", blocking=False)
     assert first.details is not second.details
+
+
+
+from mind.logic.record_contract import verdict_to_dict
+
+
+# ID: b20ded96-2ece-47eb-b098-7826d548d713
+def test_verdict_to_dict():
+    finding = MagicMock()
+    finding.rule = "R-1"
+    finding.item = "item-1"
+    finding.message = "all good"
+    finding.blocking = True
+    finding.carried = False
+    finding.details = {"key": "value"}
+
+    part = MagicMock()
+    part.rule_id = "rule-1"
+    part.engine_id = "engine-1"
+    part.evidence_class = MagicMock()
+    part.evidence_class.value = "deterministic"
+    part.result = "pass"
+    part.findings = [finding]
+
+    verdict = MagicMock()
+    verdict.outcome = "pass"
+    verdict.evidence_class = MagicMock()
+    verdict.evidence_class.value = "deterministic"
+    verdict.record_sha256 = "abc123"
+    verdict.rule_ids = ["rule-1"]
+    verdict.parts = [part]
+
+    result = verdict_to_dict(verdict)
+
+    assert result["format"] == "record-verdict/1"
+    assert result["outcome"] == "pass"
+    assert result["evidence_class"] == "deterministic"
+    assert result["record_sha256"] == "abc123"
+    assert result["rule_ids"] == ["rule-1"]
+    assert len(result["parts"]) == 1
+    out_part = result["parts"][0]
+    assert out_part["rule_id"] == "rule-1"
+    assert out_part["engine_id"] == "engine-1"
+    assert out_part["evidence_class"] == "deterministic"
+    assert out_part["result"] == "pass"
+    assert len(out_part["findings"]) == 1
+    out_finding = out_part["findings"][0]
+    assert out_finding["rule"] == "R-1"
+    assert out_finding["item"] == "item-1"
+    assert out_finding["message"] == "all good"
+    assert out_finding["blocking"] is True
+    assert out_finding["carried"] is False
+    assert out_finding["details"] == {"key": "value"}
