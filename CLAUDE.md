@@ -26,7 +26,7 @@ src/cli/     Typer commands; Rich rendering only here
 
 ## Facts (update when they change)
 
-- PyPI: `core-runtime` 3.3.0 (2026-12-04; consumer: external plug-ins, the EQUA question engine).
+- PyPI: `core-runtime` 3.3.0 (2026-12-04; consumer: external plug-ins).
 - Latest proof run: 9 (#1053, 2026-10-30, on 3.0.0 from PyPI); gate met, no issues filed. Next run: 10.
 - Production-ready (docs/release.md): stays Beta until an independent person, not an AI
   agent, installs CORE from the README and uses it.
