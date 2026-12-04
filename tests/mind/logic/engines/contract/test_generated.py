@@ -164,7 +164,6 @@ def test_api_version_problem():
     assert core_api in problem
 
 
-
 contract = pytest.importorskip("mind.logic.engines.contract")
 engine_id_of = contract.engine_id_of
 
@@ -181,3 +180,24 @@ def test_engine_id_of():
 
     assert engine_id_of(WithId, "module_default") == "custom_engine"
     assert engine_id_of(WithoutId, "module_default") == "module_default"
+
+
+from unittest.mock import patch
+
+
+# ID: acc558e6-46f7-4b89-b8d7-00a075d5e75c
+def test_d6_problems():
+    from mind.logic.engines.contract import d6_problems
+
+    # ID: 9f9120ce-a703-4e4f-afa4-fa6e8168c51e
+    class GoodEngine:
+        engine_id = "good_engine"
+
+    with patch(
+        "mind.logic.engines.contract.required_constructor_params",
+        return_value=frozenset({"path_resolver", "llm_client"}),
+    ) as mock_params:
+        problems = d6_problems(GoodEngine, "good_engine", ["other_alias"])
+
+    assert problems == []
+    mock_params.assert_called_once_with(GoodEngine)
