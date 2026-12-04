@@ -137,6 +137,15 @@ class BlackboardShopManager(ScheduledWorker):
                 telemetry_swept,
             )
 
+        history_swept = await self._sweep_terminal_history()
+        if history_swept:
+            logger.info(
+                "BlackboardShopManager: #1486 history sweep — deleted %d "
+                "terminal heartbeat/report row(s) past %d days",
+                history_swept,
+                _CFG.history_ttl_days,
+            )
+
         delegate_swept = await self._sweep_delegate_findings_ttl()
         if delegate_swept:
             logger.info(
@@ -227,6 +236,7 @@ class BlackboardShopManager(ScheduledWorker):
                 "flagged": flagged,
                 "ttl_sweep": {
                     "telemetry_deleted": telemetry_swept,
+                    "history_deleted": history_swept,
                     "delegate_resolved": delegate_swept,
                 },
                 "orphan_reaper": {
@@ -323,6 +333,18 @@ class BlackboardShopManager(ScheduledWorker):
             subject_prefixes=_CFG.telemetry_subject_prefixes,
             keep_last=_CFG.telemetry_keep_last_per_worker,
             batch_max=_CFG.sweep_batch_max,
+        )
+
+    async def _sweep_terminal_history(self) -> int:
+        """#1486 — delete old terminal heartbeats/reports, newest per subject kept."""
+        from body.services.service_registry import service_registry
+
+        svc = await service_registry.get_blackboard_service()
+        return await svc.sweep_terminal_history(
+            entry_types=_CFG.history_entry_types,
+            ttl_days=_CFG.history_ttl_days,
+            keep_prefixes=_CFG.history_keep_prefixes,
+            batch_max=_CFG.history_batch_max,
         )
 
     async def _sweep_delegate_findings_ttl(self) -> int:

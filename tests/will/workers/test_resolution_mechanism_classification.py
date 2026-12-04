@@ -115,6 +115,7 @@ async def test_blackboard_shop_manager_classifies_entry_stale_as_self_resolve(
     monkeypatch.setattr(
         worker, "_sweep_telemetry_keep_last_n", AsyncMock(return_value=0)
     )
+    monkeypatch.setattr(worker, "_sweep_terminal_history", AsyncMock(return_value=0))
     monkeypatch.setattr(
         worker, "_sweep_delegate_findings_ttl", AsyncMock(return_value=0)
     )

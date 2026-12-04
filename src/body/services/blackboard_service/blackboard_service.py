@@ -1115,6 +1115,76 @@ class BlackboardService:
                 )
                 return result.rowcount or 0
 
+    # ID: 9d3d0234-5f82-4fef-b1a4-bc65abc785b8
+    async def sweep_terminal_history(
+        self,
+        entry_types: tuple[str, ...],
+        ttl_days: int,
+        keep_prefixes: tuple[str, ...],
+        batch_max: int,
+    ) -> int:
+        """
+        Issue #1486 — retention for terminal heartbeats and reports.
+
+        Deletes rows whose entry_type is in *entry_types*, whose status is
+        terminal (resolved/abandoned), that are older than *ttl_days*, whose
+        subject starts with none of *keep_prefixes*, and that are not the
+        newest row of their subject. At most *batch_max* rows per call.
+        One batch of 20,000 selected in 0.8 s on the 2026-12-03 live table
+        (read-only measurement); a per-row EXISTS took over 10 minutes.
+
+        Without it the table only grew (4.1M rows, 2 GB on 2026-12-03, of
+        which 2.7M were such rows), and a full scan at service start
+        pushed startup past the watchdog (#1483). No table references
+        blackboard_entries by foreign key.
+
+        Empty *entry_types*, ttl_days <= 0 or batch_max <= 0 is a no-op
+        (returns 0) — fail-closed.
+        """
+        if not entry_types or ttl_days <= 0 or batch_max <= 0:
+            return 0
+
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            async with session.begin():
+                result = await session.execute(
+                    text(
+                        """
+                        WITH newest AS (
+                            SELECT subject, max(created_at) AS newest_at
+                            FROM core.blackboard_entries
+                            WHERE entry_type = ANY(cast(:types as text[]))
+                            GROUP BY subject
+                        )
+                        DELETE FROM core.blackboard_entries
+                        WHERE id IN (
+                            SELECT b.id FROM core.blackboard_entries b
+                            JOIN newest n ON n.subject = b.subject
+                            WHERE b.entry_type = ANY(cast(:types as text[]))
+                              AND b.status IN ('resolved', 'abandoned')
+                              AND b.created_at
+                                  < NOW() - MAKE_INTERVAL(days => :ttl_days)
+                              AND b.created_at < n.newest_at
+                              AND NOT (b.subject LIKE ANY(
+                                  ARRAY(
+                                      SELECT p || '%%'
+                                      FROM unnest(cast(:keep as text[])) AS p
+                                  )
+                              ))
+                            LIMIT :batch_max
+                        )
+                        """
+                    ),
+                    {
+                        "types": list(entry_types),
+                        "ttl_days": int(ttl_days),
+                        "keep": list(keep_prefixes),
+                        "batch_max": int(batch_max),
+                    },
+                )
+                return result.rowcount or 0
+
     # ID: ba69fdc1-21ff-4619-bf6b-5807b5881fe1
     async def sweep_delegate_open_findings(
         self,

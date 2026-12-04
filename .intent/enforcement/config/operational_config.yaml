@@ -79,6 +79,16 @@ blackboard:
   sweep_batch_max: 500
   reclaim_cap_n: 3
   remediation_cap_n: 3
+  # #1486: delete terminal heartbeats/reports older than history_ttl_days,
+  # keeping the newest row of every subject and every history_keep_prefixes
+  # subject; at most history_batch_max rows per BlackboardShopManager cycle.
+  history_ttl_days: 30
+  history_entry_types:
+    - "heartbeat"
+    - "report"
+  history_keep_prefixes:
+    - "thesis.measures::"
+  history_batch_max: 20000
 
 health_log:
   stale_threshold_seconds: 3600
