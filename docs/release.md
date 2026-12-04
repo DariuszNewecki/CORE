@@ -120,6 +120,13 @@ that event is the trigger to move to `5 - Production/Stable`.
 Versions are immutable. Mistakes ship as a new patch version, never as
 a re-tagged release.
 
+**When to release (governor 2026-12-04, from 3.3.0 on).** A release is
+cut only when the minor number changes: new capability collects on main
+until it is worth a minor version (3.4.0, 3.5.0, ...). A patch (3.3.1,
+...) is released only when an installed user needs a fix, and names that
+user. A change merged to main and promoted to `live` runs on CORE's own
+host without a release. Majors as above.
+
 ## Notes
 
 - The workflow does **not** run pytest itself; it requires that CORE CI
