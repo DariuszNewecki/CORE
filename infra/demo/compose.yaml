@@ -54,7 +54,7 @@ services:
       retries: 30
 
   qdrant:
-    image: qdrant/qdrant:v1.18.0
+    image: qdrant/qdrant:v1.20.3
     restart: "no"
     labels: *demo-labels
     tmpfs:
