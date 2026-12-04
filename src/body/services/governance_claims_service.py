@@ -20,8 +20,6 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from qdrant_client.http import models as qm
-
 from shared.logger import getLogger
 
 
@@ -111,6 +109,8 @@ class GovernanceClaimsService:
         Point identity is (source_path, content_sha) — paragraph reordering
         does not force re-embedding.
         """
+        from qdrant_client.http import models as qm
+
         if not items:
             return 0
         points = [
@@ -134,6 +134,8 @@ class GovernanceClaimsService:
     # ID: 0b95b690-181b-48de-89bd-719648812305
     async def delete_by_source_path(self, source_path: str) -> None:
         """Remove all points belonging to a single source artifact."""
+        from qdrant_client.http import models as qm
+
         await self._qdrant.client.delete(
             collection_name=self.collection_name,
             points_selector=qm.FilterSelector(
@@ -176,6 +178,8 @@ class GovernanceClaimsService:
     # ID: 04a0c52c-6a14-469a-a85b-19b0c978c3d5
     async def delete_by_keys(self, keys: Sequence[tuple[str, str]]) -> int:
         """Delete points by (source_path, content_sha). Returns count."""
+        from qdrant_client.http import models as qm
+
         if not keys:
             return 0
         point_ids = [_point_id(path, sha) for path, sha in keys]
@@ -200,6 +204,8 @@ class GovernanceClaimsService:
         artifacts — used by R1_SCOPED (D2) to bound search to declared
         `Relates:` pairs.
         """
+        from qdrant_client.http import models as qm
+
         query_filter = None
         if source_path_in:
             query_filter = qm.Filter(

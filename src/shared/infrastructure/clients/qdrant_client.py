@@ -14,16 +14,17 @@ Refactored for:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
-
-# FIX: Import library with alias to avoid collision with this file name (qdrant_client.py)
-import qdrant_client as qc
-from qdrant_client.http import models as qm
+from typing import TYPE_CHECKING, Any
 
 from shared.config import settings
 from shared.logger import getLogger
 from shared.models import EmbeddingPayload
 from shared.time import now_iso
+
+
+if TYPE_CHECKING:
+    import qdrant_client as qc
+    from qdrant_client.http import models as qm
 
 
 logger = getLogger(__name__)
@@ -72,8 +73,14 @@ class QdrantService:
         if not self.url and not client:
             raise ValueError("QDRANT_URL is not configured and no client provided.")
 
-        # DI: Use injected client or create new one via alias
-        self.client = client or qc.AsyncQdrantClient(url=self.url, api_key=self.api_key)
+        # DI: Use injected client or create new one. qdrant_client is imported
+        # here, not at module level: it costs about 1.5 s, and every CLI start
+        # imports this module.
+        if client is None:
+            import qdrant_client as qc
+
+            client = qc.AsyncQdrantClient(url=self.url, api_key=self.api_key)
+        self.client = client
 
         config_key = (str(self.url), str(self.collection_name), self.vector_size)
         if config_key not in _SEEN_QDRANT_CONFIGS:
@@ -106,6 +113,8 @@ class QdrantService:
                 target_name,
                 target_size,
             )
+            from qdrant_client.http import models as qm
+
             await self.client.recreate_collection(
                 collection_name=target_name,
                 vectors_config=qm.VectorParams(
@@ -135,6 +144,8 @@ class QdrantService:
             collection_name,
             target_size,
         )
+        from qdrant_client.http import models as qm
+
         await self.client.recreate_collection(
             collection_name=collection_name,
             vectors_config=qm.VectorParams(
@@ -266,6 +277,8 @@ class QdrantService:
         target_collection = collection_name or self.collection_name
         if not items:
             return []
+
+        from qdrant_client.http import models as qm
 
         points: list[qm.PointStruct] = []
         point_ids: list[str] = []

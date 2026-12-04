@@ -9,7 +9,6 @@ operations across CORE.
 
 from __future__ import annotations
 
-from .vector_index_service import VectorIndexService
-
-
-__all__ = ["VectorIndexService"]
+# Import VectorIndexService from .vector_index_service: re-exporting it here
+# made every importer of this package (its adapters included) load
+# qdrant_client, about 1.5 s on every CLI start.
