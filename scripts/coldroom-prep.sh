@@ -40,7 +40,7 @@
 set -euo pipefail
 
 USER_NAME="${SUDO_USER:-$(id -un)}"
-QDRANT_IMAGE="qdrant/qdrant:v1.18.0"  # must match docker-compose.yml
+QDRANT_IMAGE="qdrant/qdrant:v1.20.3"  # must match docker-compose.yml
 PG_IMAGE="postgres:16"                # must match docker-compose.yml
 
 say() { printf '\n\033[1;36m━━ %s ━━\033[0m\n' "$*"; }
