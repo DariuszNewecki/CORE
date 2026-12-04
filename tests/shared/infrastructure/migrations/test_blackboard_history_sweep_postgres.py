@@ -35,10 +35,16 @@ _ROWS = [
     ("finding_1d", "finding", "resolved", "python::r::f.py", 1, "reaudit"),
 ]
 _DELETED = {"hb_w1_40d", "hb_w1_35d", "rep_run_40d"}
+_WORKER = "00000000-0000-4000-8000-000000000001"
 
 
 async def _seed(db: FreshDatabase) -> None:
     await db.load_schema(SCHEMA_SQL)
+    # blackboard_entries.worker_uuid references core.worker_registry.
+    await db.execute(
+        "insert into core.worker_registry (worker_uuid, worker_name, worker_class, phase) "
+        f"values ('{_WORKER}', 't', 'T', 'audit')"
+    )
     for label, etype, status, subject, age, mech in _ROWS:
         async with db.session_factory() as session:
             async with session.begin():
@@ -47,11 +53,12 @@ async def _seed(db: FreshDatabase) -> None:
                         "insert into core.blackboard_entries "
                         "(worker_uuid, entry_type, phase, status, subject, payload, "
                         " created_at, resolution_mechanism) values "
-                        "(gen_random_uuid(), :etype, 'audit', :status, :subject, "
+                        "(cast(:worker as uuid), :etype, 'audit', :status, :subject, "
                         " jsonb_build_object('label', cast(:label as text)), "
                         " now() - make_interval(days => :age), :mech)"
                     ),
                     {
+                        "worker": _WORKER,
                         "etype": etype,
                         "status": status,
                         "subject": subject,
