@@ -26,7 +26,7 @@ src/cli/     Typer commands; Rich rendering only here
 
 ## Facts (update when they change)
 
-- PyPI: `core-runtime` 3.2.0 (2026-11-12; consumer: the #1328 record-contract proof).
+- PyPI: `core-runtime` 3.3.0 (2026-12-04; consumer: external plug-ins).
 - Latest proof run: 9 (#1053, 2026-10-30, on 3.0.0 from PyPI); gate met, no issues filed. Next run: 10.
 - Production-ready (docs/release.md): stays Beta until an independent person, not an AI
   agent, installs CORE from the README and uses it.
@@ -116,10 +116,11 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
   `core-admin` status queries need no permission.
 - The governor decides only: design and policy choices, pushes or releases outside a PR,
   credentials, live-database writes, and stopping running processes.
-- A release needs a named consumer: a proof run, or a user who needs the fix. The release
-  request names that consumer and lists every change since the last release. No release
-  for a single fix unless it breaks an installed user. One release per proof run, not per
-  fix. The governor's "go" is the approval.
+- Releases only when the minor number changes (3.4.0, 3.5.0, ...); a patch (3.x.y) only
+  when an installed user needs a fix (governor 2026-12-04; docs/release.md "When to
+  release"). A release needs a named consumer: a proof run, or a user who needs the fix.
+  The release request names that consumer and lists every change since the last release.
+  The governor's "go" is the approval.
 
 ## What we measure (governor 2026-10-18)
 Every task and PR serves at least one of these; say which in the PR's first line after any "Host change:".
