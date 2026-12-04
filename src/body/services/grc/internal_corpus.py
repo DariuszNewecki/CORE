@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import yaml
-from qdrant_client.http import models as qm
 
 from shared.logger import getLogger
 from shared.time import now_iso
@@ -29,6 +28,8 @@ from shared.utils.embedding_utils import _chunk_text
 
 
 if TYPE_CHECKING:
+    from qdrant_client.http import models as qm
+
     from shared.infrastructure.clients.qdrant_client import QdrantService
 
 
@@ -128,6 +129,8 @@ class InternalCorpusIngester:
 
         Raises ``ValueError`` when ``text_dir`` holds no processable files.
         """
+        from qdrant_client.http import models as qm
+
         target_collection = collection_name(framework_id)
         files = sorted(
             f for f in text_dir.iterdir() if f.is_file() and f.suffix in _TEXT_SUFFIXES

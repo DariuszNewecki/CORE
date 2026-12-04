@@ -12,7 +12,6 @@ from pathlib import Path
 
 import typer
 
-from cli.logic.mcp_server import serve_stdio
 from cli.utils import core_command
 from cli.utils.exit_codes import EXIT_CONFIG_ERROR
 from shared.cli.command_meta import (
@@ -62,4 +61,8 @@ async def mcp_run(
     except FileNotFoundError as exc:
         typer.echo(f"error: {exc}", err=True)
         raise typer.Exit(EXIT_CONFIG_ERROR) from exc
+    # Imported here: the MCP SDK costs about 1 s, and every CLI start
+    # registers this command.
+    from cli.logic.mcp_server import serve_stdio
+
     await serve_stdio(repo_root)

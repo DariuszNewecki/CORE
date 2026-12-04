@@ -17,10 +17,8 @@ Transaction management at controller level, not service level.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from qdrant_client import AsyncQdrantClient
-from qdrant_client.http.models import PointIdsList
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +29,10 @@ from shared.infrastructure.repositories.vector_link_repository import (
     VectorLinkRepository,
 )
 from shared.logger import getLogger
+
+
+if TYPE_CHECKING:
+    from qdrant_client import AsyncQdrantClient
 
 
 logger = getLogger(__name__)
@@ -118,6 +120,8 @@ async def _prune_orphaned_vectors(
 
     Returns the count of orphaned vectors found (and deleted if not dry_run).
     """
+    from qdrant_client.http.models import PointIdsList
+
     orphaned_ids = list(qdrant_ids - db_vector_ids)
     if not orphaned_ids:
         logger.info("No orphaned vectors found in Qdrant.")
@@ -228,6 +232,8 @@ async def _async_sync_vectors(
 
     Returns (orphans_pruned, dangling_pruned) counts.
     """
+    from qdrant_client import AsyncQdrantClient
+
     if collection_name is None:
         raise ValueError("collection_name is required for vector sync")
 
