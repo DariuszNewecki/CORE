@@ -1,6 +1,12 @@
 # CORE
 
-> **Executable constitutional governance for AI-assisted software development.**
+> **CORE is governance for AI coding agents — not another swarm of agents.**
+
+Checkers judge your code against a constitution committed in `.intent/`: rules
+with an enforcement level, each run by a named engine. An agent can propose
+changes, including changes to that law; in CORE's own repository they merge
+into `main` on green checks, but nothing runs live until a human approves the
+promotion, whose summary puts host and law changes at the top.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/DariuszNewecki/CORE/blob/main/LICENSE)
 [![Release](https://img.shields.io/badge/Release-v3.3.0-blue)](https://github.com/DariuszNewecki/CORE/releases)
@@ -12,8 +18,12 @@
 
 CORE audits a codebase against declared rules in `.intent/`, records every
 violation, proposes fixes, and logs the chain from finding to commit. AI
-assistants and CORE's own loop can propose changes; only the human governor
-approves them. What it is for, in plain words: [What CORE does](https://dariusznewecki.github.io/CORE/what-core-does/).
+assistants and CORE's own loop can propose changes. In CORE's own repository,
+pull requests into `main` merge themselves when the required checks pass; only
+the promotion of `main` to `live` needs the human governor's approval. What it is
+for, in plain words: [What CORE does](https://dariusznewecki.github.io/CORE/what-core-does/).
+Real findings, with their limits: [Violation gallery](https://dariusznewecki.github.io/CORE/demo/violation-gallery/).
+What CORE does not do yet: [Known limits](https://dariusznewecki.github.io/CORE/cold-reviewer/#known-limits).
 
 The `pip install` below gives you the offline audit, CORE's audit on every pull
 request (GitHub Action) and, for your AI assistant, the rules and a verdict on
