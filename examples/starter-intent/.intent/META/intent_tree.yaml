@@ -20,8 +20,10 @@ validated_directories:
   - META
   - rules
 
-notes: >
-  Starter intent tree for external repositories adopting the CORE Constitutional
-  Audit. The directories listed are the minimal set the stateless (offline)
-  audit loads. Source of truth: examples/starter-intent in the CORE repository.
-  Do not hand-edit a downstream copy.
+# Starter intent tree for external repositories adopting the CORE
+# Constitutional Audit: the minimal set the stateless (offline) audit loads.
+# This file is part of the bundled machinery floor (shared/_machinery_floor);
+# examples/starter-intent carries a byte-identical copy. It is the one META
+# file that is not a copy of CORE's own .intent/META (#1427). Do not
+# hand-edit a downstream copy. (A comment, not a `notes:` key: the schema
+# allows no other keys.)
