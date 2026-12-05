@@ -23,7 +23,14 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir "core-runtime==${CORE_RUNTIME_VERSION}"
+# #1496: the publish workflow puts the wheel it just downloaded from PyPI in
+# .docker/wheels/; pip takes it from there instead of asking the index again
+# (a different CDN edge may not list the release yet). Where the action is
+# built from this file, the folder is empty and pip uses the index.
+COPY .docker/wheels/ /tmp/wheels/
+RUN pip install --no-cache-dir --find-links /tmp/wheels \
+        "core-runtime==${CORE_RUNTIME_VERSION}" \
+    && rm -rf /tmp/wheels
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
