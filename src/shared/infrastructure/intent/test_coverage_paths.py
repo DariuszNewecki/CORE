@@ -158,9 +158,9 @@ def sibling_test_paths(
         hand-written convention one directory up;
       - any other test_* file inside tests/foo/bar/;
       - any test_* file under tests/ that imports the module (#1447: the
-        name conventions missed tests/mind/logic/engines/test_publication_gate.py,
-        which imports publication_gate.rules, so a candidate that leaked
-        state into that module passed the sibling check and broke it).
+        name conventions missed a test two levels up, named after the
+        package, so a candidate that leaked state into the module passed
+        the sibling check and broke that test).
 
     Used to run a generated candidate ahead of the tests most likely to share
     its module-level and class-level state. Returns repo-relative paths,
