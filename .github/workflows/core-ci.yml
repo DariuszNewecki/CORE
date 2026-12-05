@@ -515,6 +515,9 @@ jobs:
   # [tool.coverage.paths] remapping; if that assumption ever breaks, `coverage
   # combine` fails loudly with a "couldn't combine" error, not a silently
   # wrong number.
+  # The floor is the --fail-under below (65%), not the 38 in the name: the
+  # name is a required status check context of the main-checks ruleset, so
+  # it changes only together with that ruleset (#1345, #1310).
   coverage-combine:
     name: Coverage (combined, ≥38% enforced)
     runs-on: ubuntu-latest

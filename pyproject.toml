@@ -297,9 +297,10 @@ source = [
 ]
 
 [tool.coverage.report]
-# Coverage gate is opt-in via `--cov-fail-under=38` on the command line
-# (Makefile `test` target + CI workflow). Moved out of pyproject so dev
-# subset runs don't trip the gate when their tests pass.
+# No fail_under here: pytest-cov would apply it to every dev subset run.
+# The enforced floor is 65% of the combined suite, set once in CI
+# (core-ci.yml, coverage-combine: `coverage report --fail-under=65`).
+# `make test` passes its own lower floor for a local run without the DB.
 show_missing = true
 skip_covered = false
 precision = 1
