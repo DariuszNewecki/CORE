@@ -47,6 +47,7 @@ nav:
               - API contract: reference/api.md
       - Explanation:
               - What CORE does: what-core-does.md
+              - Violation gallery: demo/violation-gallery.md
       - Project:
               - Release process: release.md
 

@@ -118,8 +118,57 @@ The image is the same binary as the GitHub Action; the only difference is the ou
 
 ## Known limits
 
+As of v3.3.0, checked against the source at `main` `0e0c31c0`. Real findings
+that show several of these: [Violation gallery](demo/violation-gallery.md).
+
+**The action**
+
 - `intent-path` other than `.intent/` is rejected; file an issue if you need a non-default path.
 - `github-annotations` output renders cleanly only inside GitHub's UI. If you run the action's logic outside CI, override `format` to `text` or `json`.
+
+**The audit and the law**
+
+- **The law is protected by process, not made immutable.** An agent may
+  propose changes to `.intent/`. In CORE's own repository such a pull request
+  merges into `main` on green checks like any other; CI checks that the law
+  loads and validates (`law check-tree`, `constitution validate`), not what it
+  says. What runs live is gated by a human-approved promotion of `main` to
+  `live`, whose summary lists host and law changes under "Look at these first"
+  (ADR-171). This is by design.
+- **The audit does not judge the law.** It judges code against the law; a
+  change that weakens a rule (blocking to reporting, a new exclusion) is not
+  an audit finding and no CI check fails on it. `core-admin law apply` computes
+  such changes and marks a lowered enforcement level as WEAKENING (ADR-170),
+  but only one route uses it to stop a change. Law proposed through
+  `law apply` needs the governor's typed approval. Law that arrives through a
+  merged pull request and an approved promotion is installed by the deploy
+  with `law apply-merge`: the merge counts as the approval, WEAKENING is
+  printed in the deploy log, nothing waits on it, and the promotion summary
+  does not show it. On that route the only law gate is the human reading the
+  promotion.
+- **Modularity is a heuristic.** `modularity.needs_refactor` counts import
+  "concern areas" by substring match on import names and flags more than 3;
+  `modularity.needs_split` counts lines and matches regular expressions over the
+  file's text. Both can over-match (gallery entry 2). No semantic check is
+  active: `modularity.unix_philosophy`, an LLM-judged rule, is not part of the
+  law.
+- **Rule calibration is incomplete.** Many reporting rules have no test that
+  shows them firing (#1349), and several rules count as mapped to a fix while
+  the mapped action is a stand-in (#1393). Most rules have no automatic fix and
+  route to a human. Static checks guess: `purity.no_dead_code` wraps vulture at
+  60% confidence and flags code that is used (gallery entry 3).
+- **The offline audit judges the law committed at `HEAD`.** If `.intent/` has
+  uncommitted changes, the verdict is never PASS: DEGRADED, or FAIL when a
+  blocking rule found a violation.
+
+**What `pip install` does not give you**
+
+- Recording findings, proposing fixes, CORE's own loop and changes submitted
+  for approval need the full runtime: PostgreSQL, Qdrant, Docker with Compose v2
+  and a clone ([Run the full runtime](getting-started.md)).
+- CORE's scope is code auditing (ADR-175). The GRC catalogs, the record and
+  gap-analysis commands and the pharma example still ship; the four engines that
+  do not audit code leave CORE at 4.0 (ADR-178).
 
 ---
 
