@@ -1,5 +1,9 @@
 # Pharma Demo — GRC Gap Analysis (PROJ-26.001)
 
+> **Research, not supported — leaves at 4.0 ([ADR-178](../../.specs/DECISIONS.md)).** This
+> demo exercises engines that do not audit code; they stay frozen as shipped until they
+> leave CORE at 4.0. No support, no new work.
+
 Synthetic pharma compliance corpus for demonstrating CORE's GRC gap-analysis service against the 21 CFR Part 11 and EU Annex 11 catalogs.
 
 ## What this is

@@ -1888,6 +1888,35 @@ CORE's own law uses those 4; two commands use them.
 
 Enforced by: not enforced (the move happens at 4.0).
 
+## ADR-179 — Positioning: the rulebook an AI agent has to pass before its changes merge
+
+2026-12-05 · accepted: maintainer decision 2026-12-05  
+**Why.** ADR-175 limits CORE to code auditing, but the README still opened on what CORE does
+inside, not on who it is for and what they get. One positioning, stated once, keeps the
+README, the repository's About text and the research directories saying the same thing.  
+**Decision.**
+- **D1 — Pitch.** CORE is the rulebook your AI agent has to pass before its changes merge:
+  rules committed with your code, checked outside the agent, with a human deciding what ships.
+- **D2 — How.** With the offline install: a verdict on every pull request, plus your merge
+  (required only if you set branch protection). With the full runtime: a promotion only the
+  governor can approve.
+- **D3 — For.** Python developers who already use AI coding agents and do not want another
+  agent.
+- **D4 — What CORE offers.** Versioned rules in the repository; a verdict from checks that run
+  outside the agent; with the full runtime, the recorded chain from finding to promotion. Not
+  the checks themselves.
+- **D5 — Promise.** Within five minutes of install you see what your agent's code violates; the
+  Known limits page says where CORE gets it wrong.
+- **D6 — Not.** An agent, an autopilot, a linter replacement, a compliance certificate, or a
+  governance, risk and compliance product. Regulated and enterprise users are a deferred
+  segment.
+- **D7 — Searchable phrase.** "constitutional code governance for AI coding agents": once in
+  the README's first paragraph and in the repository's About text, not in the headline.
+- **D8 — Research, not supported.** `grc-catalogs/` and `examples/pharma-demo/` serve the
+  engines that leave CORE at 4.0 (ADR-178 D2). Their READMEs say so; they get no support.
+
+Enforced by: not enforced.
+
 ## Governor rulings
 
 One line each; the cause issue carries the detail.
