@@ -111,7 +111,7 @@ class ModularityChecker:
         "testing": ["pytest", "unittest", "mock", "hypothesis"],
         "ml": ["sklearn", "torch", "transformers", "numpy", "pandas"],
         "cli": ["typer", "click", "argparse", "rich"],
-        "file_io": ["pathlib", "json", "yaml", "toml", "pickle"],
+        "file_io": ["yaml", "toml", "pickle"],
     }
 
     # --- INTERNAL HELPER METHODS ---
