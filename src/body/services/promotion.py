@@ -8,7 +8,11 @@ promotion: it opens the pull request into ``live`` from the branch
 ``promote/<12 hex>`` at the candidate commit, or updates its text. The
 summary lists the high-risk changes first (host and infra, law, database
 migrations, login/permission/security paths), then the CI result and the last
-sandbox check, then every merged pull request. An open promotion's head never
+sandbox check, then every merged pull request. Above all of them it lists
+every rule the promotion weakens (a rule removed, an enforcement level
+lowered, an exclusion added, a scope narrowed): the deploy installs merged law
+with ``law apply-merge``, which computes the same warnings but does not wait
+on them, so the promotion is where the governor sees them. An open promotion's head never
 moves; a newer candidate replaces it with a new pull request, so the governor
 approves exactly the head they read (review finding F13).
 
@@ -17,10 +21,12 @@ Everything goes through GitHub's REST API; no checkout is needed.
 
 from __future__ import annotations
 
+import base64
 import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from body.governance.law_custody.law_warnings import LawWarning, compute_warnings
 from body.services.thesis.github import GitHub, GitHubUnavailable
 
 
@@ -94,6 +100,7 @@ class Proposal:
     skipped: list[str] = field(default_factory=list)  # newer, not green
     note: str | None = None  # how the live commit was found, when not certain
     alarms: list[str] = field(default_factory=list)  # open, for the governor
+    weakened: list[LawWarning] = field(default_factory=list)  # live -> candidate
 
     # ID: 25857f55-4040-4548-836b-dedb63759435
     def risks(self) -> dict[str, list[tuple[Change, str]]]:
@@ -122,6 +129,9 @@ class Proposal:
         if self.alarms:
             lines += ["", "## CORE needs you first"]
             lines += [f"- {alarm}" for alarm in self.alarms]
+        if self.weakened:
+            lines += ["", "## Rules this promotion weakens"]
+            lines += [f"- {w.message} (`{w.path}`)" for w in self.weakened]
         lines += [
             "",
             "## Look at these first",
@@ -256,6 +266,9 @@ async def build_proposal(
                 number, str(pull.get("title", "")), [str(f["filename"]) for f in files]
             )
         )
+    weakened = await _weakened(
+        gh, live, str(candidate["sha"]), {p for c in changes for p in c.files}
+    )
     return Proposal(
         candidate=str(candidate["sha"]),
         live=live,
@@ -266,7 +279,38 @@ async def build_proposal(
         skipped=skipped,
         note=note,
         alarms=list(alarms or []),
+        weakened=weakened,
     )
+
+
+def _judged_law(path: str) -> bool:
+    """The files law_warnings compares: rules and enforcement mappings."""
+    return (path.startswith(".intent/rules/") and path.endswith(".json")) or (
+        path.startswith(".intent/enforcement/mappings/")
+        and path.endswith((".yaml", ".yml"))
+    )
+
+
+async def _file_at(gh: GitHub, path: str, ref: str) -> bytes | None:
+    """*path*'s bytes at commit *ref*; None when it does not exist there."""
+    data = await gh.get_or_none(f"contents/{path}?ref={ref}")
+    if data is None:
+        return None
+    if data.get("encoding") != "base64" or not isinstance(data.get("content"), str):
+        raise GitHubUnavailable(f"contents/{path} at {ref[:12]}: no inline content")
+    return base64.b64decode(data["content"])
+
+
+async def _weakened(
+    gh: GitHub, live: str, candidate: str, paths: set[str]
+) -> list[LawWarning]:
+    """The weakening warnings law apply-merge will compute at the deploy:
+    the same comparison, live against the candidate, of every rules file
+    and enforcement mapping the promoted pull requests touched."""
+    law = sorted(p for p in paths if _judged_law(p))
+    old = {p: await _file_at(gh, p, live) for p in law}
+    new = {p: await _file_at(gh, p, candidate) for p in law}
+    return [w for w in compute_warnings(old, new) if w.weakening]
 
 
 # ID: d27aa239-894c-4adf-bc11-a33c7290bf70
