@@ -10,7 +10,9 @@ summary lists the high-risk changes first (host and infra, law, database
 migrations, login/permission/security paths), then the CI result and the last
 sandbox check, then every merged pull request. Above all of them it lists
 every rule the promotion weakens (a rule removed, an enforcement level
-lowered, an exclusion added, a scope narrowed): the deploy installs merged law
+lowered, an exclusion or governed exclusion added, a scope narrowed, a symbol
+added to the dead-code baseline) and every source file that newly exempts
+itself with ``CORE_ROLE`` (#1392): the deploy installs merged law
 with ``law apply-merge``, which computes the same warnings but does not wait
 on them, so the promotion is where the governor sees them. An open promotion's head never
 moves; a newer candidate replaces it with a new pull request, so the governor
@@ -26,7 +28,11 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from body.governance.law_custody.law_warnings import LawWarning, compute_warnings
+from body.governance.law_custody.law_warnings import (
+    LawWarning,
+    compute_warnings,
+    judged,
+)
 from body.services.thesis.github import GitHub, GitHubUnavailable
 
 
@@ -39,6 +45,12 @@ GREEN = {"success", "skipped", "neutral"}
 # How far back from main's head a green commit is looked for.
 CANDIDATE_DEPTH = 5
 MERGE_TITLE = re.compile(r"^Merge pull request #(\d+) ")
+# ADR-095 D3: a module-level `CORE_ROLE = "<role>"` exempts the file from the
+# modularity size checks. It lives in src/, not in law, so no law warning
+# sees it (#1392).
+_CORE_ROLE_LINE = re.compile(
+    rb"^CORE_ROLE\s*(?::[^=\n]*)?=\s*[\"']([^\"']+)[\"']", re.M
+)
 
 # High-risk classes, in the order the governor reads them (ADR-171).
 RISK_CLASSES: tuple[tuple[str, str], ...] = (
@@ -129,9 +141,12 @@ class Proposal:
         if self.alarms:
             lines += ["", "## CORE needs you first"]
             lines += [f"- {alarm}" for alarm in self.alarms]
-        if self.weakened:
-            lines += ["", "## Rules this promotion weakens"]
-            lines += [f"- {w.message} (`{w.path}`)" for w in self.weakened]
+        # Always printed: "none" is a result of the check, not its absence
+        # (a failed read fails the whole proposal instead).
+        lines += ["", "## Rules this promotion weakens or exempts code from"]
+        lines += [f"- {w.message} (`{w.path}`)" for w in self.weakened] or [
+            "Weakened rules / new exemptions: none."
+        ]
         lines += [
             "",
             "## Look at these first",
@@ -283,12 +298,34 @@ async def build_proposal(
     )
 
 
-def _judged_law(path: str) -> bool:
-    """The files law_warnings compares: rules and enforcement mappings."""
-    return (path.startswith(".intent/rules/") and path.endswith(".json")) or (
-        path.startswith(".intent/enforcement/mappings/")
-        and path.endswith((".yaml", ".yml"))
-    )
+def _core_role(data: bytes | None) -> str | None:
+    match = _CORE_ROLE_LINE.search(data or b"")
+    return match.group(1).decode() if match else None
+
+
+async def _role_exemptions(
+    gh: GitHub, live: str, candidate: str, paths: list[str]
+) -> list[LawWarning]:
+    """Source files whose CORE_ROLE the promotion adds or changes."""
+    found: list[LawWarning] = []
+    for path in paths:
+        now = _core_role(await _file_at(gh, path, candidate))
+        if now is None:
+            continue
+        was = _core_role(await _file_at(gh, path, live))
+        if was == now:
+            continue
+        found.append(
+            LawWarning(
+                "core_role_added",
+                path,
+                f"{path} declares CORE_ROLE = {now!r}"
+                + (f" (was {was!r})" if was else "")
+                + ": exempt from the modularity size checks",
+                weakening=True,
+            )
+        )
+    return found
 
 
 async def _file_at(gh: GitHub, path: str, ref: str) -> bytes | None:
@@ -305,12 +342,15 @@ async def _weakened(
     gh: GitHub, live: str, candidate: str, paths: set[str]
 ) -> list[LawWarning]:
     """The weakening warnings law apply-merge will compute at the deploy:
-    the same comparison, live against the candidate, of every rules file
-    and enforcement mapping the promoted pull requests touched."""
-    law = sorted(p for p in paths if _judged_law(p))
+    the same comparison, live against the candidate, of every law file it
+    judges that the promoted pull requests touched; then the source files
+    that newly exempt themselves with CORE_ROLE, which no law warning sees."""
+    law = sorted(p for p in paths if judged(p))
     old = {p: await _file_at(gh, p, live) for p in law}
     new = {p: await _file_at(gh, p, candidate) for p in law}
-    return [w for w in compute_warnings(old, new) if w.weakening]
+    weakened = [w for w in compute_warnings(old, new) if w.weakening]
+    code = sorted(p for p in paths if p.startswith("src/") and p.endswith(".py"))
+    return weakened + await _role_exemptions(gh, live, candidate, code)
 
 
 # ID: d27aa239-894c-4adf-bc11-a33c7290bf70

@@ -5,8 +5,10 @@ The D5 warnings CORE computes for a law proposal (ADR-170 D5).
 Computed from the bytes alone, old against new -- no repository code runs:
 - a rule added or removed (``.intent/rules/**/*.json``);
 - a rule's enforcement level changed, lowering marked as weakening;
-- a ``scope.excludes`` entry added, or ``applies_to`` narrowed
-  (``.intent/enforcement/mappings/**/*.yaml``);
+- a ``scope.excludes`` or ``governed_exclusions`` entry added, or
+  ``applies_to`` narrowed (``.intent/enforcement/mappings/**/*.yaml``);
+- a symbol added to the dead-code baseline (#1392: an exemption by
+  another name);
 - the constitutional core touched (always flagged);
 - ``CLAUDE.md`` or ``.claude/`` changed: the assistant's own contract.
 
@@ -34,6 +36,21 @@ _CONSTITUTIONAL_CORE = (
     ".intent/custody/",
 )
 _LEVELS = {"advisory": 0, "reporting": 1, "blocking": 2}
+DEAD_CODE_BASELINE = ".intent/enforcement/config/dead_code_baseline.yaml"
+
+
+# ID: 3f9c2b7e-6a41-4d8e-9b25-7c0e1d4a8f63
+def judged(path: str) -> bool:
+    """Whether compute_warnings judges *path*'s content (rules, enforcement
+    mappings, the dead-code baseline), not only that it changed."""
+    return (
+        (path.startswith(".intent/rules/") and path.endswith(".json"))
+        or (
+            path.startswith(".intent/enforcement/mappings/")
+            and path.endswith((".yaml", ".yml"))
+        )
+        or path == DEAD_CODE_BASELINE
+    )
 
 
 @dataclass(frozen=True)
@@ -84,7 +101,10 @@ def _mapping_entries(node: Any) -> Iterator[tuple[str, dict[str, Any]]]:
 
 
 def _scopes(data: bytes | None) -> dict[str, tuple[set[str], set[str]]]:
-    """Map rule id -> (applies_to, excludes) for an enforcement mapping."""
+    """Map rule id -> (applies_to, excludes) for an enforcement mapping.
+
+    A ``governed_exclusions`` entry's ``file`` counts as an exclude: the
+    audit honours it exactly like one (enforcement_mapping.schema.json)."""
     if data is None:
         return {}
     try:
@@ -97,9 +117,15 @@ def _scopes(data: bytes | None) -> dict[str, tuple[set[str], set[str]]]:
         scope: dict[str, Any] = raw_scope if isinstance(raw_scope, dict) else {}
         applies = scope.get("applies_to") or []
         excludes = scope.get("excludes") or []
+        governed = mapping.get("governed_exclusions") or []
+        excluded = {str(x) for x in excludes} if isinstance(excludes, list) else set()
+        if isinstance(governed, list):
+            excluded |= {
+                str(e["file"]) for e in governed if isinstance(e, dict) and "file" in e
+            }
         out[rule_id] = (
             {str(x) for x in applies} if isinstance(applies, list) else set(),
-            {str(x) for x in excludes} if isinstance(excludes, list) else set(),
+            excluded,
         )
     return out
 
@@ -175,6 +201,31 @@ def _scope_warnings(
     return found
 
 
+def _baseline(data: bytes | None) -> set[str]:
+    if data is None:
+        return set()
+    try:
+        doc = yaml.safe_load(data)
+    except (yaml.YAMLError, UnicodeDecodeError):
+        return set()
+    entries = doc.get("baseline") if isinstance(doc, dict) else None
+    return {str(x) for x in entries} if isinstance(entries, list) else set()
+
+
+def _baseline_warnings(
+    path: str, old: bytes | None, new: bytes | None
+) -> list[LawWarning]:
+    return [
+        LawWarning(
+            "baseline_added",
+            path,
+            f"dead-code baseline gains {symbol}",
+            weakening=True,
+        )
+        for symbol in sorted(_baseline(new) - _baseline(old))
+    ]
+
+
 # ID: 40b31086-08ea-42a0-ad42-1d56aa0f181c
 def compute_warnings(
     old: Mapping[str, bytes | None], new: Mapping[str, bytes | None]
@@ -208,4 +259,6 @@ def compute_warnings(
             (".yaml", ".yml")
         ):
             changes.extend(_scope_warnings(path, before, after))
+        if path == DEAD_CODE_BASELINE:
+            changes.extend(_baseline_warnings(path, before, after))
     return core + contract + changes

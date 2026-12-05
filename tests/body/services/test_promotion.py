@@ -327,11 +327,11 @@ async def test_summary_lists_rules_the_promotion_weakens_first() -> None:
     proposal = await _build(fake)
     assert proposal is not None
     body = proposal.body()
-    assert "## Rules this promotion weakens" in body
+    assert "## Rules this promotion weakens or exempts code from" in body
     assert "rule x.rule: blocking -> reporting (WEAKENING)" in body
-    assert body.index("## Rules this promotion weakens") < body.index(
-        "## Look at these first"
-    )
+    assert body.index(
+        "## Rules this promotion weakens or exempts code from"
+    ) < body.index("## Look at these first")
 
 
 async def test_a_stronger_rule_is_not_listed_as_weakening() -> None:
@@ -341,7 +341,29 @@ async def test_a_stronger_rule_is_not_listed_as_weakening() -> None:
     proposal = await _build(fake)
     assert proposal is not None
     assert proposal.weakened == []
-    assert "Rules this promotion weakens" not in proposal.body()
+    # Shown as "none", never left out: an empty result must not look like a
+    # check that did not run.
+    assert "Weakened rules / new exemptions: none." in proposal.body()
+
+
+async def test_a_new_core_role_is_listed_as_an_exemption() -> None:
+    # #1392: CORE_ROLE lives in src/, which merges without a law gate; it
+    # exempts the file from the modularity size checks.
+    fake = _GitHub()
+    fake.files[12] = ["src/body/big.py", "src/body/same.py", "src/body/plain.py"]
+    fake.contents[("src/body/big.py", M3)] = (
+        b'x = 1\nCORE_ROLE = "facade"  # ADR-095 D3\n'
+    )
+    fake.contents[("src/body/big.py", LIVE)] = b"x = 1\n"
+    fake.contents[("src/body/same.py", M3)] = b'CORE_ROLE = "catalog"\n'
+    fake.contents[("src/body/same.py", LIVE)] = b'CORE_ROLE = "catalog"\n'
+    fake.contents[("src/body/plain.py", M3)] = b"x = 1\n"
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [w.path for w in proposal.weakened] == ["src/body/big.py"]
+    assert "src/body/big.py declares CORE_ROLE = 'facade'" in proposal.body()
+    # A file without CORE_ROLE at the candidate is not read at live.
+    assert ("GET", f"contents/src/body/plain.py?ref={LIVE}", None) not in fake.calls
 
 
 async def test_no_law_change_reads_no_law_files() -> None:
@@ -350,4 +372,4 @@ async def test_no_law_change_reads_no_law_files() -> None:
     proposal = await _build(fake)
     assert proposal is not None
     assert proposal.weakened == []
-    assert not any(path.startswith("contents/") for _, path, _ in fake.calls)
+    assert not any(path.startswith("contents/.intent/") for _, path, _ in fake.calls)
