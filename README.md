@@ -100,6 +100,33 @@ git add -A && git commit -m "Adopt core/starter-python"
 core-admin code audit --offline
 ```
 
+The new project is clean, so that audit passes. Add a file with the kind of
+code an agent often writes, a bare `except:`, and audit again:
+
+```bash
+cat > src/myproject/agent_code.py <<'EOF'
+"""Code an AI agent might write."""
+
+
+def read_config(path):
+    """Return the file's text, or an empty string if it cannot be read."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except:
+        return ""
+EOF
+core-admin code audit --offline
+```
+
+The verdict is FAIL, with one blocking finding: `starter.no_bare_except`, line 9
+(add `--verbose` to see the file). Name the exception and the audit passes again:
+
+```bash
+sed -i.bak 's/except:/except OSError:/' src/myproject/agent_code.py && rm src/myproject/agent_code.py.bak
+core-admin code audit --offline
+```
+
 To run the full local runtime (Postgres + Qdrant) from a clone (it also needs
 Docker with Compose v2 and Poetry; every prerequisite is in
 [Run the full runtime](https://dariusznewecki.github.io/CORE/getting-started/)):
