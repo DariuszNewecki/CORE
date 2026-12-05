@@ -44,3 +44,28 @@ def test_starter_carries_identical_floor_file(rel: str) -> None:
     assert starter_file.read_bytes() == (FLOOR / rel).read_bytes(), (
         f"starter copy of {rel} differs from shared/_machinery_floor"
     )
+
+
+# #1427: installs read META from the floor, CORE itself from .intent/META.
+# Both are committed by hand; 10 of 16 files had drifted. The floor is a
+# byte-identical copy except intent_tree.yaml, the starter subset. Guard
+# only: the cause, two hand-kept copies, is #1389.
+INTENT_META = REPO_ROOT / ".intent" / "META"
+FLOOR_META = FLOOR / "META"
+_STARTER_VERSION = {"intent_tree.yaml", "__init__.py"}
+
+
+def _meta_files(root: Path) -> set[str]:
+    return {p.name for p in root.iterdir() if p.is_file()} - _STARTER_VERSION
+
+
+def test_floor_meta_has_every_intent_meta_file() -> None:
+    assert _meta_files(INTENT_META) == _meta_files(FLOOR_META)
+
+
+@pytest.mark.parametrize("name", sorted(_meta_files(INTENT_META)))
+def test_floor_meta_file_equals_intent_meta(name: str) -> None:
+    assert (FLOOR_META / name).read_bytes() == (INTENT_META / name).read_bytes(), (
+        f"shared/_machinery_floor/META/{name} differs from .intent/META/{name}; "
+        "installs would validate against an older schema"
+    )

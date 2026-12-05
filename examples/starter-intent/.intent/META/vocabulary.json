@@ -7,9 +7,9 @@
     "version": "1.0.0",
     "authority": "meta",
     "status": "active",
-    "source_hash": "24d4878bb9f1c123fadc7d292287869f2601b40ea847f5b6f1b6dbe4e936a025",
-    "generated_at": "2026-05-05T19:24:27Z",
-    "generator_version": "core-admin@2.3.0"
+    "source_hash": "26246465ed3718fab253a684800d8dfbe6a88256fc3c4d01060458c6acd09c6a",
+    "generated_at": "2026-07-12T16:59:17Z",
+    "generator_version": "core-admin@2.9.1"
   },
   "terms": [
     {
@@ -107,7 +107,7 @@
       "definition": "A phase-bound execution unit invoked within a single phase of a command lifecycle. Components return a ComponentResult and operate within the phase boundaries declared in CORE-Phases-as-Governance-Boundaries.md.",
       "not": "A Component is not a Worker. Components are short-lived, phase-scoped, and invoked by orchestrators — not by the daemon. A Component does not claim Blackboard entries.",
       "aliases": [
-        "Handler | Processor"
+        "Processor"
       ],
       "see_also": [
         "Worker | Phase"
@@ -228,6 +228,15 @@
       "aliases": [],
       "see_also": [
         "IntentGuard | Gate | Crate"
+      ]
+    },
+    {
+      "term": "finalizing",
+      "definition": "The proposal lifecycle state entered after a proposal's changes are committed to git and held until its consequence chain is durably recorded; only on that record does the proposal become completed.",
+      "not": "finalizing is not completed and not executing. It is the post-commit, evidence-recording state — the change is already applied but not yet defensible: no durable consequence record, deferred findings not yet resolved. A proposal stuck in finalizing is recovered by rolling forward — re-driving the idempotent evidence steps — never by rollback, which would double-apply the committed change. A proposal must not be reported as completed while any part of its consequence chain remains unrecorded.",
+      "aliases": [],
+      "see_also": [
+        "Proposal | ProposalExecutor | Crate"
       ]
     },
     {
@@ -423,9 +432,7 @@
       "term": "Rule",
       "definition": "An atomic normative statement that evaluates to holds or violates.",
       "not": "Rule is not synonymous with Constitution or Policy. Constitution and Policy are authority levels that a Rule may carry. A Rule at constitution authority is a constitutional rule — but 'Rule' and 'Constitution' are not interchangeable terms.",
-      "aliases": [
-        "Check | Constraint | Policy"
-      ],
+      "aliases": [],
       "see_also": [
         "Authority | Constitution | Policy"
       ]
@@ -498,7 +505,7 @@
       "definition": "A daemon-resident autonomous unit that runs continuously, claims Blackboard entries, and performs sensing or acting. Workers are declared in .intent/workers/ and loaded by the daemon at startup.",
       "not": "A Worker is not a Component. Workers are long-lived, daemon-resident, and claim work from the Blackboard. A Worker may contain or invoke Components, but is not itself phase-bound.",
       "aliases": [
-        "Agent | Service | Processor"
+        "Processor"
       ],
       "see_also": [
         "Component | Sensing Worker | Acting Worker"
