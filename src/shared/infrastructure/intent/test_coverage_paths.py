@@ -23,6 +23,7 @@ will/, body/, or cli/.
 
 from __future__ import annotations
 
+import ast
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -155,7 +156,11 @@ def sibling_test_paths(
     Derived from `source_to_test_path` ("tests/foo/bar/test_generated.py"):
       - tests/foo/test_bar.py and tests/foo/test_bar__<Symbol>.py — the
         hand-written convention one directory up;
-      - any other test_* file inside tests/foo/bar/.
+      - any other test_* file inside tests/foo/bar/;
+      - any test_* file under tests/ that imports the module (#1447: the
+        name conventions missed tests/mind/logic/engines/test_publication_gate.py,
+        which imports publication_gate.rules, so a candidate that leaked
+        state into that module passed the sibling check and broke it).
 
     Used to run a generated candidate ahead of the tests most likely to share
     its module-level and class-level state. Returns repo-relative paths,
@@ -194,7 +199,66 @@ def sibling_test_paths(
             ):
                 found.append(str(module_dir / name))
 
-    return sorted(found)
+    if config is None:
+        config = load_test_coverage_config()
+    found.extend(_importing_tests(repo_root, source_file, config, str(target)))
+    return sorted(set(found))
+
+
+def _module_name(source_file: str, source_root: str) -> str:
+    """``src/a/b.py`` -> ``a.b``; ``src/a/__init__.py`` -> ``a``."""
+    parts = list(
+        PurePosixPath(source_file).relative_to(source_root).with_suffix("").parts
+    )
+    if parts and parts[-1] == "__init__":
+        parts.pop()
+    return ".".join(parts)
+
+
+def _imports_module(tree: ast.AST, module: str) -> bool:
+    parent, _, leaf = module.rpartition(".")
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            if any(a.name == module for a in node.names):
+                return True
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            if node.module == module:
+                return True
+            if (
+                parent
+                and node.module == parent
+                and any(a.name == leaf for a in node.names)
+            ):
+                return True
+    return False
+
+
+def _importing_tests(
+    repo_root: Path, source_file: str, config: dict[str, Any], governed: str
+) -> list[str]:
+    """Test files under the test root that import *source_file*'s module,
+    except the governed test file itself (*governed*, repo-relative)."""
+    source_root = config.get("source_root", _FALLBACK_SOURCE_ROOT)
+    test_root = repo_root / config.get("test_root", _FALLBACK_TEST_ROOT)
+    try:
+        module = _module_name(source_file, source_root)
+    except ValueError:
+        return []
+    if not module or not test_root.is_dir():
+        return []
+    leaf = module.rpartition(".")[2]
+    found: list[str] = []
+    for path in test_root.rglob("test_*.py"):
+        if path.relative_to(repo_root).as_posix() == governed:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+            if leaf not in text or not _imports_module(ast.parse(text), module):
+                continue
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+            continue
+        found.append(path.relative_to(repo_root).as_posix())
+    return found
 
 
 # ID: 6160b527-a734-4501-9804-18c299228a5b
