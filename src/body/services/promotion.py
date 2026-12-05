@@ -48,7 +48,9 @@ MERGE_TITLE = re.compile(r"^Merge pull request #(\d+) ")
 # ADR-095 D3: a module-level `CORE_ROLE = "<role>"` exempts the file from the
 # modularity size checks. It lives in src/, not in law, so no law warning
 # sees it (#1392).
-CORE_ROLE = re.compile(rb"^CORE_ROLE\s*(?::[^=\n]*)?=\s*[\"']([^\"']+)[\"']", re.M)
+_CORE_ROLE_LINE = re.compile(
+    rb"^CORE_ROLE\s*(?::[^=\n]*)?=\s*[\"']([^\"']+)[\"']", re.M
+)
 
 # High-risk classes, in the order the governor reads them (ADR-171).
 RISK_CLASSES: tuple[tuple[str, str], ...] = (
@@ -297,7 +299,7 @@ async def build_proposal(
 
 
 def _core_role(data: bytes | None) -> str | None:
-    match = CORE_ROLE.search(data or b"")
+    match = _CORE_ROLE_LINE.search(data or b"")
     return match.group(1).decode() if match else None
 
 
