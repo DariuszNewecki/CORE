@@ -3,6 +3,7 @@ live, high-risk changes first, one branch per proposal, promote/<sha>, into live
 
 from __future__ import annotations
 
+import base64
 import json
 
 import httpx
@@ -49,6 +50,7 @@ class _GitHub:
         self.live_ref: str | None = None
         self.open_pulls: list[dict] = []
         self.calls: list[tuple[str, str, dict | None]] = []
+        self.contents: dict[tuple[str, str], bytes] = {}  # (path, ref) -> bytes
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path = request.url.path.removeprefix("/repos/o/r/")
@@ -73,6 +75,13 @@ class _GitHub:
             )
         if path.startswith("pulls/") and request.method == "GET" and path[6:].isdigit():
             return httpx.Response(200, json={"title": f"PR {path[6:]}"})
+        if path.startswith("contents/"):
+            name, _, ref = path.removeprefix("contents/").partition("?ref=")
+            data = self.contents.get((name, ref))
+            if data is None:
+                return httpx.Response(404)
+            content = base64.b64encode(data).decode()
+            return httpx.Response(200, json={"encoding": "base64", "content": content})
         if path == "git/ref/heads/live":
             if self.live_ref is None:
                 return httpx.Response(404)
@@ -302,3 +311,43 @@ async def test_alarms_come_first_and_only_when_there_are_any() -> None:
     assert "## CORE needs you first\n- clone is behind main" in body
     assert body.index("## CORE needs you first") < body.index("## Look at these first")
     assert "CORE needs you first" not in (await _build(_GitHub())).body()
+
+
+def _rules(level: str) -> bytes:
+    return json.dumps({"rules": [{"id": "x.rule", "enforcement": level}]}).encode()
+
+
+async def test_summary_lists_rules_the_promotion_weakens_first() -> None:
+    # The deploy installs merged law with `law apply-merge`, which computes
+    # WEAKENING but waits on nothing; the promotion is where the governor
+    # reads it, above everything else.
+    fake = _GitHub()
+    fake.contents[(".intent/rules/a.json", LIVE)] = _rules("blocking")
+    fake.contents[(".intent/rules/a.json", M3)] = _rules("reporting")
+    proposal = await _build(fake)
+    assert proposal is not None
+    body = proposal.body()
+    assert "## Rules this promotion weakens" in body
+    assert "rule x.rule: blocking -> reporting (WEAKENING)" in body
+    assert body.index("## Rules this promotion weakens") < body.index(
+        "## Look at these first"
+    )
+
+
+async def test_a_stronger_rule_is_not_listed_as_weakening() -> None:
+    fake = _GitHub()
+    fake.contents[(".intent/rules/a.json", LIVE)] = _rules("reporting")
+    fake.contents[(".intent/rules/a.json", M3)] = _rules("blocking")
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert proposal.weakened == []
+    assert "Rules this promotion weakens" not in proposal.body()
+
+
+async def test_no_law_change_reads_no_law_files() -> None:
+    fake = _GitHub()
+    fake.files[12] = ["src/api/dependencies.py"]
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert proposal.weakened == []
+    assert not any(path.startswith("contents/") for _, path, _ in fake.calls)
