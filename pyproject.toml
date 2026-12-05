@@ -5,7 +5,7 @@ build-backend = "poetry.core.masonry.api"
 [project]
 name = "core-runtime"
 version = "3.3.0"
-description = "CORE: executable constitutional governance for AI-assisted software development."
+description = "CORE: constitutional code governance for AI coding agents."
 authors = [
     { name = "Dariusz Newecki", email = "d.newecki@gmail.com" },
 ]
