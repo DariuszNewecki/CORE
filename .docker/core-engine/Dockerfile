@@ -28,7 +28,14 @@ RUN test -n "${CORE_RUNTIME_VERSION}" \
 
 # Install the version-matched, PUBLISHED runtime from PyPI. ADR-086 D1: the
 # image is the published wheel, never a pin to an unpublished SHA.
-RUN pip install --no-cache-dir "core-runtime==${CORE_RUNTIME_VERSION}"
+# #1496: the publish workflow puts the wheel it just downloaded from PyPI in
+# wheels/; pip takes it from there instead of asking the index again (a
+# different CDN edge may not list the release yet). Dependencies still come
+# from the index. A build without the wheel falls back to the index.
+COPY wheels/ /tmp/wheels/
+RUN pip install --no-cache-dir --find-links /tmp/wheels \
+        "core-runtime==${CORE_RUNTIME_VERSION}" \
+    && rm -rf /tmp/wheels
 
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh

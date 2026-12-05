@@ -70,9 +70,11 @@ jobs:
           # core-engine passed this wait on the JSON API and then failed
           # `pip install` seconds later. --python-version 3.12 matches the
           # images' base, so the runner's own Python cannot cause a miss.
+          # #1496: the wheel lands in the build context and the image installs
+          # that file, so the build never asks the index (another CDN edge) again.
           for i in $(seq 1 30); do
             if python3 -m pip download --quiet --no-deps --no-cache-dir \
-                 --python-version 3.12 --dest "$RUNNER_TEMP/pypi-wait" \
+                 --python-version 3.12 --dest "$GITHUB_WORKSPACE/.docker/core-engine/wheels" \
                  "core-runtime==${V}" >/dev/null 2>&1; then
               echo "core-runtime==${V} resolves with pip — proceeding."
               exit 0
