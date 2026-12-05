@@ -187,3 +187,31 @@ def test_constitutional_core_and_contract_listed_first() -> None:
 def test_unchanged_paths_raise_nothing() -> None:
     same = {".intent/rules/governance/g.json": _rules(("g", "blocking"))}
     assert compute_warnings(same, dict(same)) == []
+
+
+def test_governed_exclusion_added_is_weakening() -> None:
+    # #1392: the audit honours a governed_exclusions entry's `file` exactly
+    # like scope.excludes, so adding one is an exemption.
+    path = ".intent/enforcement/mappings/code/x.yaml"
+    old = {
+        path: b"mappings:\n  r.one:\n    engine: ast_gate\n    governed_exclusions: []\n"
+    }
+    new = {
+        path: b"mappings:\n  r.one:\n    engine: ast_gate\n"
+        b"    governed_exclusions:\n      - file: src/a.py\n        reason: x\n"
+    }
+    warnings = compute_warnings(old, new)
+    assert [(w.category, w.weakening) for w in warnings] == [("exclude_added", True)]
+    assert "src/a.py" in warnings[0].message
+
+
+def test_dead_code_baseline_gain_is_weakening() -> None:
+    path = ".intent/enforcement/config/dead_code_baseline.yaml"
+    old = {path: b'baseline:\n  - "src/a.py::f"\n'}
+    new = {path: b'baseline:\n  - "src/a.py::f"\n  - "src/b.py::g"\n'}
+    warnings = compute_warnings(old, new)
+    assert [(w.category, w.message, w.weakening) for w in warnings] == [
+        ("baseline_added", "dead-code baseline gains src/b.py::g", True)
+    ]
+    # Shrinking the baseline is not a warning.
+    assert compute_warnings(new, old) == []
