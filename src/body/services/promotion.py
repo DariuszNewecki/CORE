@@ -139,9 +139,12 @@ class Proposal:
         if self.alarms:
             lines += ["", "## CORE needs you first"]
             lines += [f"- {alarm}" for alarm in self.alarms]
-        if self.weakened:
-            lines += ["", "## Rules this promotion weakens or exempts code from"]
-            lines += [f"- {w.message} (`{w.path}`)" for w in self.weakened]
+        # Always printed: "none" is a result of the check, not its absence
+        # (a failed read fails the whole proposal instead).
+        lines += ["", "## Rules this promotion weakens or exempts code from"]
+        lines += [f"- {w.message} (`{w.path}`)" for w in self.weakened] or [
+            "Weakened rules / new exemptions: none."
+        ]
         lines += [
             "",
             "## Look at these first",

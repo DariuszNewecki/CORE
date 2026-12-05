@@ -341,7 +341,9 @@ async def test_a_stronger_rule_is_not_listed_as_weakening() -> None:
     proposal = await _build(fake)
     assert proposal is not None
     assert proposal.weakened == []
-    assert "Rules this promotion weakens" not in proposal.body()
+    # Shown as "none", never left out: an empty result must not look like a
+    # check that did not run.
+    assert "Weakened rules / new exemptions: none." in proposal.body()
 
 
 async def test_a_new_core_role_is_listed_as_an_exemption() -> None:
