@@ -137,10 +137,15 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   (ADR-171). This is by design.
 - **The audit does not judge the law.** It judges code against the law; a
   change that weakens a rule (blocking to reporting, a new exclusion) is not
-  an audit finding and no CI check fails on it. `core-admin law apply`, which
-  installs law into a running CORE, computes such changes and marks a lowered
-  enforcement level as WEAKENING (ADR-170); the offline audit and the GitHub
-  Action do not.
+  an audit finding and no CI check fails on it. `core-admin law apply` computes
+  such changes and marks a lowered enforcement level as WEAKENING (ADR-170),
+  but only one route uses it to stop a change. Law proposed through
+  `law apply` needs the governor's typed approval. Law that arrives through a
+  merged pull request and an approved promotion is installed by the deploy
+  with `law apply-merge`: the merge counts as the approval, WEAKENING is
+  printed in the deploy log, nothing waits on it, and the promotion summary
+  does not show it. On that route the only law gate is the human reading the
+  promotion.
 - **Modularity is a heuristic.** `modularity.needs_refactor` counts import
   "concern areas" by substring match on import names and flags more than 3;
   `modularity.needs_split` counts lines and matches regular expressions over the
