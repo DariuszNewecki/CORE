@@ -79,7 +79,7 @@ async def remediate_cmd(
     Default (rule mode): sensor finds violations → LLM proposes fix →
     Canary validates → assisted.validate_diff validates the diff → a
     passing candidate automatically creates a human-gated PENDING proposal
-    (ADR-154 D3/D5). No fix is applied to src/ or committed until the
+    No fix is applied to src/ or committed until the
     proposal is approved (currently via the /v1/proposals API — no CLI
     surface for this yet).
 
@@ -89,8 +89,7 @@ async def remediate_cmd(
     With --file: run a full audit scoped to a single file across all rules,
     then feed findings directly into RemediationCeremony (bypasses sensor
     and blackboard). Mutually exclusive with rule and --sense-only.
-    File-mode findings are synthetic — candidate-export-only (ADR-154
-    D3a): the validated patch is logged for inspection, never applied,
+    File-mode findings are synthetic — candidate-export-only: the validated patch is logged for inspection, never applied,
     never committed, never submitted as a proposal.
 
     Examples:

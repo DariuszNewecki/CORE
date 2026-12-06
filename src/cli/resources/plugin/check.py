@@ -51,7 +51,7 @@ async def check_command(
         help="`text` (default) or `json` (format plugin-check/1).",
     ),
 ) -> None:
-    """Check an installed plug-in against the plug-in contract (ADR-177).
+    """Check an installed plug-in against the plug-in contract.
 
     Checks the manifest, each engine (declarations, a run on a minimal
     input), id collisions with CORE and other plug-ins, and the plug-in's

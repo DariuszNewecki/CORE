@@ -179,7 +179,7 @@ async def law_apply(
     ),
 ) -> None:
     """
-    Approve law proposal PROPOSAL_ID (ADR-170 D3). Run as:
+    Approve law proposal PROPOSAL_ID. Run as:
 
       sudo -u core-law /opt/core-law/venv/bin/core-admin law apply <id> --write
 

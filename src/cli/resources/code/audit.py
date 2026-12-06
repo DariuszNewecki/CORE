@@ -73,7 +73,7 @@ async def audit_command(
         help=(
             "Scope per-file rules to these paths (repo-relative or "
             "absolute, repeatable). Context-level rules skip with a "
-            "warning. Closes #279 — enables pre-commit-style focused audits."
+            "warning. Use it for focused, pre-commit-style audits."
         ),
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v"),
@@ -86,7 +86,7 @@ async def audit_command(
         False,
         "--force-llm",
         help=(
-            "Bypass the ADR-044 llm_gate verdict cache for this run. "
+            "Bypass the llm_gate verdict cache for this run. "
             "Every llm_gate rule re-evaluates every pre-selected file via "
             "Ollama; cache rows are still updated with fresh verdicts. "
             "Use after suspect cache state or to validate a model upgrade."
@@ -96,19 +96,17 @@ async def audit_command(
         False,
         "--offline",
         help=(
-            "F-10.1b: run the constitutional audit without core-api / "
-            "core-daemon / Postgres / Qdrant. Used by the F-10 CI/CD gate "
-            "and the F-10.5 pre-commit hook. Rules requiring the knowledge "
-            "graph or LLM (knowledge_gate, llm_gate) are skipped with a "
-            "structured reason and surfaced in skipped_rules. See "
-            "ADR-085 §D5 for the F-10 exit criterion this serves."
+            "Run the audit without core-api, core-daemon, PostgreSQL or "
+            "Qdrant: the mode for CI and pre-commit hooks. Rules that need "
+            "the knowledge graph or an LLM (knowledge_gate, llm_gate) are "
+            "skipped, each with its reason, and listed in skipped_rules."
         ),
     ),
     target: str | None = typer.Option(
         None,
         "--target",
         help=(
-            "#688: path to an external repo to audit. Requires --offline. "
+            "Path to another repository to audit. Requires --offline. "
             "The repo must have a .intent/ directory (produced by "
             "`core-admin project new` or `core-admin project init`). When omitted, "
             "the audit runs "
@@ -119,22 +117,21 @@ async def audit_command(
         "text",
         "--format",
         help=(
-            "F-10.1b / F-10.2: output format. `text` (default) renders "
-            "the human-readable Rich output. `json` emits the F-10.1a "
-            "payload verbatim on stdout (schema documented in #535). "
-            "`github-annotations` emits GitHub Actions workflow-command "
-            "lines so findings surface inline in PR diff view "
-            "(#529 / F-10.2). `codeclimate` emits CodeClimate JSON for "
-            "GitLab MR quality reports via `artifacts: reports: codequality:` "
-            "(F-10.P2). Non-text formats require --offline; the "
+            "Output format. `text` (default) is the human-readable "
+            "output. `json` prints the full audit result on stdout. "
+            "`github-annotations` prints GitHub Actions workflow commands "
+            "so findings show inline in a pull request's diff. "
+            "`codeclimate` prints CodeClimate JSON for GitLab merge request "
+            "quality reports (`artifacts: reports: codequality:`). "
+            "Non-text formats require --offline; the "
             "daemon-driven path has a different result shape."
         ),
     ),
 ) -> None:
-    """Run the constitutional self-audit.
+    """Audit the code against the rules in .intent/.
 
-    Default mode: HTTP client over /v1/audit/runs (requires core-api).
-    With --offline: stateless invocation without daemon/DB (F-10 CI gate).
+    With --offline: runs locally, no services needed (use this in CI).
+    Without it: asks a running core-api to run the audit.
     """
     min_severity = parse_min_severity(severity)
 

@@ -52,8 +52,8 @@ async def bootstrap_command(ctx: typer.Context) -> None:
     """Embed the full governance corpus into the governance_claims collection.
 
     One-shot operation; wall-clock dominated by embedding throughput.
-    Post-#461 the embed call is batched (~3-10x speedup), so a 1572-claim
-    corpus completes well under 10 min on the current `.40` setup.
+    The embed call is batched; a corpus of about 1,500 claims takes
+    well under 10 minutes.
     The daemon worker handles steady-state incremental sync after this
     completes. Run once on install or after a collection drop.
     """
@@ -178,7 +178,7 @@ async def export_command(
     """Dump payloads + vectors from governance_claims to a JSONL fixture.
 
     The fixture restores via `coherence seed import` without consulting the
-    embedding endpoint — disaster-recovery path per ADR-073 D4.
+    embedding endpoint: the disaster-recovery path.
     """
     from body.services.governance_claims_service import GovernanceClaimsService
 

@@ -313,7 +313,7 @@ async def campaign_stats(
 
     High reject rates signal the StrategicAuditor is poorly calibrated for
     this codebase; low rates confirm its cluster selections align with governor
-    judgment. Per #673 / ADR-110 D4.
+    judgment.
     """
     async with get_session() as session:
         repo = TaskRepository(session)
