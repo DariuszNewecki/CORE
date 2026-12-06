@@ -23,9 +23,10 @@ rules:
     authority: "policy"
     phase: "runtime"
     rationale: >
-      A bare 'except:' catches everything, and an 'except Exception' that
-      only passes hides the failure; both hide errors that would otherwise
-      surface immediately. The fix is always the same: name the exception.
+      A bare 'except:' that does not re-raise, and an 'except Exception'
+      that only passes, swallow the failure; both hide errors that would
+      otherwise surface immediately. A handler that ends in 'raise' swallows
+      nothing and is not flagged. The fix is always the same: name the exception.
       This is the starter's blocking rule because it is trivially fixable.
 
   - id: "starter.docstrings"

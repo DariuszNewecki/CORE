@@ -49,6 +49,20 @@ def test_named_or_handled_exceptions_pass(src: str) -> None:
     assert _check(src) == []
 
 
+# ID: 139db1ff-2752-4fa0-a28b-7dbca0426b3f
+def test_a_bare_except_that_re_raises_passes() -> None:
+    # #1517 (proof run 12): pallets/flask src/flask/app.py:1662 re-raises,
+    # so it swallows nothing; the rule forbids swallowing.
+    src = """
+        try:
+            response = self.full_dispatch_request()
+        except:  # noqa: B001
+            error = sys.exc_info()[1]
+            raise
+    """
+    assert _check(src) == []
+
+
 # ID: bccd682e-1c1b-4624-b999-359c27f333f1
 def test_the_starter_and_hygiene_packs_use_the_ast_check() -> None:
     root = Path(__file__).resolve().parents[6]
