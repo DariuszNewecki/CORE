@@ -31,7 +31,7 @@ not be evaluated, so the refusal is better than a silent no-op.
 
 | Pack | For | Rules |
 |---|---|---|
-| `core/starter-python` | Any Python project; the first pack to adopt | 4: `starter.no_bare_except` (blocking: a bare `except:`, or `except Exception:` that only passes), docstrings, no `print()`, no hardcoded secrets (reporting) |
+| `core/starter-python` | Any Python project; the first pack to adopt | 4: `starter.no_bare_except` (blocking: a bare `except:` that does not re-raise, or `except Exception:` that only passes), docstrings, no `print()`, no hardcoded secrets (reporting) |
 | `core/python-hygiene` | Teams that have outgrown the starter | 8: the starter's four, plus no broad `except`, no f-strings in logger calls (reporting), no hardcoded OS paths, explicit exception logging (advisory) |
 | `core/architectural-boundaries` | Layered projects (FastAPI, Django, routes/services/models) | 4, all reporting: no `print()` in services, no raw SQL or direct database access in routes, service docstrings |
 

@@ -247,15 +247,19 @@ class PurityChecks:
     @staticmethod
     # ID: 2660494b-950c-4548-b4e4-5caae2ba9f98
     def check_no_swallowed_exceptions(tree: ast.AST) -> list[str]:
-        """A bare ``except:`` (any body), or ``except Exception``/``BaseException``
-        whose body only passes (#1026: the starter rule's regex missed a bare
-        ``except:`` with a body, and matched text in strings and comments)."""
+        """A bare ``except:`` that does not end in ``raise``, or
+        ``except Exception``/``BaseException`` whose body only passes (#1026:
+        the starter rule's regex missed a bare ``except:`` with a body, and
+        matched text in strings and comments; #1517: a handler that ends in
+        ``raise`` swallows nothing)."""
         violations: list[str] = []
         for node in ast.walk(tree):
             if not isinstance(node, ast.ExceptHandler):
                 continue
             line = ASTHelpers.lineno(node)
             if node.type is None:
+                if isinstance(node.body[-1], ast.Raise):
+                    continue
                 violations.append(
                     f"Line {line}: bare 'except:' catches everything; name the "
                     "exception you expect."

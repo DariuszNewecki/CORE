@@ -78,7 +78,8 @@ audit lists blocking and high findings; reporting and advisory ones are only
 counted. Add `--severity info` to list them too.
 
 The starter pack's one blocking rule, `starter.no_bare_except`, flags a bare
-`except:` and an `except Exception:` (or `BaseException`) that only passes. To
+`except:` that does not re-raise and an `except Exception:` (or `BaseException`)
+that only passes. To
 add more rules, such as `core/architectural-boundaries` for layered projects, see
 [Add a Rule Pack](https://dariusznewecki.github.io/CORE/adopt-a-pack/).
 
