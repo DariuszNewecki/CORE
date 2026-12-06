@@ -170,7 +170,8 @@ def law_drift_findings(state: LawState) -> list[AuditFinding]:
             message=(
                 f"{path} differs from the law of record at {head}: the audit "
                 "evaluated uncommitted law. Commit or revert it; until then the "
-                "verdict is DEGRADED, never PASS."
+                "verdict is never PASS (FAIL if a blocking rule is broken, "
+                "otherwise DEGRADED)."
             ),
             file_path=path,
             context=context,

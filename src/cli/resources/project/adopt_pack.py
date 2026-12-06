@@ -272,7 +272,8 @@ async def adopt_pack_command(
         f"\n[bold green]Pack applied.[/bold green] {what} "
         f"('git add {paths} && git commit'), then run "
         "'core-admin code audit --offline' to see findings: until the law is "
-        "committed the verdict is DEGRADED."
+        "committed the verdict is never PASS (FAIL if a blocking rule is "
+        "broken, otherwise DEGRADED)."
     )
 
 

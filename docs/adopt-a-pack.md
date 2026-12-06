@@ -16,8 +16,13 @@ Run inside the repository:
 ```bash
 core-admin project adopt-pack core/starter-python             # preview: lists the files it would write
 core-admin project adopt-pack core/starter-python --write     # write it
+git add .intent && git commit -m "Adopt core/starter-python"  # make it the law of record
 core-admin code audit --offline                               # enforce it
 ```
+
+The audit judges the `.intent/` committed at `HEAD`, so commit before you audit.
+Uncommitted law never reads PASS: a broken blocking rule is FAIL, otherwise the
+verdict is DEGRADED.
 
 `adopt-pack` refuses a directory without the machinery floor: rules without it could
 not be evaluated, so the refusal is better than a silent no-op.
@@ -26,7 +31,7 @@ not be evaluated, so the refusal is better than a silent no-op.
 
 | Pack | For | Rules |
 |---|---|---|
-| `core/starter-python` | Any Python project; the first pack to adopt | 4: `starter.no_bare_except` (blocking), docstrings, no `print()`, no hardcoded secrets (reporting) |
+| `core/starter-python` | Any Python project; the first pack to adopt | 4: `starter.no_bare_except` (blocking: a bare `except:`, or `except Exception:` that only passes), docstrings, no `print()`, no hardcoded secrets (reporting) |
 | `core/python-hygiene` | Teams that have outgrown the starter | 8: the starter's four, plus no broad `except`, no f-strings in logger calls (reporting), no hardcoded OS paths, explicit exception logging (advisory) |
 | `core/architectural-boundaries` | Layered projects (FastAPI, Django, routes/services/models) | 4, all reporting: no `print()` in services, no raw SQL or direct database access in routes, service docstrings |
 

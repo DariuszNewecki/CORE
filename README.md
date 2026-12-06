@@ -71,10 +71,16 @@ question, and without a terminal (CI, scripts, AI agents) it stops at once
 unless `--yes` is given.
 
 The audit judges the law committed at `HEAD`, so commit `.intent/` first;
-uncommitted law reads DEGRADED, never PASS. `project init` also writes CORE's
+uncommitted law never reads PASS (a broken blocking rule is FAIL, otherwise
+the verdict is DEGRADED). `project init` also writes CORE's
 GitHub Action (`.github/workflows/core-audit.yml`); commit it with the law. The
 audit lists blocking and high findings; reporting and advisory ones are only
 counted. Add `--severity info` to list them too.
+
+The starter pack's one blocking rule, `starter.no_bare_except`, flags a bare
+`except:` and an `except Exception:` (or `BaseException`) that only passes. To
+add more rules, such as `core/architectural-boundaries` for layered projects, see
+[Add a Rule Pack](https://dariusznewecki.github.io/CORE/adopt-a-pack/).
 
 Connect your AI assistant (Claude Code shown; any MCP client works) so it asks
 CORE about your project's rules and checks its change before committing; see
@@ -140,6 +146,7 @@ cd CORE
 ## More
 
 - Decisions: [.specs/DECISIONS.md](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)
+- Add a rule pack: [Add a Rule Pack](https://dariusznewecki.github.io/CORE/adopt-a-pack/)
 - Documentation: [docs/](https://github.com/DariuszNewecki/CORE/blob/main/docs/index.md), published at [dariusznewecki.github.io/CORE](https://dariusznewecki.github.io/CORE/)
 
 ## License
