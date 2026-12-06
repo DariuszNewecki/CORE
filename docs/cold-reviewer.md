@@ -118,7 +118,8 @@ The image is the same binary as the GitHub Action; the only difference is the ou
 
 ## Known limits
 
-As of v3.3.0, checked against the source at `main` `0e0c31c0`. Real findings
+As of v3.3.0, checked against the source at `main` `0e0c31c0`; the law
+bullet below against `main` `50bcdcc4`, live since 2026-12-06. Real findings
 that show several of these: [Violation gallery](demo/violation-gallery.md).
 
 **The action**
@@ -142,10 +143,15 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   but only one route uses it to stop a change. Law proposed through
   `law apply` needs the governor's typed approval. Law that arrives through a
   merged pull request and an approved promotion is installed by the deploy
-  with `law apply-merge`: the merge counts as the approval, WEAKENING is
-  printed in the deploy log, nothing waits on it, and the promotion summary
-  does not show it. On that route the only law gate is the human reading the
-  promotion.
+  with `law apply-merge`: the merge counts as the approval and nothing waits
+  on WEAKENING there. The promotion summary computes the same warnings
+  before the deploy and lists them first, under "Rules this promotion
+  weakens or exempts code from", together with new exemptions (a governed
+  exclusion, a symbol added to the dead-code baseline, a source file that
+  newly declares `CORE_ROLE`); it says "none" when there are none. On that
+  route the law gate is still the human reading the promotion, but the
+  weakening is now in front of them. Exemptions that existed before this
+  check carry no reason or end date yet (#1392).
 - **Modularity is a heuristic.** `modularity.needs_refactor` counts import
   "concern areas" by substring match on import names and flags more than 3;
   `modularity.needs_split` counts lines and matches regular expressions over the
