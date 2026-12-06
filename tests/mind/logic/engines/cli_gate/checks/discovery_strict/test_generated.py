@@ -65,18 +65,13 @@ class TestDiscoveryStrictCheck:
     def test_verify_missing_loader_whitespace(
         self, check: DiscoveryStrictCheck
     ) -> None:
-        """Whitespace-only loader is NOT treated as missing by source — its
-        empty-check is ``if not loader_rel`` which keeps whitespace strings
-        truthy. The whitespace path then resolves against repo_root and
-        fails the is_file check, surfacing as a "not found on disk" finding
-        rather than the "missing 'loader' parameter" the autogen vintage
-        expected. Pinning current behavior; the whitespace-trim is a minor
-        source-side gap not worth its own tracker entry."""
+        """A whitespace-only loader is a missing loader (#1395 W10)."""
         findings = check.verify([], {"loader": "   "})
         assert len(findings) == 1
         finding = findings[0]
         assert finding.severity == AuditSeverity.BLOCK
-        assert "not found on disk" in finding.message
+        assert "missing the 'loader' parameter" in finding.message
+        assert finding.file_path == "none"
 
     # ID: b18aff6f-661d-4b5c-92b7-ff196a8c2e72
     def test_verify_loader_file_not_found(
