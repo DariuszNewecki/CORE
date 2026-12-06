@@ -1,6 +1,6 @@
 kind: governance_pack
 id: "core/architectural-boundaries"
-version: "1.0.0"
+version: "1.0.1"
 title: "Architectural Boundaries (Python Layered)"
 description: >
   Boundary rules for Python projects with a layered architecture — FastAPI,
@@ -86,7 +86,7 @@ enforcement_mappings:
     engine: regex_gate
     params:
       forbidden_patterns:
-        - "(?i)\\b(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE|DROP TABLE|ALTER TABLE)\\b.{0,200}(FROM|INTO|TABLE|WHERE|SET)"
+        - "(?i)\\b(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE|DROP TABLE|ALTER TABLE)\\b.{0,200}\\b(FROM|INTO|TABLE|WHERE|SET)\\b"
     scope:
       applies_to:
         - "**/routes/**/*.py"
