@@ -349,8 +349,10 @@ jobs:
   hermetic:
     name: Hermetic tests (unit + wheel e2e)
     runs-on: ubuntu-latest
-    # Usual run 9-10 min (7.5k tests); a slow runner took 14+ (#1369).
-    timeout-minutes: 25
+    # Usual run about 6 min of tests (8.5k, xdist). The ceiling went from
+    # 15 to 25 after a slow runner (#1369); three linter tests that each
+    # waited out a 30 s timeout are gone (#1395 W14), so it is back to 15.
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7

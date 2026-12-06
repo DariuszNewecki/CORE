@@ -1,120 +1,93 @@
-"""AUTO-GENERATED TEST (PROMOTED)
-- Source: src/mind/logic/engines/workflow_gate/checks/linter.py
-- Symbol: LinterComplianceCheck
-- Status: verified_in_sandbox
-- Generated: 2026-01-11 02:38:34
+"""LinterComplianceCheck: ruff then black, one violation per failing tool.
+
+#1395 W14: the earlier version of this file ran the real ruff and black over
+the whole repository (src and tests) three times. Each run hit the 30 s
+linter timeout, and the tests passed because a timeout message is still a
+list of strings: 90 s of CI per run that checked nothing. The command runner
+is stubbed here, so each test checks one behaviour of the check itself.
+Tool absence is covered in ../test_tool_absence_silent_skip.py.
 """
+
+from __future__ import annotations
 
 import asyncio
 from pathlib import Path
 
+import pytest
+
+from mind.logic.engines.workflow_gate.checks import linter
 from mind.logic.engines.workflow_gate.checks.linter import LinterComplianceCheck
+from shared.utils.subprocess_utils import SubprocessResult
 
 
-# Detected return type: async def verify() -> list[str]
-# All test functions must be async since verify() is async
+def _stub(monkeypatch: pytest.MonkeyPatch, outcomes: dict[str, object]) -> list:
+    """Stub the command runner: *outcomes* maps a tool name to its
+    SubprocessResult, or to an exception to raise. Returns the argv list."""
+    calls: list[list[str]] = []
+
+    async def run(args: list[str], *_a: object, **_k: object) -> SubprocessResult:
+        calls.append(args)
+        outcome = outcomes[args[0]]
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome  # type: ignore[return-value]
+
+    monkeypatch.setattr(linter, "run_command_async", run)
+    return calls
 
 
-async def test_linter_compliance_check_initialization():
-    """Test that LinterComplianceCheck can be instantiated."""
-    check = LinterComplianceCheck()
-    assert check.check_type == "linter_compliance"
-    assert isinstance(check, LinterComplianceCheck)
+def _ok() -> SubprocessResult:
+    return SubprocessResult(stdout="", stderr="", returncode=0)
 
 
-async def test_verify_with_file_path():
-    """Test verify() with a specific file path."""
-    check = LinterComplianceCheck()
-    test_file = Path("/tmp/test_file.py")
-
-    # Note: This test will actually run ruff/black if they're installed
-    # It tests the function's execution flow, not the linter results
-    violations = await check.verify(file_path=test_file, params={})
-
-    assert isinstance(violations, list)
-    # Could be empty list (success) or messages (failures)
-    # We just verify the function runs without crashing
+def test_check_type() -> None:
+    assert LinterComplianceCheck().check_type == "linter_compliance"
 
 
-async def test_verify_without_file_path():
-    """Test verify() without file_path (checks entire repo)."""
-    check = LinterComplianceCheck()
-
-    violations = await check.verify(file_path=None, params={})
-
-    assert isinstance(violations, list)
-    # Default targets should be ["src", "tests"]
+def test_clean_code_has_no_violations(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = _stub(monkeypatch, {"ruff": _ok(), "black": _ok()})
+    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == []
+    assert calls == [["ruff", "check", "a.py"], ["black", "--check", "a.py"]]
 
 
-async def test_verify_timeout_simulation():
-    """Test that timeout exceptions are caught properly."""
-    check = LinterComplianceCheck()
-
-    # We can't easily simulate actual timeouts without mocking,
-    # but we verify the function handles its own exceptions
-    violations = await check.verify(file_path=Path("/tmp/test.py"), params={})
-
-    assert isinstance(violations, list)
-    # If ruff/black are installed, this will run normally
-    # The timeout handling is internal to the function
-
-
-async def test_verify_tool_not_found_handling():
-    """Test behavior when ruff/black are not installed (FileNotFoundError)."""
-    check = LinterComplianceCheck()
-
-    violations = await check.verify(file_path=Path("/tmp/test.py"), params={})
-
-    assert isinstance(violations, list)
-    # Could contain installation messages if tools not found
-
-
-async def test_verify_empty_params():
-    """Test verify() with empty params dictionary."""
-    check = LinterComplianceCheck()
-
-    violations = await check.verify(file_path=None, params={})
-
-    assert isinstance(violations, list)
-
-
-async def test_verify_with_non_existent_file():
-    """Test verify() with a non-existent file path."""
-    check = LinterComplianceCheck()
-    non_existent = Path("/this/path/does/not/exist.py")
-
-    violations = await check.verify(file_path=non_existent, params={})
-
-    assert isinstance(violations, list)
-    # Should return list (could be empty or contain error messages)
-
-
-async def test_verify_return_type_consistency():
-    """Verify that the function always returns a list of strings."""
-    check = LinterComplianceCheck()
-
-    # Test with file path
-    result1 = await check.verify(file_path=Path("/tmp/test1.py"), params={})
-    assert isinstance(result1, list)
-    assert all(isinstance(item, str) for item in result1)
-
-    # Test without file path
-    result2 = await check.verify(file_path=None, params={})
-    assert isinstance(result2, list)
-    assert all(isinstance(item, str) for item in result2)
-
-
-async def test_verify_concurrent_execution():
-    """Test that multiple verify() calls can run concurrently."""
-    check = LinterComplianceCheck()
-
-    # Create multiple coroutines
-    tasks = [
-        check.verify(file_path=Path(f"/tmp/test_{i}.py"), params={}) for i in range(3)
+def test_without_a_file_it_checks_src_and_tests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = _stub(monkeypatch, {"ruff": _ok(), "black": _ok()})
+    asyncio.run(LinterComplianceCheck().verify(None, {}))
+    assert calls == [
+        ["ruff", "check", "src", "tests"],
+        ["black", "--check", "src", "tests"],
     ]
 
-    results = await asyncio.gather(*tasks)
 
-    assert len(results) == 3
-    for result in results:
-        assert isinstance(result, list)
+def test_each_failing_tool_is_one_violation_with_its_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub(
+        monkeypatch,
+        {
+            "ruff": SubprocessResult(stdout="F401 unused", stderr="", returncode=1),
+            "black": SubprocessResult(stdout="", stderr="would reformat", returncode=1),
+        },
+    )
+    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == [
+        "Ruff check failed: F401 unused",
+        "Black format check failed: would reformat",
+    ]
+
+
+def test_a_timeout_is_reported_and_the_other_tool_still_runs(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _stub(monkeypatch, {"ruff": TimeoutError(), "black": _ok()})
+    violations = asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {}))
+    assert len(violations) == 1
+    assert violations[0].startswith("Ruff check timed out")
+
+
+def test_another_error_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
+    _stub(monkeypatch, {"ruff": _ok(), "black": OSError("boom")})
+    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == [
+        "Black check error: boom"
+    ]
