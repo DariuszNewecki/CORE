@@ -89,20 +89,6 @@ def _prime_service_registry() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_subprocess_coverage_crosstalk(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Same workaround as the sibling e2e tests: real pytest subprocesses
-    must not inherit pytest-cov's subprocess recording."""
-    for var in (
-        "COV_CORE_SOURCE",
-        "COV_CORE_CONFIG",
-        "COV_CORE_DATAFILE",
-        "COV_CORE_BRANCH",
-        "COV_CORE_CONTEXT",
-    ):
-        monkeypatch.delenv(var, raising=False)
-
-
-@pytest.fixture(autouse=True)
 def _healthy_vocabulary_projection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ONLY guard seam touched: an empty-but-healthy vocabulary
     projection for the bare temp repo. FileHandler._guard_paths and

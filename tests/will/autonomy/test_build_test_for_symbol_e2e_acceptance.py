@@ -138,27 +138,6 @@ def _prime_service_registry() -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_subprocess_coverage_crosstalk(monkeypatch: pytest.MonkeyPatch) -> None:
-    """These tests spawn real pytest subprocesses (test.candidate_validate /
-    test.sandbox_validate against the sandboxed worktree). Identical to
-    test_adr154_e2e_acceptance.py's own documented workaround: pytest-cov's
-    subprocess-coverage auto-recording (gated on COV_CORE_DATAFILE) captures
-    statement-only data (no COV_CORE_BRANCH, since that's only set by
-    --cov-branch) that then can't merge with this repo's branch-mode main
-    data at teardown. Test-only env stripping; no production code touched,
-    no coverage of src/ lost — the subprocess only runs formatting/pytest
-    tooling, not src/ itself."""
-    for _var in (
-        "COV_CORE_SOURCE",
-        "COV_CORE_CONFIG",
-        "COV_CORE_DATAFILE",
-        "COV_CORE_BRANCH",
-        "COV_CORE_CONTEXT",
-    ):
-        monkeypatch.delenv(_var, raising=False)
-
-
-@pytest.fixture(autouse=True)
 def _neutralize_intent_guard_path_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """This bare temp repo carries no real .intent/ vocabulary projection —
     IntentGuard's tier-1 path invariant loads that from each FileHandler's
