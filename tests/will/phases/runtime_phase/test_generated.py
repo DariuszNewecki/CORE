@@ -12,7 +12,6 @@ async def test_RuntimePhase_execute():
     phase = RuntimePhase.__new__(RuntimePhase)
     phase.context = core_context
     phase._code_gen = MagicMock()
-    phase._test_gen = MagicMock()
     phase._investigation = MagicMock()
 
     sub_result = MagicMock()
@@ -43,7 +42,6 @@ async def test_RuntimePhase():
     core_context = MagicMock()
     with (
         patch("will.phases.runtime_phase.CodeGenerationPhase") as mock_code_gen_cls,
-        patch("will.phases.runtime_phase.TestGenerationPhase") as mock_test_gen_cls,
         patch("will.phases.runtime_phase.InvestigationPhase") as mock_inv_cls,
     ):
         mock_code_gen = MagicMock()
@@ -51,12 +49,6 @@ async def test_RuntimePhase():
             return_value=MagicMock(ok=True, data={"gen": "ok"}, error="")
         )
         mock_code_gen_cls.return_value = mock_code_gen
-
-        mock_test_gen = MagicMock()
-        mock_test_gen.execute = AsyncMock(
-            return_value=MagicMock(ok=True, data={"test": "ok"}, error="")
-        )
-        mock_test_gen_cls.return_value = mock_test_gen
 
         mock_inv = MagicMock()
         mock_inv.execute = AsyncMock(

@@ -20,5 +20,4 @@ __all__ = [
     "PlanningPhase",
     "SandboxValidationPhase",
     "StyleCheckPhase",
-    "TestGenerationPhase",
 ]

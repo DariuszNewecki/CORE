@@ -32,7 +32,6 @@ from shared.logger import getLogger
 from shared.models.workflow_models import PhaseResult
 from will.phases.code_generation_phase import CodeGenerationPhase
 from will.phases.investigation_phase import InvestigationPhase
-from will.phases.test_generation_phase import TestGenerationPhase
 
 
 if TYPE_CHECKING:
@@ -67,7 +66,6 @@ class RuntimePhase:
     def __init__(self, core_context: CoreContext):
         self.context = core_context
         self._code_gen = CodeGenerationPhase(core_context)
-        self._test_gen = TestGenerationPhase(core_context)
         self._investigation = InvestigationPhase(core_context)
 
     # ID: 8a11bc67-8e95-4594-9631-fc77299a9d9e
@@ -102,15 +100,19 @@ class RuntimePhase:
         for sub_phase_name in sub_phases:
             if sub_phase_name == "code_generation":
                 result = await self._code_gen.execute(context)
-            elif sub_phase_name == "test_generation":
-                result = await self._test_gen.execute(context)
             elif sub_phase_name == "investigation":
                 result = await self._investigation.execute(context)
             else:
-                logger.warning(
-                    "Unknown runtime sub-phase: %s — skipping", sub_phase_name
+                # Fail closed: a routed sub-phase that does not exist must not
+                # read as done (#1395 W18: a test-generation stub reported
+                # success without generating anything).
+                return PhaseResult(
+                    name="runtime",
+                    ok=False,
+                    error=f"UNAVAILABLE: runtime sub-phase {sub_phase_name!r} does not exist.",
+                    data=aggregated_data,
+                    duration_sec=time.time() - start,
                 )
-                continue
 
             # Surface sub-phase results into context so audit phases can find them
             context.results[sub_phase_name] = result.data
