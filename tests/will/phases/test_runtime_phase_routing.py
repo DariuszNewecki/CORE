@@ -24,7 +24,6 @@ class _StubWorkflowContext:
 def _phase() -> RuntimePhase:
     with (
         patch("will.phases.runtime_phase.CodeGenerationPhase"),
-        patch("will.phases.runtime_phase.TestGenerationPhase"),
         patch("will.phases.runtime_phase.InvestigationPhase"),
     ):
         return RuntimePhase(core_context=object())  # type: ignore[arg-type]
@@ -49,14 +48,12 @@ async def test_evaluation_routes_to_investigation_never_generation() -> None:
         return_value=PhaseResult(name="runtime", ok=True, data={"findings": []})
     )
     phase._code_gen.execute = AsyncMock()  # type: ignore[method-assign]
-    phase._test_gen.execute = AsyncMock()  # type: ignore[method-assign]
 
     result = await phase.execute(_StubWorkflowContext("evaluation"))  # type: ignore[arg-type]
 
     assert result.ok is True
     phase._investigation.execute.assert_awaited_once()
     phase._code_gen.execute.assert_not_awaited()
-    phase._test_gen.execute.assert_not_awaited()
 
 
 def test_evaluation_declares_no_generating_sub_phase() -> None:
@@ -67,3 +64,16 @@ def test_workflows_that_relied_on_the_old_default_are_listed_explicitly() -> Non
     """Closing the fallback must not change their behaviour."""
     for workflow in ("full_feature_development", "core.change_set.lifecycle"):
         assert _WORKFLOW_ROUTING[workflow] == ["code_generation"]
+
+
+@pytest.mark.asyncio
+async def test_unknown_sub_phase_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """#1395 W18: a routed sub-phase that does not exist used to be skipped
+    with a warning, and the runtime phase reported ok."""
+    monkeypatch.setitem(_WORKFLOW_ROUTING, "evaluation", ["no_such_phase"])
+    result = await _phase().execute(_StubWorkflowContext("evaluation"))  # type: ignore[arg-type]
+
+    assert result.ok is False
+    assert "'no_such_phase' does not exist" in result.error
