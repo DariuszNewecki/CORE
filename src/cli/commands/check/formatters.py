@@ -219,7 +219,7 @@ def print_summary_findings(findings: list[AuditFinding]) -> None:
                 severity_cell,
                 evidence_cell,
                 escape(check_id),
-                escape(finding_list[0].message),
+                escape(_summary_message(finding_list)),
                 str(len(finding_list)),
             )
         )
@@ -247,6 +247,28 @@ def print_summary_findings(findings: list[AuditFinding]) -> None:
             table.add_row(sev, evidence, check_id, message, count)
         console.print(table)
     console.print("\n[dim]Run with '--verbose' to see all individual locations.[/dim]")
+
+
+_LINE_PREFIX = re.compile(r"^Line \d+:\s*")
+_SUMMARY_KINDS_CAP = 3
+
+
+def _summary_message(findings: list[AuditFinding]) -> str:
+    """One row's message: the rule's message when all its findings say the
+    same thing, else each distinct message with its count, most common
+    first. A row used to show only the first finding's message, so 8
+    findings of two kinds read as 8 of one (proof run 12, #1517 gap 6)."""
+    counts: dict[str, int] = {}
+    for f in findings:
+        text = _LINE_PREFIX.sub("", f.message or "")
+        counts[text] = counts.get(text, 0) + 1
+    if len(counts) == 1:
+        return next(iter(counts))
+    ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    lines = [f"{n}x {text}" for text, n in ranked[:_SUMMARY_KINDS_CAP]]
+    if len(ranked) > _SUMMARY_KINDS_CAP:
+        lines.append(f"+{len(ranked) - _SUMMARY_KINDS_CAP} more kinds (--verbose)")
+    return "\n".join(lines)
 
 
 # ID: f3a8c1d5-6e29-4b7f-9c3a-1d8e5f2a9b04
