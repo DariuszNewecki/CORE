@@ -544,7 +544,17 @@ class PurityChecks:
             if e.match == "qualified" and e.namespace == "watched"
         }
 
+        # Path methods whose bare names collide with str/dict methods
+        # (``replace``, ``rename``): matched only when the receiver is
+        # visibly a Path (#1395 W11).
+        path_only = {
+            e.name
+            for e in write_entries
+            if e.match == "qualified" and e.namespace == "pathlib_path"
+        }
+
         alias_map = ASTHelpers.build_import_alias_map(tree)
+        path_names = _path_names_by_call(tree, alias_map)
         violations: list[str] = []
 
         for n in ast.walk(tree):
@@ -553,6 +563,10 @@ class PurityChecks:
 
             attr_leaf = n.func.attr if isinstance(n.func, ast.Attribute) else None
             qualified = ASTHelpers.resolve_qualified_name(n.func, alias_map)
+            # A method call on an object (``Path("a").open("w")``) is not
+            # the builtin ``open``, whose mode is its second argument; the
+            # fallback name of an unresolvable receiver is the bare leaf.
+            call_shape = qualified if _calls_a_module(n.func, alias_map) else None
 
             candidates: list[tuple[str, str]] = []
             if attr_leaf and attr_leaf in leaf_entries:
@@ -561,9 +575,15 @@ class PurityChecks:
                 candidates.append(
                     (qualified_entries[qualified].predicate or "", qualified)
                 )
+            if (
+                attr_leaf in path_only
+                and isinstance(n.func, ast.Attribute)
+                and _is_path_expr(n.func.value, alias_map, path_names.get(n, set()))
+            ):
+                candidates.append(("", f"Path.{attr_leaf}"))
 
             for predicate, display in candidates:
-                if predicate == "write_mode" and not _is_write_mode(n, qualified):
+                if predicate == "write_mode" and not _is_write_mode(n, call_shape):
                     continue
                 violations.append(
                     f"Direct write detected: '{display}' "
@@ -688,6 +708,107 @@ class PurityChecks:
 _MODE_SECOND_POSITIONAL = frozenset({"open", "tarfile.open"})
 _MODE_CHARS = frozenset("rwxabt+")
 _WRITE_MODE_CHARS = frozenset("wxa+")
+_PATH_TYPES = frozenset({"pathlib.Path", "pathlib.PurePath", "pathlib.PosixPath"})
+
+
+def _calls_a_module(func: ast.expr, alias_map: dict[str, str]) -> bool:
+    """True for ``open(...)`` and ``module.func(...)``; False for a method
+    called on an object, whose receiver is a call, a variable or an
+    expression."""
+    if isinstance(func, ast.Name):
+        return True
+    base = func
+    while isinstance(base, ast.Attribute):
+        base = base.value
+    return isinstance(base, ast.Name) and base.id in alias_map
+
+
+def _is_path_type(node: ast.expr | None, alias_map: dict[str, str]) -> bool:
+    if node is None:
+        return False
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        return node.value.split("[", 1)[0].strip() in {"Path", "pathlib.Path"}
+    return ASTHelpers.resolve_qualified_name(node, alias_map) in _PATH_TYPES
+
+
+def _is_path_expr(node: ast.expr, alias_map: dict[str, str], names: set[str]) -> bool:
+    """True when *node* is visibly a pathlib path: ``Path(...)``, a name
+    bound to one in the same function, ``p / "x"``, or ``p.with_suffix(..)``
+    and the like on one of those."""
+    if isinstance(node, ast.Name):
+        return node.id in names
+    if isinstance(node, ast.Call):
+        if _is_path_type(node.func, alias_map):
+            return True
+        func = node.func
+        return (
+            isinstance(func, ast.Attribute)
+            and func.attr in _PATH_RETURNING
+            and _is_path_expr(func.value, alias_map, names)
+        )
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        return _is_path_expr(node.left, alias_map, names)
+    if isinstance(node, ast.Attribute) and node.attr == "parent":
+        return _is_path_expr(node.value, alias_map, names)
+    return False
+
+
+_PATH_RETURNING = frozenset(
+    {"with_suffix", "with_name", "with_stem", "resolve", "absolute", "joinpath"}
+)
+
+
+def _path_names_by_call(
+    tree: ast.AST, alias_map: dict[str, str]
+) -> dict[ast.Call, set[str]]:
+    """For each call, the names its enclosing function binds to a path: a
+    parameter annotated ``Path``, or a name assigned a path expression.
+    Scoped per function, so a ``p`` that is a Path in one function is not
+    taken for one in another."""
+    scopes: list[ast.AST] = [tree] + [
+        n
+        for n in ast.walk(tree)
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda))
+    ]
+    by_call: dict[ast.Call, set[str]] = {}
+    for scope in scopes:
+        names: set[str] = set()
+        args = getattr(scope, "args", None)
+        if isinstance(args, ast.arguments):
+            for arg in [*args.posonlyargs, *args.args, *args.kwonlyargs]:
+                if _is_path_type(arg.annotation, alias_map):
+                    names.add(arg.arg)
+        body = list(_own_nodes(scope))
+        for _ in range(2):  # a name bound from another path name
+            for node in body:
+                target, value = None, None
+                if isinstance(node, ast.Assign) and len(node.targets) == 1:
+                    target, value = node.targets[0], node.value
+                elif isinstance(node, ast.AnnAssign):
+                    target, value = node.target, node.value
+                    if isinstance(target, ast.Name) and _is_path_type(
+                        node.annotation, alias_map
+                    ):
+                        names.add(target.id)
+                if isinstance(target, ast.Name) and value is not None:
+                    if _is_path_expr(value, alias_map, names):
+                        names.add(target.id)
+        for node in body:
+            if isinstance(node, ast.Call):
+                by_call[node] = names
+    return by_call
+
+
+def _own_nodes(scope: ast.AST):
+    """Nodes of *scope*, not descending into nested functions or classes."""
+    stack = list(ast.iter_child_nodes(scope))
+    while stack:
+        node = stack.pop()
+        yield node
+        if not isinstance(
+            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)
+        ):
+            stack.extend(ast.iter_child_nodes(node))
 
 
 def _mode_argument(node: ast.Call, qualified: str | None) -> ast.expr | None:
