@@ -120,7 +120,16 @@ def build_introspection_facts(
         )
         return facts
 
-    if inspect.isclass(target):
+    owner, _, method = symbol_name.rpartition(".")
+    if owner and (inspect.isfunction(target) or inspect.ismethod(target)):
+        facts["kind"] = "method"
+        facts["owner_class"] = owner
+        facts["is_async"] = inspect.iscoroutinefunction(target)
+        try:
+            facts["signature"] = str(inspect.signature(target))
+        except (TypeError, ValueError) as exc:
+            facts["signature"] = "(...)  # signature unavailable: " + str(exc)
+    elif inspect.isclass(target):
         facts["kind"] = "class"
         try:
             facts["signature"] = str(inspect.signature(target.__init__))
@@ -180,8 +189,13 @@ def _import_target(import_path: str, symbol_name: str) -> Any:
     """
     if not import_path:
         raise ValueError("empty import_path")
-    module = importlib.import_module(import_path)
-    return getattr(module, symbol_name)
+    target: Any = importlib.import_module(import_path)
+    # A method is named ``Class.method``: walk the dots. Looking the whole
+    # name up on the module failed, and the tests written from that skipped
+    # instead of running the method (#1395 W8).
+    for part in symbol_name.split("."):
+        target = getattr(target, part)
+    return target
 
 
 # ID: c4aced9e-2f47-4787-86a1-d0d5c5c5b5ae

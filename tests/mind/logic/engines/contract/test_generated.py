@@ -132,19 +132,11 @@ def test_required_constructor_params():
 
 import importlib
 
-import pytest
-
 
 # ID: 9cb53806-bbc6-45c2-930b-06d34107d940
 def test_api_version_problem():
-    try:
-        contract = importlib.import_module("mind.logic.engines.contract")
-    except ImportError:
-        pytest.skip("mind.logic.engines.contract is not importable in this environment")
-
-    api_version_problem = getattr(contract, "api_version_problem", None)
-    if api_version_problem is None:
-        pytest.skip("api_version_problem not available")
+    contract = importlib.import_module("mind.logic.engines.contract")
+    api_version_problem = contract.api_version_problem
 
     core_api = str(getattr(contract, "CORE_ENGINE_API", "1"))
 
@@ -164,7 +156,7 @@ def test_api_version_problem():
     assert core_api in problem
 
 
-contract = pytest.importorskip("mind.logic.engines.contract")
+contract = importlib.import_module("mind.logic.engines.contract")
 engine_id_of = contract.engine_id_of
 
 

@@ -189,6 +189,15 @@ class ConstitutionalTestPromptBuilder:
                 "- Every awaited call site listed above that your test exercises MUST be backed by an AsyncMock "
                 "(not MagicMock — `await MagicMock()` raises TypeError). Patch each at the exact attribute path shown."
             )
+        if kind == "method" and facts.get("owner_class"):
+            owner = facts["owner_class"]
+            parts.append(
+                f"- {symbol_name} is a method of class {owner}: import the class "
+                f"(`from {facts.get('import_path', '')} import {owner}`) and call "
+                f"the method on an instance (or on the class for a static/class "
+                f"method). It is not a module attribute: never look it up with "
+                f"getattr(module, ...), and never skip the test."
+            )
         if has_gov:
             parts.append(
                 f"- {symbol_name} carries a governance decorator (@atomic_action / @core_command). "

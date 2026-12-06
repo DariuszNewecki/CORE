@@ -78,6 +78,12 @@ class _Counter:
     # ID: 9c78989a-6a80-45a6-82fb-be5f6220f6f1
     def pytest_runtest_logreport(self, report: Any) -> None:
         if report.when == "call":
+            # A test that skips in its body ran no check: it is skipped, not
+            # executed, so a file whose every test skips is not_run, never a
+            # pass (#1395 W8).
+            if report.skipped:
+                self.counts["skipped"] += 1
+                return
             self.counts["executed"] += 1
             if report.passed:
                 self.counts["passed"] += 1
@@ -85,8 +91,6 @@ class _Counter:
             elif report.failed:
                 self.counts["failed"] += 1
                 self.failed_ids.append(report.nodeid)
-            elif report.skipped:
-                self.counts["skipped"] += 1
         elif report.when == "setup":
             if report.skipped:
                 self.counts["skipped"] += 1

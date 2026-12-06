@@ -45,13 +45,9 @@ from mind.logic.engines.ast_gate.checks.api_auth_checks import ApiAuthChecks
 
 # ID: f5c5231a-999c-41bc-9d87-fab129fae109
 def test_ApiAuthChecks_check_sensitive_route_must_be_gated() -> None:
-    check_sensitive_route_must_be_gated = getattr(
-        api_auth_checks, "check_sensitive_route_must_be_gated", None
+    check_sensitive_route_must_be_gated = (
+        ApiAuthChecks.check_sensitive_route_must_be_gated
     )
-    if check_sensitive_route_must_be_gated is None:
-        import pytest
-
-        pytest.skip("check_sensitive_route_must_be_gated not available")
 
     source = (
         "from fastapi import APIRouter, Depends\n"

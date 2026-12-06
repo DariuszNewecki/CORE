@@ -85,6 +85,18 @@ def test_all_deselected_is_not_run(scratch: Path) -> None:
     assert not result.ok
 
 
+def test_only_skipping_tests_is_not_run(scratch: Path) -> None:
+    """#1395 W8: generated tests that skip in their body ran no check; such a
+    file passed the sandbox. It is not_run now, never ok."""
+    skipping = "import pytest\n\ndef test_s():\n    pytest.skip('absent')\n"
+    tree = make_tree(scratch / "t", {"test_skip.py": skipping})
+    result = _run(tree, scratch, _job(("tests/test_skip.py",)))
+    assert result.status == "not_run"
+    assert result.counts["executed"] == 0
+    assert result.counts["skipped"] == 1
+    assert not result.ok
+
+
 def test_integration_exclusion_is_partial(scratch: Path) -> None:
     tree = make_tree(scratch / "t", {"test_mix.py": INTEGRATION})
     result = _run(tree, scratch, _job(("tests/test_mix.py",), exclude_integration=True))

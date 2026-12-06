@@ -23,17 +23,9 @@ def test_ContextExtractor_extract_dependencies():
     ]
 
 
-import importlib
-
-import pytest
-
-
 # ID: a6e75e13-3186-4ecd-8fdd-0c4f6e456a7a
 def test_ContextExtractor_extract_target_code() -> None:
-    module = importlib.import_module("will.test_generation.helpers.context_extractor")
-    extract_target_code = getattr(module, "extract_target_code", None)
-    if extract_target_code is None:
-        pytest.skip("extract_target_code is not available on context_extractor module")
+    extract_target_code = ContextExtractor.extract_target_code
 
     context_packet = {
         "context": [
@@ -104,8 +96,6 @@ def test_ContextExtractor():
     assert similar_symbols[0]["name"] == "similar_symbol"
     assert similar_symbols[0]["code"] == "def similar_symbol():\n    return 99\n"
     assert similar_symbols[0]["summary"] == "A similar symbol."
-
-
 
 
 # ID: 023f5854-ff26-4623-981d-38fd17cd02bb
