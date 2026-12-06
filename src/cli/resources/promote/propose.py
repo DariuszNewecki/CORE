@@ -27,6 +27,7 @@ from body.services.promotion import (
 from body.services.thesis.github import GitHub
 from cli.utils import async_command
 from shared.config import settings
+from shared.infrastructure.database.session_manager import database_is_configured
 from will.audit_violation.governor_alarms import open_alarms
 
 from .hub import app
@@ -73,6 +74,16 @@ async def propose_cmd(
     ),
 ) -> None:
     """Propose main's newest green commit for promotion to live."""
+    if not database_is_configured():
+        # The description lists what needs the governor, read from CORE's
+        # open findings. Without DATABASE_URL that read fails, and the
+        # failure would be published as a false alarm (#1522).
+        console.print(
+            "[red]A promotion reads CORE's open findings, and DATABASE_URL is "
+            "not set here. Nothing was proposed. Run it with CORE's settings "
+            "loaded, as the daily job does.[/red]"
+        )
+        raise typer.Exit(1)
     token = _token()
     if not token and not dry_run:
         console.print(
