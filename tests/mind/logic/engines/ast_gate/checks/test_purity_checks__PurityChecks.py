@@ -470,9 +470,9 @@ class TestPurityChecks:
 
         Net behavior: qualified module forms (``os.replace``,
         ``os.rename``) still fire; bare string/dict/list ``.replace(...)``
-        do not; ``Path("x").replace(target)`` does not fire (the Call
-        receiver is unresolvable through resolve_qualified_name — this is
-        a pre-existing accepted gap, see #489 follow-up).
+        do not; a receiver that is visibly a Path fires (#1395 W11: this
+        test used to assert that ``Path("x").replace(target)`` and
+        ``p.replace(...)`` slipped through).
         """
         import ast
 
@@ -495,24 +495,30 @@ class TestPurityChecks:
         assert len(violations) == 1
         assert "os.replace" in violations[0]
 
-        # Path("x").replace(target) — Call receiver, unresolvable
-        # qualified; today's pre-existing accepted gap. No fire expected.
-        code_path = "from pathlib import Path\ndef m():\n    Path('a').replace('b')\n"
-        assert (
-            PurityChecks.check_no_direct_writes(ast.parse(code_path), taxonomy=taxonomy)
-            == []
-        )
+        def fires(code: str) -> int:
+            return len(
+                PurityChecks.check_no_direct_writes(ast.parse(code), taxonomy=taxonomy)
+            )
 
-        # Variable-receiver Path.replace — same gap.
-        code_var = (
-            "from pathlib import Path\n"
-            "def m():\n"
-            "    p = Path('a')\n"
-            "    p.replace('b')\n"
+        # Path("x").replace(target) — Call receiver — MUST fire.
+        assert fires("from pathlib import Path\ndef m():\n    Path('a').replace('b')\n")
+        # Variable bound to a Path in the same function — MUST fire.
+        assert fires(
+            "from pathlib import Path\ndef m():\n    p = Path('a')\n    p.rename('b')\n"
         )
-        assert (
-            PurityChecks.check_no_direct_writes(ast.parse(code_var), taxonomy=taxonomy)
-            == []
+        # Parameter annotated Path, and a path built with / — MUST fire.
+        assert fires("from pathlib import Path\ndef m(p: Path):\n    p.replace('b')\n")
+        assert fires(
+            "import pathlib\ndef m(root: pathlib.Path):\n    (root / 'x').replace('b')\n"
+        )
+        # Path(...).open("w") is a method: its mode is the first argument.
+        assert fires("from pathlib import Path\ndef m():\n    Path('a').open('w')\n")
+        assert not fires("from pathlib import Path\ndef m():\n    Path('a').open()\n")
+        # A name that is a Path in another function is not one here.
+        assert not fires(
+            "from pathlib import Path\n"
+            "def a():\n    p = Path('a')\n    return p\n"
+            "def b(p):\n    return p.replace('x', 'y')\n"
         )
 
     def test_check_no_direct_writes_variable_receiver_write_text(self):
