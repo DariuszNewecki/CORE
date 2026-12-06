@@ -73,6 +73,16 @@ async def propose_cmd(
     ),
 ) -> None:
     """Propose main's newest green commit for promotion to live."""
+    if not settings.DATABASE_URL:
+        # The description lists what needs the governor, read from CORE's
+        # open findings. Without DATABASE_URL that read fails, and the
+        # failure would be published as a false alarm (#1522).
+        console.print(
+            "[red]A promotion reads CORE's open findings, and DATABASE_URL is "
+            "not set here. Nothing was proposed. Run it with CORE's settings "
+            "loaded, as the daily job does.[/red]"
+        )
+        raise typer.Exit(1)
     token = _token()
     if not token and not dry_run:
         console.print(
