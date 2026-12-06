@@ -228,6 +228,9 @@ addopts = [
     "--strict-config",
     "--import-mode=importlib",
     "--cov=src",
+    # Matches [tool.coverage.run] branch = true, so every data file this
+    # run writes is branch data and combines (#1395 W12).
+    "--cov-branch",
     "--cov-report=html:reports/htmlcov",
     "--cov-report=term-missing:skip-covered",
     "-m",
