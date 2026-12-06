@@ -64,9 +64,6 @@ def test_RegexGateEngine():
     asyncio.run(_run())
 
 
-
-
-
 # ID: 72598bea-b06b-4eab-856f-f13f235f9310
 async def test_RegexGateEngine_evaluate_record():
     engine = RegexGateEngine()

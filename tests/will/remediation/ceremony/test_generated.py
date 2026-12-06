@@ -470,8 +470,6 @@ async def test_process_file():
     assert result is True
 
 
-
-
 # ID: caf36971-f3b3-4e63-bfa7-e82f465c6da0
 def test_RemediationCeremony() -> None:
     from will.remediation.ceremony import RemediationCeremony

@@ -123,8 +123,6 @@ async def test_resolve_entries() -> None:
     )
 
 
-
-
 # ID: f45bdecf-d185-4d0d-9fe3-605255cdfd72
 async def test_load_open_findings():
     from will.autonomy.violation_remediator_blackboard import load_open_findings

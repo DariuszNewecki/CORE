@@ -111,9 +111,6 @@ async def test_CommitAuthorshipAuditWorker():
     consequence_svc.get_recent_for_audit.assert_awaited_once_with(lookback_days=7)
 
 
-
-
-
 # ID: 6c2bd6b6-f8f1-4d3e-aeef-a4722a542a89
 async def test_commit_authorship_audit_worker_run():
     core_context = MagicMock()

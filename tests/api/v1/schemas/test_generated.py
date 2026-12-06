@@ -909,8 +909,6 @@ def test_async_dispatch_response_happy_path():
     }
 
 
-
-
 # ID: 0f4cc3c3-6ff6-4503-89c2-65f793b32a14
 def test_LintToolResult_core_behavior():
     result = LintToolResult(returncode=0, stdout="ok", stderr="")

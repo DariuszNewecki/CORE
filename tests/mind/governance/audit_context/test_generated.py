@@ -48,15 +48,13 @@ def test_AuditorContext_get_tree(tmp_path: Path):
     source_file = tmp_path / "example.py"
     source_file.write_text("x = 1\n", encoding="utf-8")
 
-    mock_executor = MagicMock()
-
     with patch("mind.governance.audit_context._AST_CACHE", {}):
         with (
             patch.object(AuditorContext, "_load_governance_resources", return_value={}),
             patch(
                 "mind.governance.audit_context.get_intent_repository"
             ) as mock_get_intent_repo,
-            patch("mind.logic.engines.registry.EngineRegistry") as mock_registry,
+            patch("mind.logic.engines.registry.EngineRegistry"),
             patch("mind.governance.audit_context.EnforcementMappingLoader"),
             patch("mind.logic.engines.registry.EngineRegistry.initialize"),
         ):

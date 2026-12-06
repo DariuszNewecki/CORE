@@ -387,7 +387,6 @@ def test_RecordFinding():
     assert first.details is not second.details
 
 
-
 from mind.logic.record_contract import verdict_to_dict
 
 

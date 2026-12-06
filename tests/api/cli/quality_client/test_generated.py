@@ -119,9 +119,6 @@ async def test_QualityClient_quality_gates() -> None:
     assert result == {"gates": ["a", "b"]}
 
 
-
-
-
 # ID: 1d3c0a29-4ca2-4429-a054-f458cb18548a
 def test_QualityClient_quality_system():
     facade = MagicMock()

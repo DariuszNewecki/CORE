@@ -60,7 +60,6 @@ def test_dressing(monkeypatch):
     }
     params = {"kind_of": {"policy": "document", "note": "other"}}
 
-    fake_finding = MagicMock()
     monkeypatch.setattr(module, "_items", lambda rec: list(rec["items"].items()))
     monkeypatch.setattr(module, "_kind_of", lambda p: dict(p.get("kind_of", {})))
     monkeypatch.setattr(module, "_value", lambda item: item)
@@ -171,7 +170,6 @@ def test_composition() -> None:
 
 # ID: df520443-9eef-464b-99f6-2d2e711e32ba
 def test_cross_reference():
-    module_name = "mind.logic.engines.publication_gate.rules"
     src_module = sys.modules.get("mind")
     if src_module is None:
         src_module = types.ModuleType("mind")

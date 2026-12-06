@@ -95,9 +95,6 @@ def test_FindingNormalizer():
     assert second.dry_run is True
 
 
-
-
-
 # ID: fe3ac9ec-4358-4596-b63b-fa630940b84e
 def test_FindingNormalizer_normalize_one():
     normalizer = FindingNormalizer()

@@ -227,7 +227,6 @@ async def test_refactor_score() -> None:
     assert result == {"score": 42}
 
 
-
 import pytest
 
 

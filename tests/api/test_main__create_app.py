@@ -27,7 +27,6 @@ def test_create_app_returns_fastapi_instance():
 def test_create_app_includes_knowledge_routes():
     """Test that knowledge routes are included with correct prefix and tags."""
     app = create_app()
-    route_paths = [route.path for route in app.routes]
     knowledge_route_found = any(
         route.path.startswith("/v1") and "knowledge" in str(route).lower()
         for route in app.routes

@@ -127,7 +127,6 @@ async def test_SyncClient_sync_knowledge_graph():
     assert result == {"ok": True, "synced": 1}
 
 
-
 import pytest
 
 

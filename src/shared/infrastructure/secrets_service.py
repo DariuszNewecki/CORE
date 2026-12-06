@@ -208,7 +208,7 @@ class SecretsService:
             new_value: New plaintext secret value
         """
         try:
-            old_value = await self.get_secret(db, key, audit_context="rotation")
+            await self.get_secret(db, key, audit_context="rotation")
             logger.info("Rotating secret '%s' (old value archived)", key)
         except SecretNotFoundError:
             logger.warning("Rotating secret '%s' (no previous value)", key)

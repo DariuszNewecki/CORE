@@ -39,8 +39,6 @@ def test_RemediationPatternMatcher_match():
     assert result.risk_level == "low"
 
 
-
-
 # ID: 8c74454b-ce62-47d3-a666-c9839bb53e14
 def test_RemediationPatternMatcher():
     from will.self_healing.remediation_pattern_matcher import (

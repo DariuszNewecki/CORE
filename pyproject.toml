@@ -161,9 +161,7 @@ extend-exclude = [
     "logs",
     "sandbox",
     "pending_writes",
-    "scripts",
     "dev-scripts",
-    "tests",
     "examples",
 ]
 
@@ -180,16 +178,6 @@ select = [
 ignore = [
     "E402",
     "E501",
-    "B008",
-    "B904",
-    "B007",
-    "SIM102",
-    "SIM117",
-    "C401",
-    "C408",
-    "C414",
-    "N806",
-    "F841",
     # UP042: we use str+Enum intentionally (StrEnum has different Pydantic serialization)
     "UP042",
     # ASYNC240: fires on asyncio codebases; rule targets trio/anyio path wrappers we don't use
@@ -205,7 +193,7 @@ section-order = ["future", "standard-library", "third-party", "first-party", "lo
 
 [tool.ruff.lint.per-file-ignores]
 "__init__.py" = ["F401"]
-"tests/**/*.py" = ["B008", "F403"]
+"tests/**/*.py" = ["F403"]
 
 # --- Migrated from pytest.ini ---
 [tool.pytest.ini_options]

@@ -82,7 +82,6 @@ async def test_ProjectClient_generate_docs():
     assert result == {"status": "ok", "path": "docs/10_CAPABILITY_REFERENCE.md"}
 
 
-
 import pytest
 
 

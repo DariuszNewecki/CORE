@@ -88,9 +88,6 @@ def test_Phase_execute():
     mock_execute.assert_awaited_once_with(phase, context)
 
 
-
-
-
 # ID: e15e7ed2-1109-44fa-ac24-23fbb5f6b854
 def test_Phase():
     context = MagicMock(name="WorkflowContext")

@@ -143,8 +143,6 @@ def test_ProposalNotFoundError():
     assert str(exc) == message
 
 
-
-
 # ID: e06de2f8-91eb-42ba-90a6-7119d35d15bc
 async def test_ProposalStateManager_mark_completed():
     from will.autonomy.proposal_state_manager import ProposalStateManager

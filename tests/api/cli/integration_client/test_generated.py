@@ -41,9 +41,6 @@ def test_IntegrationClient_integrate() -> None:
     )
 
 
-
-
-
 # ID: d4050d5d-e7ee-4363-bd96-3a99911029e5
 def test_IntegrationClient():
     facade = MagicMock()

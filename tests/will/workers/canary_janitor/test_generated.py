@@ -144,7 +144,6 @@ def test_find_stale_sandboxes(tmp_path):
     assert result[0].size_bytes == 42
 
 
-
 from will.workers.canary_janitor import StaleSandbox
 
 

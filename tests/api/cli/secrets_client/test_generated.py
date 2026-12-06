@@ -174,7 +174,6 @@ async def test_get_secret():
     assert result == {"key": "mykey", "value": "secret"}
 
 
-
 import pytest
 
 

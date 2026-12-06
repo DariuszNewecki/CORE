@@ -280,9 +280,6 @@ def test_caller_principal():
     assert principal.binding_error is None
 
 
-
-
-
 # ID: ad35687a-d206-44e6-9b6e-51a9dfce7d12
 def test_get_finding_resolver_returns_bound_resolver() -> None:
     mock_bound = MagicMock(name="resolve_indeterminate_entry")

@@ -95,7 +95,6 @@ class RuntimePhase:
         )
 
         aggregated_data: dict = {}
-        last_error = ""
 
         for sub_phase_name in sub_phases:
             if sub_phase_name == "code_generation":

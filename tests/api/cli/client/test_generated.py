@@ -353,7 +353,7 @@ async def test_CoreApiClient_lint():
     with patch(
         "api.cli.client.parse_base_url", return_value=("http://localhost", None)
     ):
-        with patch("api.cli.client.IntegrationClient") as mock_integration_cls:
+        with patch("api.cli.client.IntegrationClient"):
             client = CoreApiClient(base_url="http://localhost:8000")
 
             mock_integration = MagicMock()
@@ -477,7 +477,6 @@ async def test_CoreApiClient_create_proposal():
 
 # ID: 479eb767-edf3-4b1b-b299-5f8293e16e65
 async def test_CoreApiClient_daemon_stop() -> None:
-    base_url = "http://localhost:8000"
     expected = {"status": "stopped"}
 
     client = MagicMock(spec=CoreApiClient)
@@ -534,7 +533,7 @@ import pytest
 async def test_CoreApiClient_verify() -> None:
     expected = {"verified": True, "issues": []}
 
-    with pytest.MonkeyPatch.context() as mp:
+    with pytest.MonkeyPatch.context():
         fake_integrity = MagicMock()
         fake_integrity.verify = AsyncMock(return_value=expected)
 
@@ -640,7 +639,7 @@ async def test_CoreApiClient_sync_code_vectors() -> None:
 async def test_CoreApiClient_census_create_baseline() -> None:
     with patch(
         "api.cli.client.parse_base_url", return_value=("http://localhost:8000", None)
-    ) as mock_parse:
+    ):
         client = CoreApiClient(base_url="http://localhost:8000")
 
     client.census = MagicMock()
@@ -1210,7 +1209,7 @@ async def test_CoreApiClient_get_coverage_run() -> None:
         patch("api.cli.client.parse_base_url", return_value=("http://localhost", None))
     )
 
-    active = [p.start() for p in patchers]
+    [p.start() for p in patchers]
     try:
         from api.cli.client import CoreApiClient
 

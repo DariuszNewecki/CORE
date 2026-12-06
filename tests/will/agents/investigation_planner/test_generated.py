@@ -139,8 +139,6 @@ def test_parse_and_validate_investigation_plan():
     assert result == [sentinel_step]
 
 
-
-
 # ID: 0011094e-0556-4401-a0d3-fb0954a6d697
 def test_validate_investigation_plan():
     from will.agents.investigation_planner import validate_investigation_plan

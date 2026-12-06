@@ -20,7 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 
 IMAGES = [
     (".github/workflows/publish-docker-core-engine.yml", "Build and push core-engine"),
-    (".github/workflows/publish-docker-audit-gate.yml", "Build and push core-audit-gate"),
+    (
+        ".github/workflows/publish-docker-audit-gate.yml",
+        "Build and push core-audit-gate",
+    ),
 ]
 
 

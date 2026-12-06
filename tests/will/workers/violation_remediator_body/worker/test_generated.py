@@ -77,11 +77,11 @@ async def test_ViolationRemediator() -> None:
         patch(
             "will.workers.violation_remediator_body.worker.WorkerRemediationBlackboard",
             return_value=mock_blackboard,
-        ) as mock_bb_cls,
+        ),
         patch(
             "will.workers.violation_remediator_body.worker.RemediationCeremony",
             return_value=mock_ceremony,
-        ) as mock_ceremony_cls,
+        ),
     ):
         await worker.run()
 

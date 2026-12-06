@@ -89,7 +89,7 @@ async def test_abandon_findings_uses_increment_method() -> None:
     not the plain abandon_entries. Verified by inspecting the mock call on
     the blackboard service returned by service_registry.
     """
-    worker = _make_worker()
+    _make_worker()
 
     mock_svc = AsyncMock()
     mock_svc.abandon_entries_and_increment_attempt_count = AsyncMock()

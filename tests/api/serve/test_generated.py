@@ -40,7 +40,7 @@ def test_main(tmp_path):
     with (
         patch("api.serve.bind_tcp_socket", return_value=tcp_sock) as mock_bind_tcp,
         patch("api.serve.bind_unix_socket", return_value=unix_sock) as mock_bind_unix,
-        patch("api.serve.producer_socket", return_value=None) as mock_producer,
+        patch("api.serve.producer_socket", return_value=None),
         patch("api.serve.build_config", return_value=config) as mock_build_config,
         patch(
             "api.serve.uvicorn.Server", return_value=server_instance
@@ -166,8 +166,6 @@ def test_PeerCredH11Protocol():
     mock_with_peer_cred.assert_called_once_with(original_app, fake_peer_cred)
     mock_super_connection_made.assert_called_once_with(transport)
     assert protocol.app is wrapped_app
-
-
 
 
 # ID: a03d6d2c-a8cd-4efd-8863-32a38916ed18

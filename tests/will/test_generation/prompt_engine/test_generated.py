@@ -41,9 +41,6 @@ def test_ConstitutionalTestPromptBuilder_build():
     assert "## OUTPUT REQUIREMENTS" in result
 
 
-
-
-
 # ID: d4c61d9c-e579-47a5-bd05-fd8a6db9916a
 def test_ConstitutionalTestPromptBuilder():
     builder = ConstitutionalTestPromptBuilder()

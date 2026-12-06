@@ -44,8 +44,6 @@ async def test_ProposalExecutor_execute():
     mock_lock.assert_called_once_with("/tmp/repo", core_context.file_handler)
 
 
-
-
 # ID: 7aba3cd9-e10a-449c-beda-58375aa27ee3
 def test_ProposalExecutor():
     from will.autonomy.proposal_executor import ProposalExecutor

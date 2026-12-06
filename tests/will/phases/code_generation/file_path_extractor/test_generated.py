@@ -16,9 +16,6 @@ def test_FilePathExtractor_extract() -> None:
     assert result == "src/will/example.py"
 
 
-
-
-
 # ID: 32d1d43a-82ca-4df9-819a-437e18e42f1a
 def test_FilePathExtractor():
     # Happy path: explicit attribute-based file_path on params

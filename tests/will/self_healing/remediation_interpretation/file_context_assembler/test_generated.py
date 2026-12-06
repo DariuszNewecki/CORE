@@ -80,9 +80,6 @@ def test_FileContextAssembler_assemble() -> None:
     assembler._build_structural_signals.assert_called_once()
 
 
-
-
-
 # ID: 01c97492-00ee-4d88-808d-0c0c949ac589
 def test_FileContextAssembler():
     source_code = '''"""Module docstring."""

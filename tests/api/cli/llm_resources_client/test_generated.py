@@ -61,7 +61,6 @@ async def test_LlmResourcesClient_check():
     assert result == {"status": "ok", "models": ["a", "b"]}
 
 
-
 import pytest
 
 

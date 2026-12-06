@@ -33,9 +33,7 @@ def test_ConstitutionalAuditor_run_full_audit_async():
             "mind.governance.auditor.get_dynamic_execution_stats",
             return_value={"executed_dynamic_rules": 0},
         ) as mock_stats,
-        patch(
-            "mind.governance.auditor.law_drift_findings", return_value=[]
-        ) as mock_drift,
+        patch("mind.governance.auditor.law_drift_findings", return_value=[]),
     ):
         auditor._determine_verdict = MagicMock(return_value=AuditVerdict.PASS)
 

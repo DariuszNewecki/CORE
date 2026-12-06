@@ -56,7 +56,6 @@ def test_build_assisted_lane_proposal():
     assert proposal.provenance.producer == "agent-x"
 
 
-
 from will.autonomy.proposal_factory import build_general_proposal
 
 

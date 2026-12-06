@@ -215,7 +215,7 @@ async def test_indeterminate_dedup_permits_repost_after_governor_resolve(
     await db_session.commit()
 
     # Re-detection: prior indeterminate is resolved; dedup guard passes
-    entry_id_2 = await worker.post_observation(
+    await worker.post_observation(
         subject=subject, payload={"cycle": 2}, status="indeterminate"
     )
     try:

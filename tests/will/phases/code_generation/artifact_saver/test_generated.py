@@ -33,9 +33,6 @@ def test_artifact_saver_save_generation_artifacts():
     assert saver._save_report.call_count == 1
 
 
-
-
-
 # ID: f08bc020-b72a-4761-8b84-4179f6cf5682
 def test_ArtifactSaver():
     file_service = MagicMock()

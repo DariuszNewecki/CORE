@@ -140,7 +140,6 @@ async def test_BlackboardShopManager() -> None:
     assert report_kwargs["payload"]["entries_checked"] == 3
 
 
-
 import pytest
 
 

@@ -49,9 +49,6 @@ async def test_WorkerShopManager_run() -> None:
     }
 
 
-
-
-
 # ID: 0acb9420-8aca-4cbd-bc69-db60208eb5c4
 async def test_WorkerShopManager() -> None:
     worker = WorkerShopManager()
@@ -73,8 +70,6 @@ async def test_WorkerShopManager() -> None:
             "seconds_silent": 120,
         }
     ]
-
-    existing_findings: dict[str, str] = {}
 
     blackboard_svc = MagicMock()
     blackboard_svc.fetch_open_findings = AsyncMock(return_value=[])

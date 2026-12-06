@@ -104,7 +104,6 @@ def test_SystemContextGatherer():
     gatherer._gather_vector_dimensions.assert_awaited_once_with(session)
 
 
-
 import pytest
 
 

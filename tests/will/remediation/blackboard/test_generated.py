@@ -342,7 +342,6 @@ def test_WorkerRemediationBlackboard_worker_uuid() -> None:
     assert board.worker_uuid == expected
 
 
-
 import pytest
 
 

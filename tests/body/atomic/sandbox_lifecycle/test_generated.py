@@ -17,8 +17,6 @@ def test_SandboxLifecycle_restore_paths(tmp_path: Path) -> None:
     created_file = tmp_path / "created.txt"
     created_file.write_text("new content", encoding="utf-8")
 
-    deleted_file = tmp_path / "deleted.txt"
-
     unchanged_file = tmp_path / "unchanged.txt"
     unchanged_file.write_text("same", encoding="utf-8")
 
@@ -168,9 +166,6 @@ def test_SandboxLifecycle_build_execution_context():
     assert context is scoped_context
     assert result_git is scoped_git
     mock_make_scoped.assert_called_once_with("abc123sha", "action-123")
-
-
-
 
 
 # ID: 5ae7e52a-928b-4c7f-b99d-04f165375acc

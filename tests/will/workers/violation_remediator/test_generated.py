@@ -371,9 +371,6 @@ def test_ViolationRemediatorWorker_run() -> None:
     worker.post_observation.assert_not_awaited()
 
 
-
-
-
 # ID: 6a87396e-7871-4468-9496-f2b71a62cc45
 def test_ViolationRemediatorWorker():
     import asyncio

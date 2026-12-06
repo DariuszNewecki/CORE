@@ -588,8 +588,6 @@ def test_ProposalScope_conflicts_with() -> None:
     assert empty_1.conflicts_with(empty_2) is False
 
 
-
-
 # ID: 460e3938-324f-458f-b395-5b6679883215
 def test_ProposalScope():
     scope_a = ProposalScope(

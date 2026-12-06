@@ -7,7 +7,6 @@ from will.self_healing.remediation_interpretation.models import ReasoningBrief
 
 # ID: 8748334f-42a5-4415-8c9d-738166a24ed8
 def test_ReasoningBrief_to_dict() -> None:
-    candidate_cls = getattr(ReasoningBrief, "__dataclass_fields__", None)
 
     file_role = SimpleNamespace(
         role_id="role-1",

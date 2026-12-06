@@ -59,7 +59,6 @@ def test_CanaryValidationPhase_execute():
         assert result is success_result
 
 
-
 from will.phases.canary_validation_phase import CanaryValidationPhase
 
 

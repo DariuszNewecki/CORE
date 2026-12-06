@@ -141,7 +141,6 @@ def test_SecretSetRequest():
     assert req_defaults.force is False
 
 
-
 import pytest
 
 from api.v1.secrets_routes import SecretNotFoundError, set_secret

@@ -138,7 +138,6 @@ def test_CanaryResultBuilder():
 # ID: a78b6501-1602-4b82-ad8f-d171a5b11a2a
 def test_CanaryResultBuilderbuild_error_result():
     error = ValueError("boom")
-    builder = MagicMock(spec=CanaryResultBuilder)
     with patch("will.phases.canary.result_builder.logger", MagicMock()) as mock_logger:
         result = CanaryResultBuilder.build_error_result(error, 1.25)
 

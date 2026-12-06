@@ -66,7 +66,6 @@ async def test_ViolationExecutorWorker_run() -> None:
     assert payload["candidates_surfaced"] == 1
 
 
-
 from will.workers.violation_executor import ViolationExecutorWorker
 
 

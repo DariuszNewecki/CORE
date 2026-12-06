@@ -93,9 +93,6 @@ async def test_CognitiveOrchestrator_initialize():
     assert orchestrator._system_operating_mode == "full"
 
 
-
-
-
 # ID: ae609731-20fe-41af-a3eb-a956a8dfae46
 async def test_CognitiveOrchestrator() -> None:
     repo_path = Path("/tmp/repo")

@@ -146,8 +146,6 @@ def test_OnboardRequest():
     assert request.stage is False
 
 
-
-
 @pytest.mark.asyncio
 # ID: 5d13334e-e3db-462c-8b62-f050fe3b71ef
 async def test_promote_onboard():

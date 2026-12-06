@@ -39,8 +39,6 @@ async def test_LoadPhase_execute():
     context.registry.get_qdrant_service.assert_awaited_once()
 
 
-
-
 # ID: 576f907f-f56d-4c4b-b7e0-f244c87b445a
 async def test_LoadPhase():
     cognitive_service = MagicMock(name="cognitive_service")

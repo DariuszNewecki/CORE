@@ -126,7 +126,6 @@ class ExecutionAgent(TracedAgentMixin):
         results: list[ActionResult] = []
         success_count = 0
         failure_count = 0
-        aborted_at_step: int | None = None
 
         # PHASE 1 ENHANCEMENT: Capture files as they're written
         files_written: dict[str, str] = {}
@@ -165,7 +164,6 @@ class ExecutionAgent(TracedAgentMixin):
                 )
 
                 if step.is_critical and not is_test_step:
-                    aborted_at_step = i
                     logger.error("🛑 Critical step failed during generation. Aborting.")
                     break
                 elif is_test_step:
@@ -200,7 +198,6 @@ class ExecutionAgent(TracedAgentMixin):
                 )
 
                 if step.is_critical and not is_test_step:
-                    aborted_at_step = i
                     logger.error("🛑 Critical step failed. Aborting construction.")
                     break
                 elif is_test_step:

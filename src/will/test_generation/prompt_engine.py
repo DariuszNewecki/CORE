@@ -35,10 +35,8 @@ class ConstitutionalTestPromptBuilder:
         import_path = context_packet.get("problem", {}).get("target_module", "unknown")
 
         # Extract strategy details
-        strategy_approach = "unknown"
         constraints: list[str] = []
         if getattr(strategy, "data", None) and isinstance(strategy.data, dict):
-            strategy_approach = str(strategy.data.get("approach", "unknown"))
             raw_constraints = strategy.data.get("constraints", [])
             if isinstance(raw_constraints, list):
                 constraints = [str(c) for c in raw_constraints if str(c).strip()]

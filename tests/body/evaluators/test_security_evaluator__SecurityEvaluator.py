@@ -202,7 +202,6 @@ async def test_case_insensitive_password_check():
 async def test_severity_escalation_logic():
     """Test that blocking vulnerabilities correctly mark result as not ok."""
     evaluator = SecurityEvaluator()
-    code_medium = "hashlib.sha1(data)"
     result = await evaluator.execute(
         file_path="/test/severity.py", code_content="some clean code"
     )

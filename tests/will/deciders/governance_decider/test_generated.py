@@ -30,7 +30,6 @@ async def test_GovernanceDecider_execute():
     decider.tracer.record.assert_called_once()
 
 
-
 import pytest
 
 

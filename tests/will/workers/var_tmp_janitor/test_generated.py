@@ -70,7 +70,7 @@ async def test_VarTmpJanitorWorker():
         patch(
             "shared.infrastructure.bootstrap_registry.BootstrapRegistry"
         ) as mock_registry,
-        patch("will.workers.var_tmp_janitor.FileService") as mock_file_service,
+        patch("will.workers.var_tmp_janitor.FileService"),
         patch(
             "will.workers.var_tmp_janitor.find_reap_candidates",
             return_value=[candidate],
@@ -155,7 +155,6 @@ def test_find_reap_candidates(tmp_path: Path) -> None:
     assert candidate.age_days > retention_days
     mock_size.assert_called_once_with(old_entry)
     assert mock_pinned.call_count == 3
-
 
 
 from will.workers.var_tmp_janitor import ReapCandidate

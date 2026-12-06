@@ -34,8 +34,6 @@ def test_is_autonomously_remediable_target():
     assert is_autonomously_remediable_target("src/will/module.py") is True
 
 
-
-
 # ID: 458b09f3-546c-4638-bb5a-f7db274149ce
 def test_filter_actionable_violations():
     from will.audit_violation.filter import filter_actionable_violations

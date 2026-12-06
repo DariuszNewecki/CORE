@@ -42,7 +42,6 @@ async def test_deliver_tests() -> None:
     worker.post_report.assert_not_awaited()
 
 
-
 import pytest
 
 

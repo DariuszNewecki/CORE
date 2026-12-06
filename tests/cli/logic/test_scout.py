@@ -424,7 +424,6 @@ def test_load_candidate_cache_miss(tmp_path: Path) -> None:
 def test_save_and_load_candidate_cache(tmp_path: Path) -> None:
     key = _candidate_cache_key("test signals", tmp_path)
     fh = MagicMock()
-    cache_dir = tmp_path / "var" / "cache" / "scout"
 
     def fake_ensure_dir(rel: str) -> None:
         (tmp_path / rel).mkdir(parents=True, exist_ok=True)

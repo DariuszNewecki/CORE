@@ -14,7 +14,7 @@ from api.errors import register_exception_handlers
 def test_register_exception_handlers():
     app = FastAPI()
 
-    with patch("api.errors.logger") as mock_logger:
+    with patch("api.errors.logger"):
         register_exception_handlers(app)
 
     # Both handlers should be registered.

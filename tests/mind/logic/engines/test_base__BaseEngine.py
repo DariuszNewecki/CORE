@@ -65,7 +65,7 @@ class TestBaseEngine:
                 return ""
 
         # Valid engine should work
-        valid_engine = ValidEngine()
+        ValidEngine()
 
         # Invalid engine should fail type checking but pytest won't catch this at runtime
         # This test documents the expected signature

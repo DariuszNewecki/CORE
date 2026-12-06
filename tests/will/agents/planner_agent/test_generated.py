@@ -90,9 +90,6 @@ async def test_PlannerAgent_create_execution_plan():
     cognitive_service.aget_client_for_role.assert_awaited_once_with("planner")
 
 
-
-
-
 # ID: 00adb47a-5cca-4038-9b97-ab5447f02c10
 def test_PlannerAgent():
     cognitive_service = MagicMock()

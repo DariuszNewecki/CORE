@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from body.infrastructure.storage.file_handler import FileHandler
 from shared.infrastructure.git_service import GitService
@@ -34,6 +34,13 @@ if TYPE_CHECKING:
 
 
 _CFG = load_operational_config().misc
+
+
+def _get_json(req: urllib.request.Request) -> Any:
+    with urllib.request.urlopen(
+        req, timeout=_CFG.context_export_http_timeout_sec
+    ) as resp:
+        return json.loads(resp.read().decode("utf-8"))
 
 
 logger = getLogger(__name__)
@@ -222,13 +229,9 @@ class ContextExporter:
             # Use urllib for standard-lib compliance in scripts
             url = f"{q_url}/collections/{q_col}"
             req = urllib.request.Request(url, headers={"Accept": "application/json"})
-            with urllib.request.urlopen(
-                req, timeout=_CFG.context_export_http_timeout_sec
-            ) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                self.fh.write_runtime_json(
-                    f"{self.export_rel_dir}/qdrant_info.json", data
-                )
+            # urlopen blocks; run it off the event loop.
+            data = await asyncio.to_thread(_get_json, req)
+            self.fh.write_runtime_json(f"{self.export_rel_dir}/qdrant_info.json", data)
         except Exception as e:
             logger.warning("Could not export Qdrant metadata: %s", e)
 
