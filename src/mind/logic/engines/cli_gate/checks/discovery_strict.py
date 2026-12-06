@@ -88,7 +88,7 @@ class DiscoveryStrictCheck(CliCheck):
     def verify(
         self, commands: list[dict[str, Any]], params: dict[str, Any]
     ) -> list[AuditFinding]:
-        loader_rel = params.get("loader")
+        loader_rel = str(params.get("loader") or "").strip()
         if not loader_rel:
             return [
                 AuditFinding(
