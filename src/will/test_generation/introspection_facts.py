@@ -120,7 +120,7 @@ def build_introspection_facts(
         )
         return facts
 
-    owner, _, method = symbol_name.rpartition(".")
+    owner = symbol_name.rpartition(".")[0]
     if owner and (inspect.isfunction(target) or inspect.ismethod(target)):
         facts["kind"] = "method"
         facts["owner_class"] = owner
