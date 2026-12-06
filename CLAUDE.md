@@ -5,8 +5,7 @@
 The freeze ended 2026-10-29: every v3 gate issue is closed (milestone
 CORE 3.0: 48 closed, 0 open). Work is filed in milestone CORE 3.1. No new features
 before the v3 release. New infrastructure (timers, crons, credentials,
-services) needs the governor's yes first. The PR check `freeze-scope` still
-refuses a PR whose description names no v3 or CORE 3.1 issue.
+services) needs the governor's yes first.
 
 CORE is a Python runtime that audits a codebase against rules in `.intent/`, records
 violations in PostgreSQL, proposes fixes, and logs the chain from finding to commit.

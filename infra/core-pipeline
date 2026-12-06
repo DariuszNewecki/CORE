@@ -83,10 +83,6 @@ GREEN = {"success", "skipped", "neutral"}
 # tested nothing, and a hand-started run skipped one and stood in for
 # a red run of it (review finding F1, 2026-10-23).
 REQUIRED_GREEN = {"success"}
-# Required checks that run only on a pull request: freeze-scope reads the
-# pull request's description, so no merge commit on main ever has a run of
-# it. GitHub required it green before that pull request merged.
-PULL_REQUEST_ONLY = frozenset({"freeze-scope"})
 CORE_DEPLOY = "/usr/local/sbin/core-deploy"
 SANDBOX_CHECK = "/usr/local/sbin/core-sandbox-check"
 EX_DEPLOY_GOVERNOR = 3
@@ -182,7 +178,7 @@ def latest_runs(runs: list[dict]) -> list[dict]:
     """The newest run of each check: a re-run supersedes the run before it.
 
     GitHub keeps every run of a check on a commit (a PR description edit
-    re-runs freeze-scope), and run ids increase. A check is its name
+    re-runs its checks), and run ids increase. A check is its name
     within one app; runs without a name or an id are each kept.
     """
     latest: dict[object, dict] = {}
@@ -200,15 +196,14 @@ def latest_runs(runs: list[dict]) -> list[dict]:
 def required_checks(rules: object) -> list[tuple[str, int | None]]:
     """(name, app id or None) of every status check GitHub's rules for a
     branch require (GET /repos/{repo}/rules/branches/{branch}: every ruleset
-    that applies, readable without a token on a public repository), less
-    PULL_REQUEST_ONLY."""
+    that applies, readable without a token on a public repository)."""
     required: list[tuple[str, int | None]] = []
     for rule in rules if isinstance(rules, list) else []:
         if not isinstance(rule, dict) or rule.get("type") != "required_status_checks":
             continue
         for check in (rule.get("parameters") or {}).get("required_status_checks", []):
             name, app = check.get("context"), check.get("integration_id")
-            if name and name not in PULL_REQUEST_ONLY:
+            if name:
                 required.append((str(name), app if isinstance(app, int) else None))
     return sorted(set(required), key=str)
 
