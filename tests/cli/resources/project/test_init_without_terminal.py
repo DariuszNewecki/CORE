@@ -46,7 +46,6 @@ def _run_with_open_pipe(repo: Path, *args: str, timeout: float = 60):
             stdout=out,
             stderr=subprocess.STDOUT,
         )
-        start = time.monotonic()
         try:
             proc.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
@@ -56,42 +55,26 @@ def _run_with_open_pipe(repo: Path, *args: str, timeout: float = 60):
         finally:
             assert proc.stdin is not None
             proc.stdin.close()
-        elapsed = time.monotonic() - start
-    return proc.returncode, log.read_text(errors="replace"), elapsed
-
-
-def _startup_seconds(repo: Path) -> float:
-    start = time.monotonic()
-    subprocess.run(
-        [sys.executable, "-m", "cli.admin_cli", "project", "init", "--help"],
-        cwd=repo,
-        env=_env(),
-        capture_output=True,
-        timeout=120,
-        check=True,
-    )
-    return time.monotonic() - start
+    return proc.returncode, log.read_text(errors="replace")
 
 
 def test_no_terminal_without_yes_stops_at_once_and_writes_nothing(tmp_path) -> None:
     repo = _repo(tmp_path)
-    before = _startup_seconds(repo)
-    code, out, elapsed = _run_with_open_pipe(repo, "project", "init", ".", "--write")
-    # Start-up under load varies; take the slower of a run either side.
-    startup = max(before, _startup_seconds(repo))
+    # stdin stays open and is never written: a command that waits for an
+    # answer never exits and _run_with_open_pipe fails on its timeout. That
+    # it exits on its own is the "stops at once"; no wall-clock comparison
+    # (#1395 W13: a 2 s, then 10 s margin against a start-up measurement).
+    code, out = _run_with_open_pipe(repo, "project", "init", ".", "--write")
     assert code != 0
     assert "rerun with --yes" in out
     assert "core-admin project init . --write needs confirmation" in out
-    # The CLI's own start-up is the floor. The hang this guards against waits
-    # for the 60 s timeout; 10 s of margin absorbs a loaded CI runner (#1369
-    # failed at 2 s) and still tells "stops at once" from "waits".
-    assert elapsed < startup + 10, (elapsed, startup)
+    assert "[y/n]" not in out
     assert not (repo / ".intent").exists()
 
 
 def test_no_terminal_with_yes_completes_and_writes(tmp_path) -> None:
     repo = _repo(tmp_path)
-    code, out, _ = _run_with_open_pipe(repo, "project", "init", ".", "--write", "--yes")
+    code, out = _run_with_open_pipe(repo, "project", "init", ".", "--write", "--yes")
     assert code == 0, out
     assert "CONFIRM DANGEROUS OPERATION" not in out
     assert (repo / ".intent").is_dir()
