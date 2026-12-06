@@ -3,13 +3,15 @@
 `core-ci.yml` (static-checks) runs
 `core-admin code audit --offline --severity=block --format=json` and then
 gate on the *verdict in the JSON*, never on the exit code alone. Governor's
-CI policy (2026-09-18):
+CI policy (2026-09-18, amended 2026-12-06 for #1395 H3):
 
-- continue only for the canonical verdicts PASS and DEGRADED;
-- DEGRADED is explicit (::warning + job summary with the skipped blocking
-  rule IDs) and never relabelled PASS;
-- fail closed on FAIL, ERROR, a crashed command, malformed/missing JSON, a
-  missing/unknown verdict, or any BLOCK-severity finding.
+- continue only for PASS (DEGRADED was accepted while the offline run could
+  not evaluate CORE's DB-dependent blocking rules; it now evaluates all of
+  them);
+- fail closed on DEGRADED (naming the blocking rules not evaluated), FAIL,
+  ERROR, a crashed command, malformed/missing JSON, a missing/unknown
+  verdict, or any BLOCK-severity finding, which is reported first whatever
+  the verdict.
 
 These tests execute the *actual* python block embedded in the workflow
 file (extracted by heredoc marker), so a drift in the YAML is a drift in
@@ -148,23 +150,19 @@ def test_pass_with_exit_zero_continues(tmp_path: Path) -> None:
     assert "CORE offline audit: PASS" in summary
 
 
-def test_degraded_by_skipped_blocking_rules_continues_with_explicit_warning(
+def test_degraded_by_skipped_blocking_rules_fails_closed_naming_them(
     tmp_path: Path,
 ) -> None:
-    """The real CORE offline shape: DEGRADED, exit 1, three skipped blocking
-    rules. Accepted -- with a ::warning and the IDs in the job summary --
-    and never relabelled PASS."""
+    """DEGRADED, exit 1, skipped blocking rules: no longer accepted (#1395
+    H3). The gate fails and names every blocking rule not evaluated."""
     code, out, summary = _run_gate(
         tmp_path, _result("DEGRADED", skipped=SKIPPED_BLOCKING), 1
     )
-    assert code == 0
-    assert "::warning title=CORE offline audit DEGRADED::" in out
-    assert "DEGRADED (accepted" in summary
-    assert "PASS" not in summary.replace("not PASS", "")
+    assert code == 1
+    assert "verdict='DEGRADED' is not PASS" in out
+    assert "FAILED CLOSED" in summary
     for entry in SKIPPED_BLOCKING:
         assert entry["rule_id"] in out
-        assert entry["rule_id"] in summary
-        assert entry["reason"] in summary
 
 
 def test_degraded_with_block_finding_fails_closed(tmp_path: Path) -> None:
@@ -195,7 +193,8 @@ def test_non_accepted_verdicts_fail_closed(tmp_path: Path, verdict: str | None) 
 def test_fail_with_block_finding_fails_closed(tmp_path: Path) -> None:
     code, out, _ = _run_gate(tmp_path, _result("FAIL", findings=[_block_finding()]), 1)
     assert code == 1
-    assert "not an accepted stateless verdict" in out
+    assert "::error title=architecture.shared.no_layer_imports::" in out
+    assert "BLOCK-severity finding(s) present" in out
 
 
 def test_malformed_json_fails_closed(tmp_path: Path) -> None:
@@ -231,4 +230,4 @@ def test_degraded_with_config_or_internal_exit_fails_closed(tmp_path: Path) -> N
             tmp_path, _result("DEGRADED", skipped=SKIPPED_BLOCKING), raw_exit
         )
         assert code == 1
-        assert f"verdict DEGRADED but command exited {raw_exit}" in out
+        assert "verdict='DEGRADED' is not PASS" in out
