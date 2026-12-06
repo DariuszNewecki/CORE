@@ -1,9 +1,10 @@
 # CLAUDE.md — CORE
 
-## v3 done; CORE 3.1 in progress (since 2026-10-29)
+## v3 done; post-v3 work (since 2026-10-29)
 
 The freeze ended 2026-10-29: every v3 gate issue is closed (milestone
-CORE 3.0: 48 closed, 0 open). Work is filed in milestone CORE 3.1. No new features
+CORE 3.0: 48 closed, 0 open). New issues go in milestone Backlog; a release
+milestone (CORE 3.x) holds only work for that release. No new features
 before the v3 release. New infrastructure (timers, crons, credentials,
 services) needs the governor's yes first.
 
