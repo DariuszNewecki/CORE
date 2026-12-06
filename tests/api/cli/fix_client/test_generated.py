@@ -130,7 +130,6 @@ async def test_FixClient_list_fix_commands():
     assert result == {"commands": [{"name": "lint"}]}
 
 
-
 import pytest
 
 

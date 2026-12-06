@@ -32,7 +32,6 @@ async def test_refuse_when_daily_spend_cap_reached() -> None:
     budget.for_task_type.assert_called_once_with("test_generation")
 
 
-
 from will.autonomy.daily_spend_cap import is_test_generation
 
 

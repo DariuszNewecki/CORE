@@ -157,7 +157,6 @@ async def test_ProposalsClient_create_proposal():
     assert result == {"id": "prop_123", "goal": "do the thing"}
 
 
-
 import pytest
 
 

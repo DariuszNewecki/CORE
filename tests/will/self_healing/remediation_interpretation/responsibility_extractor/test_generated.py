@@ -75,8 +75,6 @@ def test_ResponsibilityExtractor_extract():
     extractor._merge_compatible_clusters.assert_called_once()
 
 
-
-
 # ID: ea7f3cf6-3545-49da-8e1d-d9293b59abaa
 def test_ResponsibilityExtractor():
     extractor = ResponsibilityExtractor()

@@ -91,9 +91,6 @@ def test_StrategySelector():
         "will.self_healing.remediation_interpretation.strategy_selector"
     )
 
-    FileRole = MagicMock()
-    ResponsibilityCluster = MagicMock()
-    StrategyTemplate = MagicMock()
     RemediationStrategy = MagicMock(side_effect=lambda **kwargs: kwargs)
 
     template = MagicMock()

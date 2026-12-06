@@ -66,7 +66,14 @@ def test_service_carries_each_wall(key: str, value: str) -> None:
 
 def test_secrets_and_dev_tree_are_inaccessible() -> None:
     (paths,) = _directives("core-sandbox@.service")["Service.InaccessiblePaths"]
-    for required in ("-/opt/core/etc", "-/opt/dev", "-/opt/core-law", "-/run/dbus", "-/run/docker.sock", "-/run/core"):
+    for required in (
+        "-/opt/core/etc",
+        "-/opt/dev",
+        "-/opt/core-law",
+        "-/run/dbus",
+        "-/run/docker.sock",
+        "-/run/core",
+    ):
         assert required in paths.split()
 
 

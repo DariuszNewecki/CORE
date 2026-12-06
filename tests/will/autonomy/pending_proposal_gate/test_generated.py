@@ -79,8 +79,6 @@ def test_ScreenOutcome_as_payload():
     }
 
 
-
-
 # ID: f093cb9e-1933-415e-9be9-29bee1612b67
 def test_ScreenOutcome():
     outcome = ScreenOutcome(

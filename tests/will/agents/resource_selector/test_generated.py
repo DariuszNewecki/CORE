@@ -125,8 +125,6 @@ def test_ResourceSelector_select_resources_for_role():
     assert result == [low, mid]
 
 
-
-
 from will.agents import resource_selector
 
 

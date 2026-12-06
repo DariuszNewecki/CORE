@@ -102,7 +102,7 @@ async def test_ProposalService_mark_failed() -> None:
 async def test_ProposalService_mark_completed():
     session = MagicMock()
     with (
-        patch("will.autonomy.proposal_service.ProposalRepository") as MockRepo,
+        patch("will.autonomy.proposal_service.ProposalRepository"),
         patch(
             "will.autonomy.proposal_service.ProposalStateManager"
         ) as MockStateManager,
@@ -169,7 +169,7 @@ async def test_ProposalService_create():
 
     with (
         patch("will.autonomy.proposal_service.ProposalRepository") as mock_repo_cls,
-        patch("will.autonomy.proposal_service.ProposalStateManager") as mock_state_cls,
+        patch("will.autonomy.proposal_service.ProposalStateManager"),
     ):
         mock_repository = MagicMock()
         mock_repository.create = AsyncMock(return_value="proposal-123")
@@ -432,9 +432,6 @@ def test_create():
 
     assert result == "proposal-id-123"
     repo_instance.create.assert_awaited_once_with(proposal)
-
-
-
 
 
 # ID: 045492a8-483d-49b9-918d-3c9fa264018c

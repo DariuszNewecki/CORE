@@ -120,9 +120,7 @@ def test_DecisionTracer_record():
         patch(
             "will.orchestration.decision_tracer.PathResolver"
         ) as mock_path_resolver_cls,
-        patch(
-            "will.orchestration.decision_tracer.FileService"
-        ) as mock_file_service_cls,
+        patch("will.orchestration.decision_tracer.FileService"),
         patch(
             "will.orchestration.decision_tracer.configured_repo_root",
             return_value=fake_root,
@@ -187,9 +185,6 @@ def test_Decision():
     assert decision.chosen_action == "do_the_thing"
     assert decision.alternatives_considered == ["do_nothing", "do_other_thing"]
     assert decision.confidence == 0.87
-
-
-
 
 
 # ID: 58b2b0b1-9120-41f9-8980-2bf3b0bffd35

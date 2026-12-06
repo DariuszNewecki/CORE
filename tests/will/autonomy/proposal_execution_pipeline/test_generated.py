@@ -141,7 +141,7 @@ def test_commit_proposal_changes():
         patch(
             "will.autonomy.proposal_execution_pipeline.autonomous_identity",
             return_value="core-identity",
-        ) as mock_autonomous_identity,
+        ),
         patch(
             "will.autonomy.proposal_execution_pipeline.producer_identity",
             return_value="producer-identity",
@@ -286,8 +286,6 @@ async def test_revive_deferred_findings_for_noop():
     )
     assert call_kwargs["proposal_id"] == "proposal-123"
     assert call_kwargs["remediation_cap_n"] == 3
-
-
 
 
 # ID: 96481049-b2a0-4c5f-abf9-22a7b425ff68

@@ -50,8 +50,6 @@ def test_execute_approved_clusters():
     repo.update_status.assert_awaited_once_with(child_id, "completed")
 
 
-
-
 # ID: 4268886d-d554-4ceb-9f59-938c39e9a06a
 async def test_persist_campaign():
     from will.agents.strategic_auditor.effects import persist_campaign

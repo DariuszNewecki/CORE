@@ -35,8 +35,6 @@ async def test_StyleCheckPhase_execute():
     assert result.data["files_checked"] == 1
 
 
-
-
 # ID: 7c2bc0f0-d71c-4144-bace-ce1382e78458
 def test_StyleCheckPhase():
     from will.phases.style_check_phase import StyleCheckPhase
@@ -75,7 +73,7 @@ def test_StyleCheckPhase():
         patch(
             "will.phases.style_check_phase.DecisionTracer",
             autospec=True,
-        ) as mock_tracer_cls,
+        ),
     ):
         mock_tracer = MagicMock()
         phase.tracer = mock_tracer

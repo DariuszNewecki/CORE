@@ -47,8 +47,6 @@ async def test_LaneClient_claim() -> None:
     assert result == {"ok": True}
 
 
-
-
 # ID: cea6b1a0-41a9-4560-a2ac-0e17a006cd18
 async def test_LaneClient():
     facade = MagicMock()

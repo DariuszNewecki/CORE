@@ -41,7 +41,6 @@ async def test_CoderAgentRefusalHandler_handle_refusal():
     refusal.to_user_message.assert_called_once()
 
 
-
 import pytest
 
 

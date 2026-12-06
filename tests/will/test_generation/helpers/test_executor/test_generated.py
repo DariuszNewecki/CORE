@@ -93,8 +93,6 @@ def test_TestExecutor_execute():
     executor.persistence.persist_quarantined.assert_called_once()
 
 
-
-
 # ID: 769772c8-d6ab-43f6-af5c-b9cd0505997f
 def test_TestExecutor():
     import asyncio

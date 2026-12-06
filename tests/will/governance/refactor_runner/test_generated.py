@@ -217,8 +217,6 @@ def test_get_refactor_score(tmp_path: Path) -> None:
     assert args[1] == target.resolve()
 
 
-
-
 # ID: a47aaf09-a435-4d34-8fbd-4593549aec83
 def test_get_refactor_threshold():
     from pathlib import Path

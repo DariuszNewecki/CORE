@@ -137,11 +137,6 @@ class DocumentCorpusSensor(Worker):
             for verdict in verdicts:
                 if verdict.status not in _GAP_STATUSES:
                     continue
-                subject = (
-                    f"{_SUBJECT_ARTIFACT_TYPE}"
-                    f"::{_SUBJECT_NAMESPACE}"
-                    f"::{verdict.requirement_id}"
-                )
                 await self.post_artifact_finding(
                     artifact_type=_SUBJECT_ARTIFACT_TYPE,
                     sub_namespace=_SUBJECT_NAMESPACE,

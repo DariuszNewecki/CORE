@@ -81,7 +81,6 @@ def rewire_imports(
                     new_lines.append(line)
                     continue
 
-                prefix = match.group(1)  # e.g. "    from "
                 orig_path = match.group(2)  # e.g. "features.introspection"
 
                 modified_path = orig_path

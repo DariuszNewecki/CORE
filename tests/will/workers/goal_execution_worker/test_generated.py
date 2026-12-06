@@ -108,8 +108,6 @@ async def test_GoalExecutionWorker_run():
     worker.post_unavailable.assert_not_awaited()
 
 
-
-
 # ID: 915a254a-8ce4-47ff-afc5-c88bef840026
 def test_GoalExecutionWorker():
     from will.workers.goal_execution_worker import GoalExecutionWorker

@@ -90,9 +90,7 @@ def test_AdaptiveTestGenerator():
     mock_session.session_dir = "/tmp/repo/.session"
 
     with (
-        patch(
-            "will.test_generation.adaptive_test_generator.FileService"
-        ) as mock_file_service,
+        patch("will.test_generation.adaptive_test_generator.FileService"),
         patch(
             "will.test_generation.adaptive_test_generator.TestGenArtifactStore"
         ) as mock_artifact_store_cls,

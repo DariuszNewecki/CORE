@@ -81,9 +81,6 @@ def test_TestResultAggregator_build_final_result():
     assert result.sandbox_passed == 1
 
 
-
-
-
 # ID: f2abae56-6d34-4619-8420-db136170d3f1
 def test_TestResultAggregator():
     attempts = [

@@ -128,7 +128,6 @@ def test_AuditViolationSensor():
     assert sensor._artifact_type == "python"
 
 
-
 import pytest
 
 

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
@@ -30,11 +29,8 @@ def test_TestVerificationCheck_verify():
 
 
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-
-from mind.logic.engines.workflow_gate.checks.tests import TestVerificationCheck
 
 
 @pytest.mark.asyncio

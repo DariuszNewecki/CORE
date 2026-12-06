@@ -72,7 +72,6 @@ def test_governance_embedder_worker_run() -> None:
     worker.post_report.assert_awaited_once()
 
 
-
 from will.workers.governance_embedding.governance_embedder_worker import (
     GovernanceEmbedderWorker,
 )
@@ -91,8 +90,6 @@ async def test_GovernanceEmbedderWorker() -> None:
     claim.source_path = "governance/adr.md"
     claim.content_sha = "abc12345"
     claim.text = "Normative claim text"
-
-    harvested_keys = {("governance/adr.md", "abc12345"): claim}
 
     mock_harvester = MagicMock()
     mock_harvester.harvest.return_value = [claim]

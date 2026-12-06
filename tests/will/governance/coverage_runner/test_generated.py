@@ -466,7 +466,6 @@ async def test_run_tests_interactive_atomic():
     assert result == {"ok": True, "processed": 3}
 
 
-
 from will.governance.coverage_runner import get_coverage_history
 
 

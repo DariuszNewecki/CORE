@@ -112,7 +112,6 @@ async def test_CensusClient_census_run():
     )
 
 
-
 import pytest
 
 

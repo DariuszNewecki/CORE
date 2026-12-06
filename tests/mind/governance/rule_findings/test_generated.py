@@ -113,7 +113,6 @@ def test_llm_stub_finding():
     assert "llm_gate" in finding.message
 
 
-
 from mind.governance.rule_findings import engine_missing_finding
 
 

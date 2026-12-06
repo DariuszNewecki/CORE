@@ -86,9 +86,6 @@ def test_CapabilityTaggerAgent():
     assert agent.tagger_client is None
 
 
-
-
-
 # ID: 0e7cf478-fcfd-4869-8e12-39cb1b5036a9
 async def test_CapabilityTaggerAgent_suggest_and_apply_tags():
     cognitive_service = MagicMock()

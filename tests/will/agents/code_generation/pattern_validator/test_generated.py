@@ -44,9 +44,6 @@ def test_PatternValidator_infer_pattern_id():
     assert result == "pure_function"
 
 
-
-
-
 # ID: 41005b44-7a0e-4988-b0b6-c87e5098cecc
 def test_PatternValidator():
     intent_guard = MagicMock()

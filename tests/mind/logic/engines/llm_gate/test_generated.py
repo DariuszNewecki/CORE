@@ -53,7 +53,7 @@ async def test_LLMGateEngine(tmp_path: Path):
     llm_client = MagicMock()
 
     with (
-        patch("mind.logic.engines.llm_gate.PromptModel.load") as mock_prompt_load,
+        patch("mind.logic.engines.llm_gate.PromptModel.load"),
         patch.object(LLMGateEngine, "__init__", lambda self, *a, **k: None),
     ):
         engine = LLMGateEngine.__new__(LLMGateEngine)

@@ -39,9 +39,6 @@ async def test_DeadCodeCheck_verify():
     assert a.context["tool"] == "vulture"
 
 
-
-
-
 # ID: 2072bd64-3e85-477b-a5a1-f24f41c8ce08
 async def test_DeadCodeCheck():
     path_resolver = MagicMock()

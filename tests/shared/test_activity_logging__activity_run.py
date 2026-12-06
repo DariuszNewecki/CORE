@@ -43,7 +43,7 @@ def test_activity_run_with_details():
 def test_activity_run_successful_completion():
     """Test that activity_run completes without error when no exception occurs."""
     completed = False
-    with activity_run("success.test") as run:
+    with activity_run("success.test"):
         completed = True
 
     assert completed is True
@@ -52,7 +52,7 @@ def test_activity_run_successful_completion():
 def test_activity_run_propagates_exception():
     """Test that activity_run re-raises exceptions from the context block."""
     with pytest.raises(ValueError, match="test error"):
-        with activity_run("error.test") as run:
+        with activity_run("error.test"):
             raise ValueError("test error")
 
 
@@ -60,7 +60,7 @@ def test_activity_run_duration_captured():
     """Test that duration is captured in both success and error cases."""
     # Test successful case
     start = time.time()
-    with activity_run("duration.test") as run:
+    with activity_run("duration.test"):
         time.sleep(0.01)  # Small delay to ensure measurable duration
     end = time.time()
 
@@ -72,7 +72,7 @@ def test_activity_run_context_var_cleanup():
     """Test that context variables are properly cleaned up."""
     # This test ensures the finally block executes
     # We can't directly test the context var, but we can ensure no errors
-    with activity_run("cleanup.test") as run:
+    with activity_run("cleanup.test"):
         pass
 
     # If we get here without errors, cleanup worked

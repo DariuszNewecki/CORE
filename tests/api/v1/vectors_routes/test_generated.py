@@ -116,7 +116,6 @@ def test_VectorQueryRequest():
     assert boundary_request.query == "test query"
 
 
-
 import pytest
 
 from api.v1.vectors_routes import vector_rebuild

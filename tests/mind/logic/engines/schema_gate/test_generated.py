@@ -34,7 +34,7 @@ async def test_SchemaGateEngine_evaluate_record():
         patch(
             "mind.logic.engines.schema_gate.record_items",
             return_value=list(record.items()),
-        ) as mock_record_items,
+        ),
     ):
         result = await SchemaGateEngine.evaluate_record(
             engine, record, "my_rule", params
@@ -73,9 +73,6 @@ def test_SchemaGateEngine_verify() -> None:
     assert "schema_gate" in result.message
     assert "file not evaluated" in result.message
     assert result.extra
-
-
-
 
 
 # ID: 3eeb6279-1ec1-4577-b9f1-191bd9e30c7e

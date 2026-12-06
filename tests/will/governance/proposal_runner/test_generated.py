@@ -35,7 +35,6 @@ async def test_execute_proposal_direct():
     assert result == expected_result
 
 
-
 import pytest
 
 from will.governance.proposal_runner import create_and_score_proposal

@@ -21,7 +21,6 @@ async def test_CognitiveRolesClient__project():
     assert result == {"ok": True}
 
 
-
 import pytest
 
 

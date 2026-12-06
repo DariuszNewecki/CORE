@@ -80,8 +80,6 @@ def test_HarnessSignals_has_db_harness():
     assert result is False
 
 
-
-
 # ID: a154c318-2f98-4560-9c7a-e5ce6da6db1f
 def test_HarnessSignals():
     signals = HarnessSignals(

@@ -59,7 +59,6 @@ async def test_QualityIngestWorker_run() -> None:
     assert report_kwargs["payload"]["skipped_cap"] == 0
 
 
-
 from will.workers.quality_ingest_worker import QualityIngestWorker
 
 

@@ -117,7 +117,7 @@ def test_TestRemediatorWorker() -> None:
         patch(
             "shared.infrastructure.intent.law_roots.configured_repo_root",
             MagicMock(return_value=Path("/repo")),
-        ) as mock_repo_root,
+        ),
         patch(
             "will.workers.test_remediator.worker._load_open_findings",
             AsyncMock(return_value=[]),

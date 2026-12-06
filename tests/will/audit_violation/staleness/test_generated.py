@@ -137,8 +137,6 @@ def test_AuditedCommit_behind():
     assert commit.behind is False
 
 
-
-
 # ID: 0f019d63-a2ac-429e-93c8-28ad5cabd835
 def test_AuditedCommit():
     commit = AuditedCommit(audited="abc123", upstream="def456")

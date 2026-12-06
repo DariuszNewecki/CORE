@@ -97,7 +97,6 @@ from types import SimpleNamespace
 def test_ComplexityRemediationService_remediate():
     repo_path = Path("/repo")
     file_path = repo_path / "pkg" / "mod.py"
-    real_path_cls = Path
 
     git_service = MagicMock()
     git_service.repo_path = repo_path

@@ -40,9 +40,6 @@ def asyncio_run(coro):
     return asyncio.run(coro)
 
 
-
-
-
 # ID: bf9f68fb-da99-4694-961b-fd8d83326410
 async def test_InvestigationPhase_execute():
     # --- construct the phase under test ---

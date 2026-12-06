@@ -44,8 +44,6 @@ async def test_LlmPartitionMaintainerWorker_run() -> None:
     assert payload["advance_months"] == 3
 
 
-
-
 # ID: ea32fe7d-4612-4a3b-b1a6-636a03449f7a
 def test_LlmPartitionMaintainerWorker() -> None:
     import asyncio

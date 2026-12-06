@@ -56,7 +56,6 @@ async def test_DaemonClient_daemon_status():
     facade._request.assert_awaited_once_with("GET", "/v1/daemon/status")
 
 
-
 import pytest
 
 

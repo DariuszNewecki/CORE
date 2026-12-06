@@ -173,7 +173,6 @@ def test_lenient_mode_logs_instead_of_raising(caplog: pytest.LogCaptureFixture) 
     index = {
         "python": _make_type_ref("python", ["ghost_sensor"]),
     }
-    workers: dict[str, dict[str, Any]] = {}
 
     repo = IntentRepository.__new__(IntentRepository)
     repo._strict = False

@@ -28,9 +28,6 @@ def test_PromptPipeline_process(tmp_path: Path) -> None:
     pipeline._inject_analysis.assert_called_once()
 
 
-
-
-
 # ID: 5944f0ce-f3fd-46bd-8bfa-451de59f315d
 def test_PromptPipeline(tmp_path):
     repo = tmp_path / "repo"

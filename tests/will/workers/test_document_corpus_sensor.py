@@ -124,7 +124,6 @@ async def test_document_corpus_sensor_custom_catalog_root(tmp_path: Path) -> Non
     sensor.post_heartbeat = fake_heartbeat  # type: ignore[method-assign]
     sensor.post_artifact_finding = AsyncMock()  # type: ignore[method-assign]
 
-    discovered = {"demo": catalog_dir / "demo.yaml"}
     rules: list[object] = []
     verdicts: list[RequirementVerdict] = []
 

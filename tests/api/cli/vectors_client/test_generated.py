@@ -69,7 +69,6 @@ def test_VectorsClient_status() -> None:
     facade._request.assert_awaited_once_with("GET", "/v1/vectors/status")
 
 
-
 import pytest
 
 

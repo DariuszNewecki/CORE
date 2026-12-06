@@ -100,7 +100,6 @@ async def test_stop_daemon_background() -> None:
     mock_run_systemctl.assert_awaited_once_with(("stop", "core-daemon"))
 
 
-
 import pytest
 
 from will.governance.daemon_runner import start_daemon

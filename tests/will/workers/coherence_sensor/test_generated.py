@@ -49,9 +49,6 @@ async def test_CoherenceSensorWorker_run() -> None:
     worker.post_report.assert_awaited_once()
 
 
-
-
-
 # ID: 06dabee6-9008-4029-a396-19b3d5f7ea06
 def test_CoherenceSensorWorker() -> None:
     from will.workers.coherence_sensor import CoherenceSensorWorker

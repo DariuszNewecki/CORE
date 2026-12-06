@@ -26,9 +26,6 @@ def test_WorkDirectoryManager_create_session_directory():
     manager._create_safe_slug.assert_called_once_with("Refactor CLI")
 
 
-
-
-
 # ID: 6ec80288-99a0-492c-b1aa-e0c5bd148594
 def test_WorkDirectoryManager():
     file_service = MagicMock()

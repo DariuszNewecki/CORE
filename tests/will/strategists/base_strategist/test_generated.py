@@ -14,8 +14,6 @@ def test_BaseStrategist_phase():
     assert result is ComponentPhase.RUNTIME
 
 
-
-
 # ID: ead8792d-95cd-4788-b6ad-b7e711342481
 def test_BaseStrategist():
     strategist = BaseStrategist()

@@ -102,7 +102,6 @@ async def test_ProposalRepository_update_fields():
         "shared.infrastructure.database.models.autonomous_proposals.AutonomousProposal"
     ) as mock_model:
         mock_model.proposal_id = MagicMock()
-        mock_stmt = MagicMock()
         mock_model.proposal_id.__eq__ = MagicMock(return_value=MagicMock())
         # Build the update() chain by patching sqlalchemy.update
         with patch("sqlalchemy.update") as mock_update:
@@ -186,7 +185,6 @@ async def test_ProposalRepository_list_by_status():
     mock_scalars.all.assert_called_once()
     mock_mapper.from_db_model.assert_called_once_with(mock_proposal_model)
     assert proposals == [sentinel_proposal]
-
 
 
 import pytest

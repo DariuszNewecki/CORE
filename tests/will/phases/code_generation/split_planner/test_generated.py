@@ -68,9 +68,6 @@ def test_DeterministicSplitPlanner_execute(tmp_path: Path) -> None:
     assert entry["plan"] is fake_plan
 
 
-
-
-
 # ID: a34d4c29-5a03-4aa6-94f2-3cc6d9d5648b
 def test_DeterministicSplitPlanner():
     from will.phases.code_generation.split_planner import (

@@ -262,8 +262,6 @@ def test_DuplicateEngineIdError():
         raise error
 
 
-
-
 # ID: 623428e5-9154-4606-afc4-452f638652c3
 def test_EngineRegistry_engine_class():
     from mind.logic.engines.registry import EngineRegistry

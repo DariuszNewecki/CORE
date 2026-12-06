@@ -107,16 +107,12 @@ class AuditRemediationService:
 
         if write and any(d.status == "success" for d in fix_details):
             (
-                validation_passed,
+                _,
                 findings_after,
                 validation_path,
             ) = await self._evidence.validate_improvement(len(findings))
         else:
-            validation_passed, findings_after, validation_path = (
-                False,
-                len(findings),
-                None,
-            )
+            findings_after, validation_path = len(findings), None
 
         result = create_remediation_result(
             total_findings=len(findings),
