@@ -78,12 +78,12 @@ jobs:
       # note on --offline: without it the CLI routes through CoreApiClient to
       # a core-api daemon that does not exist on a runner.
       #
-      # #907: the offline run cannot evaluate CORE's DB-dependent blocking
-      # rules, so its verdict is DEGRADED (exit 1), never PASS. The gate
-      # below reads the JSON verdict: PASS and DEGRADED continue (DEGRADED
-      # with a ::warning + job summary), everything else fails closed. The
-      # full DB-backed audit runs at the certification boundary, not per
-      # commit (issue #907, "Boundary for #895").
+      # The offline run evaluates every blocking rule: only two reporting
+      # knowledge_gate rules need the database. The gate reads the JSON
+      # verdict and accepts only PASS. DEGRADED (a blocking rule not
+      # evaluated) used to be accepted with a warning (#907); it now fails,
+      # so a blocking rule that stops being evaluated per push is seen
+      # (#1395 H3).
       - name: Constitutional audit (blocking rules, stateless engine)
         timeout-minutes: 10
         run: |
@@ -94,18 +94,16 @@ jobs:
           echo "raw exit=$RAW_EXIT; result=$RESULT"
           set -e
           python3 - "$RESULT" "$RAW_EXIT" <<'PY'
-          # #907 CI policy: gate on the governed verdict in the JSON result, never on
-          # the exit code alone. Continue only for the canonical verdicts PASS and
-          # DEGRADED; fail closed on FAIL, ERROR, a crashed command, malformed or
-          # missing JSON, a missing/unknown verdict, or any BLOCK-severity finding.
-          # DEGRADED is explicit: a ::warning plus the skipped blocking rule IDs in
-          # the job summary. It is never relabelled PASS.
+          # Gate on the governed verdict in the JSON result, never on the exit
+          # code alone. Continue only for PASS; fail closed on DEGRADED, FAIL,
+          # ERROR, a crashed command, malformed or missing JSON, a missing or
+          # unknown verdict, or any BLOCK-severity finding.
           import json
           import os
           import sys
 
           result_path, raw_exit = sys.argv[1], int(sys.argv[2])
-          ACCEPTED = {"PASS", "DEGRADED"}
+          ACCEPTED = {"PASS"}
           BLOCK_SEVERITIES = {"block", "blocking"}
 
 
@@ -132,8 +130,15 @@ jobs:
               fail("audit result is not a JSON object")
 
           verdict = result.get("verdict")
+          stats = result.get("stats") or {}
+          skipped = result.get("skipped_rules") or []
+          skipped_blocking = [s for s in skipped if s.get("enforcement") == "blocking"]
           if verdict not in ACCEPTED:
-              fail(f"verdict={verdict!r} is not an accepted stateless verdict {sorted(ACCEPTED)}")
+              ids = ", ".join(s.get("rule_id", "?") for s in skipped_blocking)
+              fail(
+                  f"verdict={verdict!r}, not PASS"
+                  + (f"; blocking rules not evaluated: {ids}" if ids else "")
+              )
 
           findings = result.get("findings") or []
           blocking = [f for f in findings if str(f.get("severity", "")).lower() in BLOCK_SEVERITIES]
@@ -146,37 +151,13 @@ jobs:
           if blocking:
               fail(f"{len(blocking)} BLOCK-severity finding(s) present (verdict {verdict})")
 
-          if verdict == "PASS" and raw_exit != 0:
+          if raw_exit != 0:
               fail(f"verdict PASS but command exited {raw_exit}")
-          if verdict == "DEGRADED" and raw_exit not in (0, 1):
-              fail(f"verdict DEGRADED but command exited {raw_exit}")
 
-          stats = result.get("stats") or {}
-          skipped = result.get("skipped_rules") or []
-          skipped_blocking = [s for s in skipped if s.get("enforcement") == "blocking"]
-          if verdict == "DEGRADED":
-              ids = ", ".join(s.get("rule_id", "?") for s in skipped_blocking) or "(none listed)"
-              print(
-                  f"::warning title=CORE offline audit DEGRADED::{len(skipped_blocking)} blocking "
-                  f"rule(s) NOT evaluated in stateless mode (accepted, not PASS): {ids}"
-              )
-              lines = [
-                  "## CORE offline audit: DEGRADED (accepted for the stateless step; not PASS)",
-                  "",
-                  f"Executed {stats.get('runnable_rules', '?')} rule(s); {len(skipped)} skipped, "
-                  f"{len(skipped_blocking)} of them blocking. Raw exit {raw_exit}.",
-                  "",
-                  "Blocking rules not evaluated:",
-              ]
-              lines += [
-                  f"- `{s.get('rule_id')}` ({s.get('engine')}): {s.get('reason')}" for s in skipped_blocking
-              ]
-              summary("\n".join(lines))
-          else:
-              summary(
-                  f"## CORE offline audit: PASS\n\nExecuted {stats.get('runnable_rules', '?')} rule(s); "
-                  f"{len(skipped)} skipped (0 blocking). Raw exit {raw_exit}."
-              )
+          summary(
+              f"## CORE offline audit: PASS\n\nExecuted {stats.get('runnable_rules', '?')} rule(s); "
+              f"{len(skipped)} skipped (0 blocking). Raw exit {raw_exit}."
+          )
           PY
 
       - name: Preserve offline audit result (complete JSON)
