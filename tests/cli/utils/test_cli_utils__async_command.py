@@ -7,6 +7,8 @@
 
 import asyncio
 
+import pytest
+
 from cli.utils.decorators import async_command
 
 
@@ -30,31 +32,22 @@ def test_async_command_decorator_returns_wrapper():
     assert result == "test_result"
 
 
-def test_async_command_returns_coroutine_in_running_loop():
-    """Inside a running event loop, ``async_command`` does NOT raise — its
-    wrapper detects the loop (cli/utils/decorators.py:202) and returns
-    ``func(*args, **kwargs)`` directly, leaving loop management to the
-    caller. The autogen vintage expected the legacy RuntimeError guard
-    that is no longer enforced. Same drift as
-    tests/shared/test_cli_utils.py:test_async_command (batch 8) and
-    tests/shared/test_cli_utils__core_command.py:test_core_command_running_inside_existing_loop
-    (batch 11). Pinning current behavior here too. If the guard should be
-    restored, that's a separate source-side decision."""
+def test_async_command_refuses_inside_running_loop():
+    """#1395 W9: inside a running event loop the wrapper used to return the
+    coroutine, which no caller awaited, so the command ended without running.
+    It now raises, and the coroutine is never created."""
+    ran = []
 
     @async_command
     async def sample_async_func():
-        return "ran_directly"
+        ran.append(True)
 
     async def run_in_loop():
-        # The decorator returns the coroutine; the caller awaits it.
-        result_coro = sample_async_func()
-        import inspect as _inspect
+        with pytest.raises(RuntimeError, match="already-running event loop"):
+            sample_async_func()
 
-        assert _inspect.iscoroutine(result_coro)
-        return await result_coro
-
-    result = asyncio.run(run_in_loop())
-    assert result == "ran_directly"
+    asyncio.run(run_in_loop())
+    assert ran == []
 
 
 # Test that async_command works outside of running event loop

@@ -279,34 +279,15 @@ def test_async_command():
     assert documented_func.__name__ == "documented_func"
     assert documented_func.__doc__ == "A documented async function."
 
-    # Test 6: Inside an already-running event loop, async_command does NOT
-    # raise — it returns the underlying coroutine for the caller to await.
-    # The autogen vintage asserted a RuntimeError guard ("async_command
-    # cannot run inside an already-running event loop") that the current
-    # src/cli/utils/decorators.py:async_command no longer enforces:
-    #
-    #   if loop and loop.is_running():
-    #       return func(*args, **kwargs)   # returns coroutine, no raise
-    #   return asyncio.run(func(*args, **kwargs))
-    #
-    # Pinning current behavior. If the guard should be restored, that's a
-    # source-side decision separate from #572 test debt.
+    # Test 6: Inside an already-running event loop the command refuses to
+    # run instead of returning a coroutine nobody awaits (#1395 W9).
     @async_command
     async def nested_async_func() -> str:
         return "nested"
 
     async def run_in_loop():
-        # Inside the loop, the decorator returns the coroutine — the caller
-        # is responsible for awaiting it. We await here to consume the
-        # coroutine cleanly (avoids "coroutine was never awaited" warnings).
-        result_coro = nested_async_func()
-        import inspect as _inspect
-
-        assert _inspect.iscoroutine(result_coro), (
-            "async_command inside a running loop should return a coroutine"
-        )
-        result = await result_coro
-        assert result == "nested"
+        with pytest.raises(RuntimeError, match="already-running event loop"):
+            nested_async_func()
 
     loop = asyncio.new_event_loop()
     asyncio.set_event_loop(loop)

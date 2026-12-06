@@ -251,6 +251,10 @@ def core_command(
 def async_command(func: Callable[..., Any]) -> Callable[..., Any]:
     """
     Simpler async wrapper for non-core commands that still need loop management.
+
+    A command runs to completion in its own event loop. Called inside a
+    running loop it raises instead of returning a coroutine nobody awaits,
+    which would end the command silently without running it (#1395 W9).
     """
 
     @functools.wraps(func)
@@ -261,7 +265,10 @@ def async_command(func: Callable[..., Any]) -> Callable[..., Any]:
         except RuntimeError:
             loop = None
         if loop and loop.is_running():
-            return func(*args, **kwargs)
+            raise RuntimeError(
+                f"{func.__name__} is a CLI command and cannot run inside an "
+                "already-running event loop; await the function it calls instead."
+            )
         return asyncio.run(func(*args, **kwargs))
 
     return wrapper
