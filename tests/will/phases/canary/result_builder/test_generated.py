@@ -7,13 +7,9 @@ from unittest.mock import MagicMock, patch
 def test_CanaryResultBuilder_build_advisory_failure_result():
     from will.phases.canary import result_builder
 
-    build_advisory_failure_result = getattr(
-        result_builder, "build_advisory_failure_result", None
+    build_advisory_failure_result = (
+        result_builder.CanaryResultBuilder.build_advisory_failure_result
     )
-    if build_advisory_failure_result is None:
-        import pytest
-
-        pytest.skip("build_advisory_failure_result not present in module")
 
     test_result = {
         "passed": 3,
@@ -157,9 +153,6 @@ def test_CanaryResultBuilderbuild_error_result():
     assert data["error"] == "boom"
     assert data["advisory"] is True
     mock_logger.error.assert_called_once()
-
-
-
 
 
 # ID: af5b2cb3-50ba-4bb7-8131-ac1d2f7aa67c

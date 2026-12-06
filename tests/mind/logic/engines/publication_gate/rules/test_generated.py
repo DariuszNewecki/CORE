@@ -245,48 +245,38 @@ def test_cross_reference():
     assert "doc:1" in finding["message"]
 
 
-import pytest
-
-
 # ID: 19e8d179-fb55-4405-b583-5cd9afd5aa4a
 def test_trace():
     module = importlib.import_module("mind.logic.engines.publication_gate.rules")
     trace = module.trace
     assert callable(trace)
-    try:
-        record = {
-            "items": {
-                "req1": {
-                    "type": "requirement",
-                    "implements": [{"to": "comp1"}],
-                    "addresses": [{"to": "clause1"}],
-                },
-                "comp1": {"type": "component"},
-                "clause1": {"type": "clause"},
-            }
+    record = {
+        "items": {
+            "req1": {
+                "type": "requirement",
+                "refs": [
+                    {"rel": "implements", "to": "comp1"},
+                    {"rel": "addresses", "to": "clause1"},
+                ],
+            },
+            "comp1": {"type": "component"},
+            "clause1": {"type": "clause"},
         }
-        params = {
-            "implements_rel": "implements",
-            "addresses_rel": "addresses",
-            "implements": {"requirement": "component"},
-            "clause_type": "clause",
-            "must_implement": ["requirement"],
-        }
-        findings = trace(record, "trace_rule", params)
-        assert findings == []
-    except Exception as exc:
-        pytest.skip(f"trace unavailable: {exc}")
+    }
+    params = {
+        "implements_rel": "implements",
+        "addresses_rel": "addresses",
+        "implements": {"requirement": "component"},
+        "clause_type": "clause",
+        "must_implement": ["requirement"],
+    }
+    findings = trace(record, "trace_rule", params)
+    assert findings == []
 
 
 # ID: 7b499423-053e-4eb6-93f1-d41596675561
 def test_role() -> None:
-    module_path = "mind.logic.engines.publication_gate.rules"
-    try:
-        import importlib
-
-        module = importlib.import_module(module_path)
-    except ImportError:
-        pytest.skip(f"module {module_path} is not importable in this environment")
+    module = importlib.import_module("mind.logic.engines.publication_gate.rules")
 
     role = module.role
 
@@ -396,7 +386,6 @@ def test_raci():
 
     assert result == []
     mock_finding.assert_not_called()
-
 
 
 from mind.logic.engines.publication_gate.rules import occurrence

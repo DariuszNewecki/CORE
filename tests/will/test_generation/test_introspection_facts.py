@@ -141,3 +141,41 @@ def test_find_target_node_finds_class_def() -> None:
     tree = ast.parse("class Foo:\n    pass\n")
     node = _find_target_node(tree, "Foo")
     assert node is not None and node.__class__.__name__ == "ClassDef"
+
+
+def test_method_symbol_resolves_on_its_class() -> None:
+    """#1395 W8: a method is named Class.method. Looking that name up on the
+    module failed, the prompt lost its ground truth, and the generated tests
+    skipped. It now resolves through the class."""
+    facts = build_introspection_facts(
+        file_path="src/will/test_generation/helpers/context_extractor.py",
+        symbol_name="ContextExtractor.extract_target_code",
+        symbol_code="def extract_target_code(context_packet, file_path, symbol_name):\n    ...\n",
+    )
+    assert facts["introspection_error"] is None
+    assert facts["kind"] == "method"
+    assert facts["owner_class"] == "ContextExtractor"
+    assert "symbol_name" in facts["signature"]
+
+
+def test_method_prompt_names_the_class_import() -> None:
+    from will.test_generation.prompt_engine import ConstitutionalTestPromptBuilder
+
+    parts: list[str] = []
+    builder = ConstitutionalTestPromptBuilder.__new__(ConstitutionalTestPromptBuilder)
+    builder._append_ground_truth(
+        parts,
+        "ContextExtractor.extract_target_code",
+        {
+            "kind": "method",
+            "owner_class": "ContextExtractor",
+            "import_path": "will.test_generation.helpers.context_extractor",
+            "signature": "(context_packet, file_path, symbol_name)",
+        },
+    )
+    text = "\n".join(parts)
+    assert (
+        "from will.test_generation.helpers.context_extractor import ContextExtractor"
+        in text
+    )
+    assert "never skip the test" in text
