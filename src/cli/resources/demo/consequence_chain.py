@@ -155,7 +155,7 @@ async def consequence_chain_cmd(
         help="Bound the disposable-infrastructure and scenario waits.",
     ),
 ) -> None:
-    """Demonstrate one genuine, isolated governance consequence chain (ADR-155).
+    """Demonstrate one genuine, isolated governance consequence chain.
 
     Seeds a real violation into a disposable clone, lets the *real* sensor,
     remediator, proposal route, executor, and consequence service run it to a

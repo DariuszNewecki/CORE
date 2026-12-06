@@ -42,7 +42,7 @@ async def decisions_show(
     Show one architecture decision record: id, title, status and its decision
     headings, with the file it lives in.
 
-    Example: core-admin decisions show ADR-168
+    Example: core-admin decisions show <id>  (ids: core-admin decisions list)
     """
     await run_tool("decision_adr", {"adr_id": adr_id})
 

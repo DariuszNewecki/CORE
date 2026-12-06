@@ -249,7 +249,7 @@ async def workers_blackboard_resolve_cmd(
     Close a finding delegated to the governor, with a reason.
 
     Acts on 'indeterminate' findings and on 'open' findings whose
-    resolution_mechanism is 'human'. A governor act (ADR-132 D10.4): it goes
+    resolution_mechanism is 'human'. A governor act: it goes
     through POST /v1/findings/{id}/resolve, which only the governor may call,
     on CORE's Unix socket (CORE_API_URL=unix:///run/core/api/api.sock). The
     server records who resolved it and under which authority; neither is

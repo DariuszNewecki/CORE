@@ -54,7 +54,7 @@ async def law_access(
 ) -> None:
     """
     Every account, group, sudo rule and GitHub collaborator not in the
-    register is a blocking finding (ADR-068 amendment 2026-10-15, rule 5).
+    register is a blocking finding.
     Exit 1 on any finding.
     """
     repo = get_repo_root(Path.cwd())

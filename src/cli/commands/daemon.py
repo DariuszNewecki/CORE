@@ -308,7 +308,7 @@ async def start(
             "alone in its own asyncio loop. Stem is the .intent/workers/<stem>.yaml "
             "filename without extension. Without --only, the daemon excludes "
             "every worker with requires_dedicated_process: true and runs the "
-            "remaining lightweight set. Per ADR-081 D5."
+            "remaining lightweight set."
         ),
     ),
 ) -> None:
@@ -317,7 +317,7 @@ async def start(
 
     Default mode (no ``--only``): discovers daemon-launched active workers
     dynamically from .intent/workers/*.yaml — skipping every declaration
-    with ``implementation.launch: on_demand`` (#898) and excluding every
+    with ``implementation.launch: on_demand`` and excluding every
     worker that declares ``requires_dedicated_process: true`` — and runs the
     lightweight set in a shared asyncio loop. This is the unit systemd starts
     as ``core-daemon``.
@@ -327,7 +327,7 @@ async def start(
     daemon-launched (not ``launch: on_demand``) and must declare
     ``requires_dedicated_process: true`` — refuses otherwise. This
     is the unit shape systemd starts as ``core-daemon-worker@<stem>.service``
-    (template unit lands in Step 2c). Per ADR-081 D3 / D5.
+    (a systemd template unit).
 
     Each invocation acquires a singleton PID lock — default mode uses
     ``var/run/core-daemon.pid``; dedicated mode uses
@@ -389,7 +389,7 @@ def up() -> None:
     """Start all CORE units via systemd (the supported way).
 
     Covers core-daemon, core-api, and every enabled
-    core-daemon-worker@<stem>.service instance (ADR-081 D6).
+    core-daemon-worker@<stem>.service instance.
     """
     _daemon_reload()
     rc = _systemctl("start")
@@ -404,7 +404,7 @@ def down() -> None:
     """Stop all CORE units via systemd.
 
     Covers core-daemon, core-api, and every enabled
-    core-daemon-worker@<stem>.service instance (ADR-081 D6).
+    core-daemon-worker@<stem>.service instance.
     """
     rc = _systemctl("stop")
     if rc == 0:
@@ -418,7 +418,7 @@ def restart() -> None:
     """Restart all CORE units via systemd.
 
     Covers core-daemon, core-api, and every enabled
-    core-daemon-worker@<stem>.service instance (ADR-081 D6).
+    core-daemon-worker@<stem>.service instance.
     """
     _daemon_reload()
     rc = _systemctl("restart")
@@ -441,7 +441,7 @@ def units() -> None:
 def status() -> None:
     """Show CORE service state and scan for stray (orphan) python processes.
 
-    Unit list is dynamic per ADR-081 D6 — lightweight core-daemon + core-api
+    Unit list is dynamic: lightweight core-daemon + core-api
     plus one row per enabled core-daemon-worker@<stem>.service instance.
     Drift between .intent/workers/ classification and enabled systemd state
     is surfaced as a separate panel below the unit table.
@@ -497,7 +497,7 @@ def status() -> None:
     if missing_enable or orphan_enable:
         console.print()
         drift_table = Table(
-            title="ADR-081 worker / systemd drift",
+            title="Worker / systemd drift",
             show_header=True,
             header_style="bold yellow",
         )

@@ -72,7 +72,7 @@ async def database_recount(
         30, "--days", help="The thesis window: from 00:00 UTC this many days ago."
     ),
 ) -> None:
-    """Recount findings apart from CORE's own queries and compare (#1114)."""
+    """Recount findings apart from CORE's own queries and compare."""
     _ = ctx
     prefixes = tuple(load_operational_config().blackboard.telemetry_subject_prefixes)
     async with get_session() as session:

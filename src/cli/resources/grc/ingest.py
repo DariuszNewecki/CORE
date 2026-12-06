@@ -53,7 +53,7 @@ async def ingest(
         help="Perform the ingestion (default: dry-run shows what would be ingested).",
     ),
 ) -> None:
-    """Ingest a GRC framework's internal corpus into Qdrant (ADR-122).
+    """Ingest a GRC framework's internal corpus into Qdrant.
 
     Enforces the licence gate: copyrighted frameworks require a
     grc-catalogs/internal/<framework_id>/licence.yaml before ingestion.

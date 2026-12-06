@@ -20,7 +20,7 @@ def validate_constitution(ctx: typer.Context) -> None:
     Validate .intent/ artifacts and .specs/ document headers against their schemas.
 
     MetaValidator checks structural conformance of .intent/ YAML/JSON documents.
-    SpecsDocValidator checks frontmatter headers on modeled .specs/ documents (ADR-105 D6).
+    SpecsDocValidator checks frontmatter headers on modeled .specs/ documents.
     """
     console.print("[bold cyan]🛡️  Validating Constitutional Artifacts...[/bold cyan]\n")
 

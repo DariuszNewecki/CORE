@@ -245,23 +245,23 @@ Codebase quality, style, and verification operations; `code audit --offline` nee
 core-admin code audit [OPTIONS]
 ```
 
-Run the constitutional self-audit.
+Audit the code against the rules in .intent/.
 
-Default mode: HTTP client over /v1/audit/runs (requires core-api).
-With --offline: stateless invocation without daemon/DB (F-10 CI gate).
+With --offline: runs locally, no services needed (use this in CI).
+Without it: asks a running core-api to run the audit.
 
 | Argument / option | Default | Description |
 |---|---|---|
 | `--severity`, `-s` | `high` |  |
 | `--rule`, `-r` |  |  |
 | `--policy`, `-p` |  |  |
-| `--files`, `-f` |  | Scope per-file rules to these paths (repo-relative or absolute, repeatable). Context-level rules skip with a warning. Closes #279 — enables pre-commit-style focused audits. |
+| `--files`, `-f` |  | Scope per-file rules to these paths (repo-relative or absolute, repeatable). Context-level rules skip with a warning. Use it for focused, pre-commit-style audits. |
 | `--verbose`, `-v` | off |  |
 | `--classify` | off | Print context build commands for all findings. |
-| `--force-llm` | off | Bypass the ADR-044 llm_gate verdict cache for this run. Every llm_gate rule re-evaluates every pre-selected file via Ollama; cache rows are still updated with fresh verdicts. Use after suspect cache state or to validate a model upgrade. |
-| `--offline` | off | F-10.1b: run the constitutional audit without core-api / core-daemon / Postgres / Qdrant. Used by the F-10 CI/CD gate and the F-10.5 pre-commit hook. Rules requiring the knowledge graph or LLM (knowledge_gate, llm_gate) are skipped with a structured reason and surfaced in skipped_rules. See ADR-085 §D5 for the F-10 exit criterion this serves. |
-| `--target` |  | #688: path to an external repo to audit. Requires --offline. The repo must have a .intent/ directory (produced by `core-admin project new` or `core-admin project init`). When omitted, the audit runs against the repo found by walking up from the current directory. |
-| `--format` | `text` | F-10.1b / F-10.2: output format. `text` (default) renders the human-readable Rich output. `json` emits the F-10.1a payload verbatim on stdout (schema documented in #535). `github-annotations` emits GitHub Actions workflow-command lines so findings surface inline in PR diff view (#529 / F-10.2). `codeclimate` emits CodeClimate JSON for GitLab MR quality reports via `artifacts: reports: codequality:` (F-10.P2). Non-text formats require --offline; the daemon-driven path has a different result shape. |
+| `--force-llm` | off | Bypass the llm_gate verdict cache for this run. Every llm_gate rule re-evaluates every pre-selected file via Ollama; cache rows are still updated with fresh verdicts. Use after suspect cache state or to validate a model upgrade. |
+| `--offline` | off | Run the audit without core-api, core-daemon, PostgreSQL or Qdrant: the mode for CI and pre-commit hooks. Rules that need the knowledge graph or an LLM (knowledge_gate, llm_gate) are skipped, each with its reason, and listed in skipped_rules. |
+| `--target` |  | Path to another repository to audit. Requires --offline. The repo must have a .intent/ directory (produced by `core-admin project new` or `core-admin project init`). When omitted, the audit runs against the repo found by walking up from the current directory. |
+| `--format` | `text` | Output format. `text` (default) is the human-readable output. `json` prints the full audit result on stdout. `github-annotations` prints GitHub Actions workflow commands so findings show inline in a pull request's diff. `codeclimate` prints CodeClimate JSON for GitLab merge request quality reports (`artifacts: reports: codequality:`). Non-text formats require --offline; the daemon-driven path has a different result shape. |
 
 ### `core-admin code clarity` {#code-clarity}
 
@@ -360,7 +360,7 @@ Constitutional Coherence Checker — scan ADRs, rule domains, and northstar docu
 core-admin coherence check [OPTIONS]
 ```
 
-Run one Constitutional Coherence Checker pass — 7 check classes per ADR-073.
+Run one Constitutional Coherence Checker pass (7 check classes).
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -396,8 +396,8 @@ core-admin coherence seed bootstrap
 Embed the full governance corpus into the governance_claims collection.
 
 One-shot operation; wall-clock dominated by embedding throughput.
-Post-#461 the embed call is batched (~3-10x speedup), so a 1572-claim
-corpus completes well under 10 min on the current `.40` setup.
+The embed call is batched; a corpus of about 1,500 claims takes
+well under 10 minutes.
 The daemon worker handles steady-state incremental sync after this
 completes. Run once on install or after a collection drop.
 
@@ -410,7 +410,7 @@ core-admin coherence seed export OUTPUT
 Dump payloads + vectors from governance_claims to a JSONL fixture.
 
 The fixture restores via `coherence seed import` without consulting the
-embedding endpoint — disaster-recovery path per ADR-073 D4.
+embedding endpoint: the disaster-recovery path.
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -532,7 +532,7 @@ core-admin constitution validate
 Validate .intent/ artifacts and .specs/ document headers against their schemas.
 
 MetaValidator checks structural conformance of .intent/ YAML/JSON documents.
-SpecsDocValidator checks frontmatter headers on modeled .specs/ documents (ADR-105 D6).
+SpecsDocValidator checks frontmatter headers on modeled .specs/ documents.
 
 ---
 
@@ -619,7 +619,7 @@ core-admin daemon down
 Stop all CORE units via systemd.
 
 Covers core-daemon, core-api, and every enabled
-core-daemon-worker@&lt;stem>.service instance (ADR-081 D6).
+core-daemon-worker@&lt;stem>.service instance.
 
 ### `core-admin daemon restart` {#daemon-restart}
 
@@ -630,7 +630,7 @@ core-admin daemon restart
 Restart all CORE units via systemd.
 
 Covers core-daemon, core-api, and every enabled
-core-daemon-worker@&lt;stem>.service instance (ADR-081 D6).
+core-daemon-worker@&lt;stem>.service instance.
 
 ### `core-admin daemon start` {#daemon-start}
 
@@ -642,7 +642,7 @@ Start background workers (systemd entry point).
 
 Default mode (no ``--only``): discovers daemon-launched active workers
 dynamically from .intent/workers/*.yaml — skipping every declaration
-with ``implementation.launch: on_demand`` (#898) and excluding every
+with ``implementation.launch: on_demand`` and excluding every
 worker that declares ``requires_dedicated_process: true`` — and runs the
 lightweight set in a shared asyncio loop. This is the unit systemd starts
 as ``core-daemon``.
@@ -652,7 +652,7 @@ runs it alone in its own asyncio loop. The stem must be active,
 daemon-launched (not ``launch: on_demand``) and must declare
 ``requires_dedicated_process: true`` — refuses otherwise. This
 is the unit shape systemd starts as ``core-daemon-worker@<stem>.service``
-(template unit lands in Step 2c). Per ADR-081 D3 / D5.
+(a systemd template unit).
 
 Each invocation acquires a singleton PID lock — default mode uses
 ``var/run/core-daemon.pid``; dedicated mode uses
@@ -665,7 +665,7 @@ through systemctl, returns immediately, and ensures the supervisor
 
 | Argument / option | Default | Description |
 |---|---|---|
-| `--only` |  | Run exactly one worker declared requires_dedicated_process: true, alone in its own asyncio loop. Stem is the .intent/workers/&lt;stem>.yaml filename without extension. Without --only, the daemon excludes every worker with requires_dedicated_process: true and runs the remaining lightweight set. Per ADR-081 D5. |
+| `--only` |  | Run exactly one worker declared requires_dedicated_process: true, alone in its own asyncio loop. Stem is the .intent/workers/&lt;stem>.yaml filename without extension. Without --only, the daemon excludes every worker with requires_dedicated_process: true and runs the remaining lightweight set. |
 
 ### `core-admin daemon status` {#daemon-status}
 
@@ -675,7 +675,7 @@ core-admin daemon status
 
 Show CORE service state and scan for stray (orphan) python processes.
 
-Unit list is dynamic per ADR-081 D6 — lightweight core-daemon + core-api
+Unit list is dynamic: lightweight core-daemon + core-api
 plus one row per enabled core-daemon-worker@&lt;stem>.service instance.
 Drift between .intent/workers/ classification and enabled systemd state
 is surfaced as a separate panel below the unit table.
@@ -698,7 +698,7 @@ core-admin daemon up
 Start all CORE units via systemd (the supported way).
 
 Covers core-daemon, core-api, and every enabled
-core-daemon-worker@&lt;stem>.service instance (ADR-081 D6).
+core-daemon-worker@&lt;stem>.service instance.
 
 ---
 
@@ -781,7 +781,7 @@ Dry run (default): prints pending migration IDs from the manifest.
 core-admin database recount [OPTIONS]
 ```
 
-Recount findings apart from CORE's own queries and compare (#1114).
+Recount findings apart from CORE's own queries and compare.
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -880,7 +880,7 @@ core-admin decisions show ADR_ID
 Show one architecture decision record: id, title, status and its decision
 headings, with the file it lives in.
 
-Example: core-admin decisions show ADR-168
+Example: core-admin decisions show &lt;id>  (ids: core-admin decisions list)
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -916,7 +916,7 @@ same-guarded ``marker_checked_remove`` performs the deletion.
 core-admin demo consequence-chain [OPTIONS]
 ```
 
-Demonstrate one genuine, isolated governance consequence chain (ADR-155).
+Demonstrate one genuine, isolated governance consequence chain.
 
 Seeds a real violation into a disposable clone, lets the *real* sensor,
 remediator, proposal route, executor, and consequence service run it to a
@@ -1020,7 +1020,7 @@ With a campaign id: breakdown for that specific campaign.
 
 High reject rates signal the StrategicAuditor is poorly calibrated for
 this codebase; low rates confirm its cluster selections align with governor
-judgment. Per #673 / ADR-110 D4.
+judgment.
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -1161,9 +1161,9 @@ core-admin grc gap-analysis CORPUS [OPTIONS]
 Run a compliance requirements catalog against a folder of documents.
 
 Produces a gap report where each requirement is evaluated corpus-wide
-(ADR-118 D1) and labelled by how its verdict was established: proven
+and labelled by how its verdict was established: proven
 (deterministic), judged (AI), or attested (needs a human). Silence from
-individual documents is not a gap — only corpus-level non-coverage is (D4).
+individual documents is not a gap — only corpus-level non-coverage is.
 
 | Argument / option | Default | Description |
 |---|---|---|
@@ -1177,7 +1177,7 @@ individual documents is not a gap — only corpus-level non-coverage is (D4).
 core-admin grc ingest FRAMEWORK_ID [OPTIONS]
 ```
 
-Ingest a GRC framework's internal corpus into Qdrant (ADR-122).
+Ingest a GRC framework's internal corpus into Qdrant.
 
 Enforces the licence gate: copyrighted frameworks require a
 grc-catalogs/internal/&lt;framework_id>/licence.yaml before ingestion.
@@ -1234,7 +1234,7 @@ core-admin law access [OPTIONS]
 ```
 
 Every account, group, sudo rule and GitHub collaborator not in the
-register is a blocking finding (ADR-068 amendment 2026-10-15, rule 5).
+register is a blocking finding.
 Exit 1 on any finding.
 
 | Argument / option | Default | Description |
@@ -1247,7 +1247,7 @@ Exit 1 on any finding.
 core-admin law apply PROPOSAL_ID [OPTIONS]
 ```
 
-Approve law proposal PROPOSAL_ID (ADR-170 D3). Run as:
+Approve law proposal PROPOSAL_ID. Run as:
 
   sudo -u core-law /opt/core-law/venv/bin/core-admin law apply &lt;id> --write
 
@@ -1489,7 +1489,7 @@ List installed plug-ins and check one against the plug-in contract.
 core-admin plugin check NAME [OPTIONS]
 ```
 
-Check an installed plug-in against the plug-in contract (ADR-177).
+Check an installed plug-in against the plug-in contract.
 
 Checks the manifest, each engine (declarations, a run on a minimal
 input), id collisions with CORE and other plug-ins, and the plug-in's
@@ -2046,7 +2046,7 @@ Run the autonomous remediation pipeline for a constitutional audit rule.
 Default (rule mode): sensor finds violations → LLM proposes fix →
 Canary validates → assisted.validate_diff validates the diff → a
 passing candidate automatically creates a human-gated PENDING proposal
-(ADR-154 D3/D5). No fix is applied to src/ or committed until the
+No fix is applied to src/ or committed until the
 proposal is approved (currently via the /v1/proposals API — no CLI
 surface for this yet).
 
@@ -2056,8 +2056,7 @@ the blackboard but no LLM is invoked.
 With --file: run a full audit scoped to a single file across all rules,
 then feed findings directly into RemediationCeremony (bypasses sensor
 and blackboard). Mutually exclusive with rule and --sense-only.
-File-mode findings are synthetic — candidate-export-only (ADR-154
-D3a): the validated patch is logged for inspection, never applied,
+File-mode findings are synthetic — candidate-export-only: the validated patch is logged for inspection, never applied,
 never committed, never submitted as a proposal.
 
 Examples:
@@ -2085,7 +2084,7 @@ core-admin workers resolve ENTRY_ID [OPTIONS]
 Close a finding delegated to the governor, with a reason.
 
 Acts on 'indeterminate' findings and on 'open' findings whose
-resolution_mechanism is 'human'. A governor act (ADR-132 D10.4): it goes
+resolution_mechanism is 'human'. A governor act: it goes
 through POST /v1/findings/{id}/resolve, which only the governor may call,
 on CORE's Unix socket (CORE_API_URL=unix:///run/core/api/api.sock). The
 server records who resolved it and under which authority; neither is

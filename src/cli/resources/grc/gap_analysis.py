@@ -171,9 +171,9 @@ async def gap_analysis(
     """Run a compliance requirements catalog against a folder of documents.
 
     Produces a gap report where each requirement is evaluated corpus-wide
-    (ADR-118 D1) and labelled by how its verdict was established: proven
+    and labelled by how its verdict was established: proven
     (deterministic), judged (AI), or attested (needs a human). Silence from
-    individual documents is not a gap — only corpus-level non-coverage is (D4).
+    individual documents is not a gap — only corpus-level non-coverage is.
     """
     console.print(
         f"[bold cyan]🔎 GRC gap-analysis[/bold cyan] over [bold]{corpus}[/bold] "
