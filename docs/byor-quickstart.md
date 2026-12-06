@@ -219,7 +219,8 @@ This is the one command in this guide that needs no running services —
 it reads `.intent/` and your source tree directly. Pass `--target` (only
 valid with `--offline`) since this guide never `cd`s into the project.
 The audit judges the law committed at `HEAD`, so commit `.intent/` first;
-uncommitted law reads DEGRADED, never PASS:
+uncommitted law never reads PASS (a broken blocking rule is FAIL, otherwise
+the verdict is DEGRADED):
 
 ```bash
 git -C /path/to/myproject add .intent && git -C /path/to/myproject commit -m "Add CORE law"

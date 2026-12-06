@@ -1,6 +1,6 @@
 kind: governance_pack
 id: "core/starter-python"
-version: "1.2.0"
+version: "1.2.1"
 title: "Starter Python Hygiene"
 description: >
   Zero-friction baseline for any Python project. Four proven rules covering
@@ -23,11 +23,10 @@ rules:
     authority: "policy"
     phase: "runtime"
     rationale: >
-      A bare except that silently passes is unambiguous bad practice in any
-      Python codebase — it hides failures that would otherwise surface
-      immediately. The fix is always the same: name the exception. This is
-      the starter's blocking rule because it is trivially fixable and has
-      zero false positives.
+      A bare 'except:' catches everything, and an 'except Exception' that
+      only passes hides the failure; both hide errors that would otherwise
+      surface immediately. The fix is always the same: name the exception.
+      This is the starter's blocking rule because it is trivially fixable.
 
   - id: "starter.docstrings"
     statement: >
