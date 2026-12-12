@@ -8,6 +8,10 @@ CORE surrounds AI with a deterministic governance system. It does not make AI pe
 
 **LLMs operate inside CORE. Never above it.**
 
+![CORE terminal demo: a new project audits PASS, a bare except makes it FAIL on starter.no_bare_except line 9, naming the exception makes it PASS](demo/core-demo.gif)
+
+*The demo runs the "A new project" commands in the README's [Install and first run](https://github.com/DariuszNewecki/CORE#install-and-first-run) section on core-runtime 3.3.0 from PyPI.*
+
 ---
 
 ## What CORE Does
