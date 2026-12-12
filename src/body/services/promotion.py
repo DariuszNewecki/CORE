@@ -31,7 +31,9 @@ from typing import Any
 from body.governance.law_custody.law_warnings import (
     LawWarning,
     compute_warnings,
+    is_pack,
     judged,
+    pack_warnings,
 )
 from body.services.thesis.github import GitHub, GitHubUnavailable
 
@@ -344,11 +346,16 @@ async def _weakened(
     """The weakening warnings law apply-merge will compute at the deploy:
     the same comparison, live against the candidate, of every law file it
     judges that the promoted pull requests touched; then the source files
-    that newly exempt themselves with CORE_ROLE, which no law warning sees."""
+    that newly exempt themselves with CORE_ROLE, which no law warning sees.
+    The bundled rule packs are checked too: they merge without a law gate
+    and are what adopters install (#1541)."""
     law = sorted(p for p in paths if judged(p))
     old = {p: await _file_at(gh, p, live) for p in law}
     new = {p: await _file_at(gh, p, candidate) for p in law}
     weakened = [w for w in compute_warnings(old, new) if w.weakening]
+    for path in sorted(p for p in paths if is_pack(p)):
+        was, now = await _file_at(gh, path, live), await _file_at(gh, path, candidate)
+        weakened += [w for w in pack_warnings(path, was, now) if w.weakening]
     code = sorted(p for p in paths if p.startswith("src/") and p.endswith(".py"))
     return weakened + await _role_exemptions(gh, live, candidate, code)
 

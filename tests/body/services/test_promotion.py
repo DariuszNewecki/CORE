@@ -373,3 +373,74 @@ async def test_no_law_change_reads_no_law_files() -> None:
     assert proposal is not None
     assert proposal.weakened == []
     assert not any(path.startswith("contents/.intent/") for _, path, _ in fake.calls)
+
+
+_PACK = "src/shared/_packs/architectural_boundaries.yaml"
+
+
+def _raw_sql_pack(pattern: str) -> bytes:
+    return (
+        "rules:\n"
+        "  - {id: arch.no_raw_sql_in_routes, enforcement: reporting}\n"
+        "enforcement_mappings:\n"
+        "  arch.no_raw_sql_in_routes:\n"
+        "    engine: regex_gate\n"
+        "    params:\n"
+        "      forbidden_patterns:\n"
+        f"        - '{pattern}'\n"
+        "    scope: {applies_to: ['**/routes/**/*.py']}\n"
+    ).encode()
+
+
+# The pattern before and after #1540 (5d5440f4).
+_SQL = (
+    r"(?i)\b(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE|DROP TABLE|ALTER TABLE)\b.{0,200}"
+)
+
+
+async def test_a_bundled_pack_change_that_narrows_a_rule_is_listed() -> None:
+    # #1541: packs merge without a law gate and are what adopters install.
+    # #1540 (5d5440f4) narrowed arch.no_raw_sql_in_routes's pattern.
+    fake = _GitHub()
+    fake.files[12] = [_PACK]
+    fake.contents[(_PACK, LIVE)] = _raw_sql_pack(_SQL + "(FROM|INTO|TABLE|WHERE|SET)")
+    fake.contents[(_PACK, M3)] = _raw_sql_pack(
+        _SQL + r"\b(FROM|INTO|TABLE|WHERE|SET)\b"
+    )
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [w.category for w in proposal.weakened] == ["check_changed"]
+    assert "arch.no_raw_sql_in_routes: check changed" in proposal.body()
+
+
+async def test_a_pack_rule_lowered_removed_or_excluded_is_listed() -> None:
+    live = b"""rules:
+  - {id: p.a, enforcement: blocking}
+  - {id: p.b, enforcement: reporting}
+enforcement_mappings:
+  p.a: {engine: regex_gate, scope: {applies_to: ["src/**"], excludes: []}}
+  p.b: {engine: regex_gate, scope: {applies_to: ["src/**"]}}
+"""
+    candidate = b"""rules:
+  - {id: p.a, enforcement: reporting}
+enforcement_mappings:
+  p.a: {engine: regex_gate, scope: {applies_to: ["src/**"], excludes: ["src/x.py"]}}
+"""
+    fake = _GitHub()
+    fake.files[12] = ["src/shared/_packs/p.yaml"]
+    fake.contents[("src/shared/_packs/p.yaml", LIVE)] = live
+    fake.contents[("src/shared/_packs/p.yaml", M3)] = candidate
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert sorted(w.category for w in proposal.weakened) == [
+        "enforcement_changed",
+        "exclude_added",
+        "mapping_removed",
+        "rule_removed",
+    ]
+    # Strengthening the same pack lists nothing.
+    fake.contents[("src/shared/_packs/p.yaml", LIVE)] = candidate
+    fake.contents[("src/shared/_packs/p.yaml", M3)] = live
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert proposal.weakened == []
