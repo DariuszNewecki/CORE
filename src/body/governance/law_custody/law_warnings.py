@@ -10,6 +10,9 @@ Computed from the bytes alone, old against new -- no repository code runs:
 - a symbol added to the dead-code baseline (#1392: an exemption by
   another name);
 - the constitutional core touched (always flagged);
+- for the bundled rule packs (``src/shared/_packs/``, what adopters
+  install), the same rule and scope checks, plus a changed check
+  (``engine``/``params``), whose direction bytes cannot tell (#1541);
 - ``CLAUDE.md`` or ``.claude/`` changed: the assistant's own contract.
 
 Meaning-level consequences cannot be computed; the proposer declares them
@@ -37,6 +40,7 @@ _CONSTITUTIONAL_CORE = (
 )
 _LEVELS = {"advisory": 0, "reporting": 1, "blocking": 2}
 DEAD_CODE_BASELINE = ".intent/enforcement/config/dead_code_baseline.yaml"
+PACKS_DIR = "src/shared/_packs/"
 
 
 # ID: 3f9c2b7e-6a41-4d8e-9b25-7c0e1d4a8f63
@@ -131,7 +135,12 @@ def _scopes(data: bytes | None) -> dict[str, tuple[set[str], set[str]]]:
 
 
 def _rule_warnings(path: str, old: bytes | None, new: bytes | None) -> list[LawWarning]:
-    before, after = _rules(old), _rules(new)
+    return _level_warnings(path, _rules(old), _rules(new))
+
+
+def _level_warnings(
+    path: str, before: dict[str, str], after: dict[str, str]
+) -> list[LawWarning]:
     found: list[LawWarning] = []
     for rule_id in sorted(after.keys() - before.keys()):
         found.append(
@@ -262,3 +271,62 @@ def compute_warnings(
         if path == DEAD_CODE_BASELINE:
             changes.extend(_baseline_warnings(path, before, after))
     return core + contract + changes
+
+
+# ID: bb1ed920-e9d3-4ecc-a689-1c112f40d428
+def is_pack(path: str) -> bool:
+    """Whether *path* is a bundled rule pack (#1541)."""
+    return path.startswith(PACKS_DIR) and path.endswith((".yaml", ".yml"))
+
+
+def _pack(data: bytes | None) -> dict[str, Any]:
+    if data is None:
+        return {}
+    try:
+        doc = yaml.safe_load(data)
+    except (yaml.YAMLError, UnicodeDecodeError):
+        return {}
+    return doc if isinstance(doc, dict) else {}
+
+
+def _pack_levels(doc: dict[str, Any]) -> dict[str, str]:
+    rules = doc.get("rules")
+    return {
+        rule["id"]: str(rule.get("enforcement", ""))
+        for rule in (rules if isinstance(rules, list) else [])
+        if isinstance(rule, dict) and isinstance(rule.get("id"), str)
+    }
+
+
+def _pack_checks(doc: dict[str, Any]) -> dict[str, Any]:
+    """Map rule id -> (engine, params): what the check looks for."""
+    return {
+        rule_id: (mapping.get("engine"), mapping.get("params"))
+        for rule_id, mapping in _mapping_entries(doc.get("enforcement_mappings"))
+    }
+
+
+# ID: dc5952ff-e15b-46b3-9ae3-1b7c8897a9f2
+def pack_warnings(path: str, old: bytes | None, new: bytes | None) -> list[LawWarning]:
+    """Warnings for one bundled rule pack, live (*old*) against candidate
+    (*new*): rules removed or lowered, scopes narrowed or excluded, mappings
+    removed; and a rule whose check changed, which may narrow it and is
+    listed as weakening because the bytes cannot say which way it went."""
+    if old == new:
+        return []
+    before, after = _pack(old), _pack(new)
+    found = _level_warnings(path, _pack_levels(before), _pack_levels(after))
+    found += _scope_warnings(path, old, new)
+    was, now = _pack_checks(before), _pack_checks(after)
+    for rule_id in sorted(was.keys() & now.keys()):
+        if was[rule_id] != now[rule_id]:
+            found.append(
+                LawWarning(
+                    "check_changed",
+                    path,
+                    f"{rule_id}: check changed (engine or params); "
+                    "may narrow what it finds",
+                    weakening=True,
+                )
+            )
+    return found
