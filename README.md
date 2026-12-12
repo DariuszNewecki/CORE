@@ -20,6 +20,8 @@ says where CORE gets it wrong.
 
 **Current Release:** v3.3.0 — see [CHANGELOG.md](https://github.com/DariuszNewecki/CORE/blob/main/CHANGELOG.md).
 
+<!-- mcp-name: io.github.DariuszNewecki/core -->
+
 ## What CORE is
 
 CORE audits a codebase against declared rules in `.intent/`, records every
