@@ -12,6 +12,8 @@ text.
 
 Both reference pages are generated from the live command trees by
 `core-admin docs generate --write`, so they list exactly what the installed CLIs accept.
+`core-runtime` installs the same CLI a second time under the package's own name, so
+`uvx core-runtime mcp run` starts CORE's MCP server (the form the MCP registry uses).
 Every command also answers `--help`. In a development checkout, prefix commands with
 `poetry run`.
 

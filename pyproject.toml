@@ -92,6 +92,9 @@ Documentation = "https://dariusznewecki.github.io/CORE/"
 
 [project.scripts]
 core-admin = "cli.admin_cli:app"
+# The same CLI under the package's name, so `uvx core-runtime mcp run` starts
+# it (the MCP registry runs a PyPI package by its name).
+core-runtime = "cli.admin_cli:app"
 
 # Poetry-specific configuration that PEP 621 does not model.
 # Package discovery (src/ layout) and the dev dependency group stay here.
