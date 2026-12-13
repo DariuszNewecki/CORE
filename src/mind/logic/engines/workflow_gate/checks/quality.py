@@ -26,6 +26,11 @@ from mind.logic.engines.workflow_gate.base_check import (
     StructuredViolation,
     WorkflowCheck,
 )
+from mind.logic.engines.workflow_gate.mypy_env import (
+    MYPY_FATAL_EXIT,
+    environment_gaps,
+    mypy_args,
+)
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.infrastructure.repo_code import get_test_collector
 from shared.logger import getLogger
@@ -69,15 +74,24 @@ class QualityGateCheck(WorkflowCheck):
     ) -> Sequence[str | StructuredViolation]:
         if self.check_type == "pytest_check":
             return await self._verify_collection()
+        cmd = self.cmd
+        if self.check_type == "mypy_check":
+            # Resolve imports in the audited project's environment, not in
+            # whichever environment the mypy found on PATH belongs to.
+            cmd = mypy_args(self.cmd, self._paths.repo_root)
         try:
             result = await asyncio.wait_for(
-                run_command_async(self.cmd, cwd=self._paths.repo_root),
+                run_command_async(cmd, cwd=self._paths.repo_root),
                 timeout=_CFG.quality_timeout_sec,
             )
 
             if result.returncode != 0:
                 if self.check_type == "security_check":
                     return self._parse_pip_audit(result.stdout, result.stderr)
+                if self.check_type == "mypy_check":
+                    unavailable = self._mypy_unavailable(result)
+                    if unavailable is not None:
+                        return [unavailable]
                 output = result.stdout or result.stderr
                 return self._parse_output(output)
         except TimeoutError:
@@ -140,6 +154,42 @@ class QualityGateCheck(WorkflowCheck):
         except Exception as e:
             return [f"Gate {self.check_type} error: {e!s}"]
         return []
+
+    def _mypy_unavailable(self, result: Any) -> StructuredViolation | None:
+        """The mypy run gave no verdict on the code, or None if it did.
+
+        Exit 2 is mypy failing to run (config, plugin, crash). A third-party
+        module missing from the project's environment means mypy analysed a
+        different set of packages than the project uses: its errors are not
+        evidence against the code.
+        """
+        output = "\n".join(part for part in (result.stdout, result.stderr) if part)
+        lines = [ln for ln in output.splitlines() if ln.strip()]
+        if result.returncode >= MYPY_FATAL_EXIT:
+            return self._unavailable(
+                reason="tool_error",
+                message=(
+                    f"Quality gate {self.check_type} could not run: mypy exited "
+                    f"{result.returncode}. Compliance status UNKNOWN for this "
+                    f"rule -- not a violation, not a pass."
+                ),
+                sample_issues=lines[:_SAMPLE_CAP],
+            )
+        gaps = environment_gaps(output, self._paths.repo_root)
+        if gaps:
+            shown = ", ".join(gaps[:_SAMPLE_CAP])
+            return self._unavailable(
+                reason="environment_incomplete",
+                message=(
+                    f"Quality gate {self.check_type} could not judge the code: "
+                    f"{len(gaps)} third-party module(s) are not installed in "
+                    f"the project's environment ({shown}). Install the "
+                    f"project's dependencies (make install). Compliance status "
+                    f"UNKNOWN for this rule -- not a violation, not a pass."
+                ),
+                missing_modules=gaps,
+            )
+        return None
 
     def _unavailable(
         self, reason: str, message: str, **extra: Any
