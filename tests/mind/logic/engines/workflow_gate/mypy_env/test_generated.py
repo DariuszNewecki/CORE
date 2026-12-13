@@ -29,7 +29,6 @@ def test_environment_gaps():
     assert result == ["requests", "yaml"]
 
 
-
 from mind.logic.engines.workflow_gate.mypy_env import mypy_args
 
 
@@ -43,3 +42,24 @@ def test_mypy_args():
 
     assert result == ["mypy", "--python-executable", "/usr/bin/python3", "src/foo.py"]
     mock_project_python.assert_called_once_with("/repo")
+
+
+from pathlib import Path
+
+from mind.logic.engines.workflow_gate.mypy_env import project_python
+
+
+# ID: 5f9bf5a3-858a-43f9-a107-c5640c159706
+def test_project_python(tmp_path: Path) -> None:
+    venv_bin = tmp_path / ".venv" / "bin"
+    venv_bin.mkdir(parents=True)
+    python_exe = venv_bin / "python"
+    python_exe.write_text("")
+
+    with patch(
+        "mind.logic.engines.workflow_gate.mypy_env._root",
+        return_value=tmp_path,
+    ):
+        result = project_python(tmp_path)
+
+    assert result == str(python_exe)
