@@ -8,7 +8,7 @@ status: canonical
 
 **Status:** Active
 **Authority:** Northstar
-**Scope:** System-level functional description (CORE at completion)
+**Scope:** System-level functional description
 **Audience:** Governors, regulated-environment practitioners, new readers
 
 ---
@@ -17,9 +17,8 @@ status: canonical
 
 AI produces work. AI makes mistakes.
 
-You cannot prevent the mistakes. A language model generating an artifact —
-a Python file, a procedure, a compliance record — does not know your
-architecture, does not know your constitutional boundaries, and does not know
+You cannot prevent the mistakes. A language model generating code does not
+know your architecture, does not know your constitutional boundaries, and does not know
 what it broke last time. It will invent things that violate your rules. It will
 produce plausible-looking output that contradicts your existing design. It will
 do this confidently and repeatedly.
@@ -47,13 +46,15 @@ It makes AI output **safe to use** by ensuring that every generated change must
 pass constitutional governance, audit, and authorization before it executes —
 and that every violation is detected, recorded, and resolved.
 
-What CORE governs is an **artifact** against an **intent**. The intent is the
-prescriptive law — a constitution, a regulation, a requirements set. The
-artifact is the thing that must conform — and **source code is the first
-artifact type CORE governs end-to-end.** The same engine extends, by design, to
-documentation, internal procedures, regulatory requirements, and compliance
-records: the rules engine makes no assumption about artifact type. Code is where
-CORE proved itself first, not the limit of what it governs.
+What CORE governs is **code** against an **intent**. The intent is the
+prescriptive law: the rules in a repository's `.intent/`. The code is the thing
+that must conform. **CORE audits code, and only code** ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md),
+2026-11-12). An engine that judges anything else, such as documents, procedures
+or compliance records, is not part of CORE: it is an external plug-in. The four
+built-in engines that judge documents or records (`grc_judge`,
+`attestation_gate`, `schema_gate`, `publication_gate`) and the commands that use
+them (`core-admin grc gap-analysis`, `core-admin record check`) stay as shipped,
+get no new work, and leave CORE at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 The constitutional principle at the core of everything:
 
@@ -69,8 +70,8 @@ permitted it to be produced, CORE should not have produced it.
 
 A person who uses CORE is not a programmer. They are a **governor**.
 
-A governor does not do the work by hand. They do not write the code, author the
-procedure, or assemble the evidence line by line. Their job is:
+A governor does not do the work by hand. They do not write the code, review
+every change, or assemble the evidence line by line. Their job is:
 
 1. **Write intent.** Describe what the system should do, or stop doing, in
    constitutional terms — rules, constraints, policies. In a regulated domain,
@@ -90,10 +91,9 @@ changes, verifying results — is CORE's job.
 
 ## What It Looks Like in Practice
 
-CORE's first proving ground is its **own codebase** — the code artifact type,
-governed to autonomy. This is the "final exam": if CORE can analyze itself,
+CORE's first proving ground is its **own codebase**, governed to autonomy. This is the "final exam": if CORE can analyze itself,
 model its own intent, detect its own contradictions, and refuse illegitimate
-change, then its principles are real and portable to any other artifact type.
+change, then its principles are real and hold for any other codebase.
 
 That autonomy is reached in stages. At full autonomy:
 
@@ -138,27 +138,23 @@ This is not a side benefit. It is the architectural intent.
 
 In regulated work — pharma, medical devices, financial systems — every change
 must be traceable, authorized, and defensible. Manual review processes exist
-because no one trusts that the right rules were followed without evidence. The
-same shape recurs whether the artifact is code or a standard operating procedure:
-a body of work on one side, a body of law (regulation, policy) on the other, and
-an obligation to prove the first conforms to the second.
+because no one trusts that the right rules were followed without evidence. For
+software this means a codebase on one side, a body of law (regulation, policy)
+on the other, and an obligation to prove the first conforms to the second.
 
 CORE produces that proof automatically. Every violation is detected by a sensor,
 not a human. Every fix is proposed by the governance system, not generated ad
 hoc. Every execution is authorized by rule, not by convention. Every consequence
 is logged: what changed, from which proposal, authorized by which rule, resolving
-which finding. This is exactly the evidence trail a GxP-class auditor expects —
-and it is the same trail whether the corpus under governance is a source tree or
-a controlled library of records.
+which finding. This is the kind of evidence trail a GxP-class auditor expects
+for the code under governance. Documents and records are outside CORE's scope
+(ADR-175).
 
 ---
 
 ## Where CORE Is Going
 
-CORE matures along two independent axes.
-
-**Autonomy** — how much of the loop runs without human hands, proven first on the
-code artifact type:
+**Autonomy**: how much of the loop runs without human hands:
 
 | Phase | What it means |
 |-------|---------------|
@@ -168,20 +164,22 @@ code artifact type:
 | A4 | CLI fully operational, requirements documented for every command |
 | A5 | Dashboard green, governor steers by writing law |
 
-**Reach** — how many artifact types the one engine governs. Code is instance #1,
-governed end-to-end. The roadmap extends the same constitution-under-law loop to
-non-code domains — internal procedures, regulatory gap analysis, compliance
-records — each arriving as a new artifact type against the same engine, not a new
-engine. The autonomy ladder is climbed once per domain; the law is one.
+**Current phase: not yet assessed.** No published record says which of these
+phases CORE has reached; this page will name the phase only with evidence a
+reader can open.
+
+**Reach**: code only. CORE does not grow into other artifact types; other
+domains are served by external plug-ins built on CORE's engine contract
+([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md), [ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 The destination is a governor who wakes up, checks the dashboard, and either goes
-about their day — or writes new constitutional law, in whatever domain, because
-the system has earned the autonomy to enforce it.
+about their day, or writes new constitutional law because the system has earned
+the autonomy to enforce it.
 
 ---
 
 ## The Single Sentence
 
 > A governor steers a system by writing constitutional intent and reading
-> convergence signals. They do not do the work. They govern — and the work, in
-> any domain, must be defensible against the law before it stands.
+> convergence signals. They do not do the work. They govern, and the code must
+> be defensible against the law before it stands.

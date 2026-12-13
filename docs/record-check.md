@@ -1,5 +1,8 @@
 # Check a Record Against a Catalog
 
+> **Leaves CORE at 4.0.** CORE audits code ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)). This command and its engine
+> stay as shipped, get no new work, and move to an external plug-in at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+
 CORE can judge one structured record (a snapshot of a document library, already
 resolved to one version per item) against a record catalog and print a verdict. It reads
 two files and stores nothing: no database, no API, no web console.
