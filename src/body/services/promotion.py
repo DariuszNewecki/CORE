@@ -98,6 +98,9 @@ class Change:
     number: int
     title: str
     files: list[str] = field(default_factory=list)
+    # A renamed file's path before this pull request, by its new path:
+    # GitHub lists a rename under the new name only (#1545).
+    renamed: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -280,11 +283,22 @@ async def build_proposal(
         files = await gh.get_pages(f"pulls/{number}/files?per_page=100")
         changes.append(
             Change(
-                number, str(pull.get("title", "")), [str(f["filename"]) for f in files]
+                number,
+                str(pull.get("title", "")),
+                [str(f["filename"]) for f in files],
+                {
+                    str(f["filename"]): str(f["previous_filename"])
+                    for f in files
+                    if f.get("status") == "renamed" and f.get("previous_filename")
+                },
             )
         )
     weakened = await _weakened(
-        gh, live, str(candidate["sha"]), {p for c in changes for p in c.files}
+        gh,
+        live,
+        str(candidate["sha"]),
+        {p for c in changes for p in c.files},
+        _live_paths(changes),
     )
     return Proposal(
         candidate=str(candidate["sha"]),
@@ -305,8 +319,25 @@ def _core_role(data: bytes | None) -> str | None:
     return match.group(1).decode() if match else None
 
 
+def _live_paths(changes: list[Change]) -> dict[str, str]:
+    """Each renamed file's path at live, by its path at the candidate.
+
+    Pull requests are in merge order; a file renamed twice (a -> b, then
+    b -> c) maps c -> a. A file renamed back to its live path maps to itself.
+    """
+    at_live: dict[str, str] = {}
+    for change in changes:
+        for new, old in change.renamed.items():
+            at_live[new] = at_live.pop(old, old)
+    return {new: old for new, old in at_live.items() if new != old}
+
+
 async def _role_exemptions(
-    gh: GitHub, live: str, candidate: str, paths: list[str]
+    gh: GitHub,
+    live: str,
+    candidate: str,
+    paths: list[str],
+    live_paths: dict[str, str],
 ) -> list[LawWarning]:
     """Source files whose CORE_ROLE the promotion adds or changes."""
     found: list[LawWarning] = []
@@ -314,7 +345,7 @@ async def _role_exemptions(
         now = _core_role(await _file_at(gh, path, candidate))
         if now is None:
             continue
-        was = _core_role(await _file_at(gh, path, live))
+        was = _core_role(await _file_at(gh, live_paths.get(path, path), live))
         if was == now:
             continue
         found.append(
@@ -341,23 +372,33 @@ async def _file_at(gh: GitHub, path: str, ref: str) -> bytes | None:
 
 
 async def _weakened(
-    gh: GitHub, live: str, candidate: str, paths: set[str]
+    gh: GitHub,
+    live: str,
+    candidate: str,
+    paths: set[str],
+    live_paths: dict[str, str],
 ) -> list[LawWarning]:
     """The weakening warnings law apply-merge will compute at the deploy:
     the same comparison, live against the candidate, of every law file it
     judges that the promoted pull requests touched; then the source files
     that newly exempt themselves with CORE_ROLE, which no law warning sees.
     The bundled rule packs are checked too: they merge without a law gate
-    and are what adopters install (#1541)."""
+    and are what adopters install (#1541). A renamed file is read at live
+    under its old path (*live_paths*), so the comparison sees what it was,
+    not an empty file (#1545)."""
+
+    async def _at_live(path: str) -> bytes | None:
+        return await _file_at(gh, live_paths.get(path, path), live)
+
     law = sorted(p for p in paths if judged(p))
-    old = {p: await _file_at(gh, p, live) for p in law}
+    old = {p: await _at_live(p) for p in law}
     new = {p: await _file_at(gh, p, candidate) for p in law}
     weakened = [w for w in compute_warnings(old, new) if w.weakening]
     for path in sorted(p for p in paths if is_pack(p)):
-        was, now = await _file_at(gh, path, live), await _file_at(gh, path, candidate)
+        was, now = await _at_live(path), await _file_at(gh, path, candidate)
         weakened += [w for w in pack_warnings(path, was, now) if w.weakening]
     code = sorted(p for p in paths if p.startswith("src/") and p.endswith(".py"))
-    return weakened + await _role_exemptions(gh, live, candidate, code)
+    return weakened + await _role_exemptions(gh, live, candidate, code, live_paths)
 
 
 # ID: d27aa239-894c-4adf-bc11-a33c7290bf70

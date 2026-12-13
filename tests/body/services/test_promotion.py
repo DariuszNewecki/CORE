@@ -41,7 +41,8 @@ class _GitHub:
             _merge(M3, 13),
         ]
         self.ci = {M1: "success", M2: "success", M3: "success"}
-        self.files = {
+        # A path, or GitHub's own entry (a rename carries previous_filename).
+        self.files: dict[int, list] = {
             11: ["infra/core-deploy", "tests/infra/test_core_deploy.py"],
             12: ["src/api/dependencies.py", ".intent/rules/a.json"],
             13: ["infra/scripts/migrations/20261019_x.sql", "README.md"],
@@ -71,7 +72,11 @@ class _GitHub:
         if path.startswith("pulls/") and path.endswith("/files?per_page=100"):
             number = int(path.split("/")[1])
             return httpx.Response(
-                200, json=[{"filename": f} for f in self.files[number]]
+                200,
+                json=[
+                    f if isinstance(f, dict) else {"filename": f}
+                    for f in self.files[number]
+                ],
             )
         if path.startswith("pulls/") and request.method == "GET" and path[6:].isdigit():
             return httpx.Response(200, json={"title": f"PR {path[6:]}"})
@@ -444,3 +449,47 @@ enforcement_mappings:
     proposal = await _build(fake)
     assert proposal is not None
     assert proposal.weakened == []
+
+
+def _renamed(old: str, new: str) -> dict:
+    return {"filename": new, "previous_filename": old, "status": "renamed"}
+
+
+async def test_a_pack_renamed_and_weakened_in_one_change_is_listed() -> None:
+    # #1545: GitHub lists a rename under the new name; at live the pack is
+    # under the old one. Read there, the lowered rule shows.
+    old, new = "src/shared/_packs/p.yaml", "src/shared/_packs/p2.yaml"
+    fake = _GitHub()
+    fake.files[12] = [_renamed(old, new)]
+    fake.contents[(old, LIVE)] = b"rules:\n  - {id: p.a, enforcement: blocking}\n"
+    fake.contents[(new, M3)] = b"rules:\n  - {id: p.a, enforcement: reporting}\n"
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [(w.category, w.path) for w in proposal.weakened] == [
+        ("enforcement_changed", new)
+    ]
+    assert "## Rules this promotion weakens or exempts code from" in proposal.body()
+    assert [c.files for c in proposal.changes if c.number == 12] == [[new]]
+
+
+async def test_a_law_file_renamed_and_weakened_in_one_change_is_listed() -> None:
+    old, new = ".intent/rules/a.json", ".intent/rules/b.json"
+    fake = _GitHub()
+    fake.files[12] = [_renamed(old, new)]
+    fake.contents[(old, LIVE)] = _rules("blocking")
+    fake.contents[(new, M3)] = _rules("reporting")
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert "rule x.rule: blocking -> reporting (WEAKENING)" in proposal.body()
+
+
+async def test_a_file_renamed_twice_is_read_at_live_under_its_first_name() -> None:
+    a, b, c = (f"src/shared/_packs/{n}.yaml" for n in "abc")
+    fake = _GitHub()
+    fake.files[12] = [_renamed(a, b)]
+    fake.files[13] = [_renamed(b, c)]
+    fake.contents[(a, LIVE)] = b"rules:\n  - {id: p.a, enforcement: blocking}\n"
+    fake.contents[(c, M3)] = b"rules:\n  - {id: p.a, enforcement: advisory}\n"
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [w.path for w in proposal.weakened] == [c]
