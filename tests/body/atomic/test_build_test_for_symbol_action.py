@@ -52,6 +52,32 @@ def test_extract_from_fences_unclosed_returns_none():
     assert extract_from_fences("```python\ndef foo(): pass") is None
 
 
+def test_extract_from_fences_keeps_fence_inside_string_literal():
+    """A test for fence-handling code holds ``` in its strings (2026-11:
+    four modules' generated tests were cut there, 'unterminated string
+    literal', four attempts each, then delegated)."""
+    code = (
+        "def test_strips_fence():\n"
+        '    raw = "```python\\nx = 1\\n```"\n'
+        "    assert strip(raw) == 'x = 1'"
+    )
+    raw = f"Here is the test:\n```python\n{code}\n```\nDone."
+    result = extract_from_fences(raw)
+    assert result == code
+    ast.parse(result)
+
+
+def test_extract_from_fences_fence_line_inside_triple_quoted_string():
+    code = 'def test_block():\n    raw = """```python\nx = 1\n```\n"""\n    assert raw'
+    result = extract_from_fences(f"```python\n{code}\n```")
+    assert result == code
+    ast.parse(result)
+
+
+def test_extract_from_fences_closing_fence_on_code_line():
+    assert extract_from_fences("```python\nx = 1```") == "x = 1"
+
+
 def test_extract_symbol_code_finds_function(tmp_path):
     src = tmp_path / "foo.py"
     src.write_text("def my_fn(x, y):\n    return x + y\n\ndef other(): pass\n")
