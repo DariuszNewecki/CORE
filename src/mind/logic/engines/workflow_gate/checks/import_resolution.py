@@ -31,6 +31,11 @@ from mind.logic.engines.workflow_gate.base_check import (
     StructuredViolation,
     WorkflowCheck,
 )
+from mind.logic.engines.workflow_gate.mypy_env import (
+    MYPY_FATAL_EXIT,
+    environment_gaps,
+    mypy_args,
+)
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 from shared.utils.subprocess_utils import run_command_async
@@ -127,16 +132,22 @@ class ImportResolutionCheck(WorkflowCheck):
         for spec in tool_specs:
             tool_violations = await self._run_tool(spec, target)
             if isinstance(tool_violations, str):
-                # Tool absent or out of time: fail the whole rule closed
-                # rather than silently trusting whatever tools did run -- a
-                # missing or unfinished instrument means compliance is
-                # unknown, not proven, and not violated either (#876).
+                # Tool absent, out of time, or run against an environment
+                # that lacks the project's packages: fail the whole rule
+                # closed rather than silently trusting whatever tools did
+                # run -- compliance is unknown, not proven, and not violated
+                # either (#876).
                 tool_name = spec.get("tool", "?")
-                cause = (
-                    f"did not complete within {_CFG.import_timeout_sec:g}s"
-                    if tool_violations == "timeout"
-                    else "is not installed in this environment"
-                )
+                cause = {
+                    "timeout": (
+                        f"did not complete within {_CFG.import_timeout_sec:g}s"
+                    ),
+                    "tool_error": "exited with a fatal error",
+                    "environment_incomplete": (
+                        "cannot find third-party modules in the project's "
+                        "environment (install the project's dependencies)"
+                    ),
+                }.get(tool_violations, "is not installed in this environment")
                 return [
                     StructuredViolation(
                         file_path="System",
@@ -162,13 +173,17 @@ class ImportResolutionCheck(WorkflowCheck):
         """Run one declared tool against `target`.
 
         Returns the filtered violation list, or an unavailability reason
-        string -- "tool_not_installed" or "timeout" -- when the tool could
-        not produce a result (the caller treats that as fail-closed for the
+        string -- "tool_not_installed", "timeout", "tool_error" or
+        "environment_incomplete" -- when the tool could not produce a result (the caller treats that as fail-closed for the
         whole check, not just this tool's contribution).
         """
         tool = str(spec.get("tool", ""))
         args = [str(a) for a in spec.get("args", [])]
         cmd = [tool, *args, target]
+        is_mypy = Path(tool).name == "mypy"
+        if is_mypy:
+            # Resolve imports in the audited project's environment.
+            cmd = mypy_args(cmd, self._repo_root)
 
         try:
             result = await asyncio.wait_for(
@@ -191,6 +206,12 @@ class ImportResolutionCheck(WorkflowCheck):
 
         if result.returncode == 0:
             return []
+
+        if is_mypy:
+            if result.returncode >= MYPY_FATAL_EXIT:
+                return "tool_error"
+            if environment_gaps(result.stdout, self._repo_root):
+                return "environment_incomplete"
 
         output = result.stdout
         if not output:
