@@ -1,5 +1,8 @@
 # Run a GRC Gap Analysis
 
+> **Leaves CORE at 4.0.** CORE audits code ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)). This command and its engine
+> stay as shipped, get no new work, and move to an external plug-in at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+
 CORE can check a folder of compliance documents — policies, procedures, records —
 against a regulation's requirements catalog and report which requirements the documents
 cover and which they do not.

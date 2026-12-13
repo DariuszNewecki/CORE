@@ -50,7 +50,7 @@ CORE is a **controlled production pipeline** whose purpose is to converge toward
 | Bring an existing repository under governance, with rules fitted to it | [Govern your own repository](byor-quickstart.md) | `core-cli` and a running CORE |
 | Run the whole loop — audit, propose, approve, fix, verify — and see CORE govern itself | [Run the full runtime](getting-started.md) | Docker, Poetry; a model for search and code generation (the installer sets up a local one) |
 | Let your AI assistant ask CORE and propose changes | [Connect your AI assistant](connect-an-assistant.md) | Python 3.12+; a running CORE to submit changes |
-| Check compliance documents against a regulation | [Run a GRC gap analysis](grc-gap-analysis.md) | The full runtime |
+| Check compliance documents against a regulation (frozen; leaves CORE at 4.0, ADR-178) | [Run a GRC gap analysis](grc-gap-analysis.md) | The full runtime |
 | Upgrade an existing installation | [Upgrade a CORE database](upgrading.md) | — |
 | Build on CORE's API | [API contract](reference/api.md) | — |
 
