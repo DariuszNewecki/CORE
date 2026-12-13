@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import builtins
+import re
 from pathlib import Path
 
 
@@ -217,18 +218,48 @@ def derive_module_path(source_file: str) -> str:
 
 # ID: 30d6be8a-405c-4029-81d0-f330a700d5af
 def extract_from_fences(raw: str) -> str | None:
-    """Extract code content from ```python ... ``` or ``` ... ``` fences."""
+    """Extract code content from ```python ... ``` or ``` ... ``` fences.
+
+    The block ends at a line that is only a fence (Markdown's closing
+    fence), not at the first ``` anywhere: a generated test for code that
+    handles fenced LLM output contains ``` inside its string literals, and
+    cutting there left an unterminated string (four modules' tests failed
+    this way four times each, then were delegated, 2026-11). When several
+    fence-only lines follow, the first that closes parseable Python wins; if
+    none does, the first. A reply whose closing ``` sits at the end of a code
+    line still ends there.
+    """
     for fence_start in ("```python", "```"):
         start = raw.find(fence_start)
-        if start != -1:
-            newline = raw.find("\n", start)
-            if newline == -1:
-                continue
-            end = raw.find("```", newline + 1)
-            if end == -1:
-                continue
-            return raw[newline + 1 : end].strip()
+        if start == -1:
+            continue
+        newline = raw.find("\n", start)
+        if newline == -1:
+            continue
+        body = raw[newline + 1 :]
+        closes = [m.start() for m in _CLOSING_FENCE.finditer(body)]
+        for end in closes:
+            code = body[:end].strip()
+            if _parses(code):
+                return code
+        if closes:
+            return body[: closes[0]].strip()
+        end = body.find("```")
+        if end == -1:
+            continue
+        return body[:end].strip()
     return None
+
+
+_CLOSING_FENCE = re.compile(r"^[ \t]*```[ \t]*$", flags=re.MULTILINE)
+
+
+def _parses(code: str) -> bool:
+    try:
+        ast.parse(code)
+    except (SyntaxError, ValueError):
+        return False
+    return True
 
 
 # ID: 699bd651-48b7-4399-85a7-4c759d37efa1
