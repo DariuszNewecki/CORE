@@ -3,8 +3,8 @@
 ## v3 done; post-v3 work (since 2026-10-29)
 
 The freeze ended 2026-10-29: every v3 gate issue is closed (milestone
-CORE 3.0: 48 closed, 0 open). New issues go in milestone Backlog; a release
-milestone (CORE 3.x) holds only work for that release. No new features
+CORE 3.0: 47 closed, 0 open: 43 issues, 4 PRs). New issues go in milestone
+Backlog; a release milestone (CORE 3.x) holds only work for that release. No new features
 before the v3 release. New infrastructure (timers, crons, credentials,
 services) needs the governor's yes first.
 
@@ -27,7 +27,10 @@ src/cli/     Typer commands; Rich rendering only here
 ## Facts (update when they change)
 
 - PyPI: `core-runtime` 3.3.0 (2026-12-04; consumer: external plug-ins).
-- Latest proof run: 9 (#1053, 2026-10-30, on 3.0.0 from PyPI); gate met, no issues filed. Next run: 10.
+- Latest proof run: 12 (#1517, 2026-12-06, on 3.3.0 from PyPI, three foreign repos);
+  report only, no gate; every step worked, six docs gaps filed, all fixed on main.
+  Run 10 (#1514, 2026-12-05). Next run: 11 (README new-project path at 33e5ca46,
+  confirms #1514), not yet run; then 13.
 - Production-ready (docs/release.md): stays Beta until an independent person, not an AI
   agent, installs CORE from the README and uses it.
 - Credentials: a closed list (governor 2026-10-23). No new token, no permission
