@@ -41,7 +41,8 @@ class _GitHub:
             _merge(M3, 13),
         ]
         self.ci = {M1: "success", M2: "success", M3: "success"}
-        self.files = {
+        # A path, or GitHub's own entry (a rename carries previous_filename).
+        self.files: dict[int, list] = {
             11: ["infra/core-deploy", "tests/infra/test_core_deploy.py"],
             12: ["src/api/dependencies.py", ".intent/rules/a.json"],
             13: ["infra/scripts/migrations/20261019_x.sql", "README.md"],
@@ -71,7 +72,11 @@ class _GitHub:
         if path.startswith("pulls/") and path.endswith("/files?per_page=100"):
             number = int(path.split("/")[1])
             return httpx.Response(
-                200, json=[{"filename": f} for f in self.files[number]]
+                200,
+                json=[
+                    f if isinstance(f, dict) else {"filename": f}
+                    for f in self.files[number]
+                ],
             )
         if path.startswith("pulls/") and request.method == "GET" and path[6:].isdigit():
             return httpx.Response(200, json={"title": f"PR {path[6:]}"})
@@ -373,3 +378,118 @@ async def test_no_law_change_reads_no_law_files() -> None:
     assert proposal is not None
     assert proposal.weakened == []
     assert not any(path.startswith("contents/.intent/") for _, path, _ in fake.calls)
+
+
+_PACK = "src/shared/_packs/architectural_boundaries.yaml"
+
+
+def _raw_sql_pack(pattern: str) -> bytes:
+    return (
+        "rules:\n"
+        "  - {id: arch.no_raw_sql_in_routes, enforcement: reporting}\n"
+        "enforcement_mappings:\n"
+        "  arch.no_raw_sql_in_routes:\n"
+        "    engine: regex_gate\n"
+        "    params:\n"
+        "      forbidden_patterns:\n"
+        f"        - '{pattern}'\n"
+        "    scope: {applies_to: ['**/routes/**/*.py']}\n"
+    ).encode()
+
+
+# The pattern before and after #1540 (5d5440f4).
+_SQL = (
+    r"(?i)\b(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE|DROP TABLE|ALTER TABLE)\b.{0,200}"
+)
+
+
+async def test_a_bundled_pack_change_that_narrows_a_rule_is_listed() -> None:
+    # #1541: packs merge without a law gate and are what adopters install.
+    # #1540 (5d5440f4) narrowed arch.no_raw_sql_in_routes's pattern.
+    fake = _GitHub()
+    fake.files[12] = [_PACK]
+    fake.contents[(_PACK, LIVE)] = _raw_sql_pack(_SQL + "(FROM|INTO|TABLE|WHERE|SET)")
+    fake.contents[(_PACK, M3)] = _raw_sql_pack(
+        _SQL + r"\b(FROM|INTO|TABLE|WHERE|SET)\b"
+    )
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [w.category for w in proposal.weakened] == ["check_changed"]
+    assert "arch.no_raw_sql_in_routes: check changed" in proposal.body()
+
+
+async def test_a_pack_rule_lowered_removed_or_excluded_is_listed() -> None:
+    live = b"""rules:
+  - {id: p.a, enforcement: blocking}
+  - {id: p.b, enforcement: reporting}
+enforcement_mappings:
+  p.a: {engine: regex_gate, scope: {applies_to: ["src/**"], excludes: []}}
+  p.b: {engine: regex_gate, scope: {applies_to: ["src/**"]}}
+"""
+    candidate = b"""rules:
+  - {id: p.a, enforcement: reporting}
+enforcement_mappings:
+  p.a: {engine: regex_gate, scope: {applies_to: ["src/**"], excludes: ["src/x.py"]}}
+"""
+    fake = _GitHub()
+    fake.files[12] = ["src/shared/_packs/p.yaml"]
+    fake.contents[("src/shared/_packs/p.yaml", LIVE)] = live
+    fake.contents[("src/shared/_packs/p.yaml", M3)] = candidate
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert sorted(w.category for w in proposal.weakened) == [
+        "enforcement_changed",
+        "exclude_added",
+        "mapping_removed",
+        "rule_removed",
+    ]
+    # Strengthening the same pack lists nothing.
+    fake.contents[("src/shared/_packs/p.yaml", LIVE)] = candidate
+    fake.contents[("src/shared/_packs/p.yaml", M3)] = live
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert proposal.weakened == []
+
+
+def _renamed(old: str, new: str) -> dict:
+    return {"filename": new, "previous_filename": old, "status": "renamed"}
+
+
+async def test_a_pack_renamed_and_weakened_in_one_change_is_listed() -> None:
+    # #1545: GitHub lists a rename under the new name; at live the pack is
+    # under the old one. Read there, the lowered rule shows.
+    old, new = "src/shared/_packs/p.yaml", "src/shared/_packs/p2.yaml"
+    fake = _GitHub()
+    fake.files[12] = [_renamed(old, new)]
+    fake.contents[(old, LIVE)] = b"rules:\n  - {id: p.a, enforcement: blocking}\n"
+    fake.contents[(new, M3)] = b"rules:\n  - {id: p.a, enforcement: reporting}\n"
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [(w.category, w.path) for w in proposal.weakened] == [
+        ("enforcement_changed", new)
+    ]
+    assert "## Rules this promotion weakens or exempts code from" in proposal.body()
+    assert [c.files for c in proposal.changes if c.number == 12] == [[new]]
+
+
+async def test_a_law_file_renamed_and_weakened_in_one_change_is_listed() -> None:
+    old, new = ".intent/rules/a.json", ".intent/rules/b.json"
+    fake = _GitHub()
+    fake.files[12] = [_renamed(old, new)]
+    fake.contents[(old, LIVE)] = _rules("blocking")
+    fake.contents[(new, M3)] = _rules("reporting")
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert "rule x.rule: blocking -> reporting (WEAKENING)" in proposal.body()
+
+
+async def test_a_file_renamed_twice_is_read_at_live_under_its_first_name() -> None:
+    a, b, c = (f"src/shared/_packs/{n}.yaml" for n in "abc")
+    fake = _GitHub()
+    fake.files[12] = [_renamed(a, b)]
+    fake.files[13] = [_renamed(b, c)]
+    fake.contents[(a, LIVE)] = b"rules:\n  - {id: p.a, enforcement: blocking}\n"
+    fake.contents[(c, M3)] = b"rules:\n  - {id: p.a, enforcement: advisory}\n"
+    proposal = await _build(fake)
+    assert proposal is not None
+    assert [w.path for w in proposal.weakened] == [c]

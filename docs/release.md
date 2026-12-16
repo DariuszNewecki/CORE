@@ -55,7 +55,8 @@ Once the one-time setup is complete:
 2. Run `python scripts/release_pins.py --write`. It brings every release pin
    to that version: the `Dockerfile` default, the README badge, the
    cold-reviewer Action tag, the GitLab template, the pre-commit example, the
-   committed OpenAPI contract's `info.version`, and the CHANGELOG comparison
+   committed OpenAPI contract's `info.version`, both versions in `server.json`
+   (the MCP registry listing), and the CHANGELOG comparison
    links. It lists any pin it cannot rewrite safely
    (the README "Current Release" line, which also describes the release);
    edit those by hand. Run `python scripts/release_pins.py --check` before tagging; no CI job runs it.
@@ -71,6 +72,10 @@ Once the one-time setup is complete:
 7. Once X.Y.Z is on PyPI, raise `RELEASED_ENGINE` in `.github/workflows/core-ci.yml`
    to X.Y.Z in a pull request. The released-engine audit judges every pull request with
    that exact version, so a tag alone never changes the judge (review finding F10).
+8. Once X.Y.Z is on PyPI, the governor lists it in the MCP registry, once, from
+   their own machine, in a checkout at the tag: `mcp-publisher login github`, then
+   `mcp-publisher publish`. The registry checks that the PyPI README of X.Y.Z
+   carries the `mcp-name` line, so only a release with it can be listed.
 
 ### Schema and upgrade-path checklist (ADR-162 D4/D5/D9)
 

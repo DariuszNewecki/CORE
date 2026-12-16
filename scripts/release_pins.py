@@ -55,6 +55,9 @@ PINS: tuple[Pin, ...] = (
     # info.version of the committed OpenAPI contract (ADR-087 D9); the app
     # renders it from the package version, and a test compares the two.
     Pin("docs/reference/openapi.json", rf'^    "version": "{V}",$'),
+    # The MCP registry listing: the server's version and its PyPI package's.
+    Pin("server.json", rf'^  "version": "{V}",$'),
+    Pin("server.json", rf'^      "version": "{V}",$'),
 )
 
 

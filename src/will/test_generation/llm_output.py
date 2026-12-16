@@ -12,8 +12,9 @@ This module is intentionally pure and unit-testable.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
+
+from shared.utils.test_gen_utils import extract_from_fences
 
 
 @dataclass(frozen=True)
@@ -27,26 +28,19 @@ class NormalizedOutput:
 class PythonOutputNormalizer:
     """Normalize LLM output into parseable Python."""
 
-    _FENCED_PY_RE = re.compile(
-        r"```python\s*(.*?)\s*```", flags=re.DOTALL | re.IGNORECASE
-    )
-    _FENCED_ANY_RE = re.compile(r"```\s*(.*?)\s*```", flags=re.DOTALL)
-
     # ID: 6399b7f3-87a3-4cf8-946c-1ffbf52b8950
     def normalize(self, raw: str) -> NormalizedOutput:
         text = (raw or "").strip()
         if not text:
             return NormalizedOutput(code="", method="empty")
 
-        # Prefer ```python ... ``` blocks (most common)
-        m = self._FENCED_PY_RE.search(text)
-        if m:
-            return NormalizedOutput(code=m.group(1).strip(), method="fenced:python")
-
-        # Fallback any fenced code block
-        m = self._FENCED_ANY_RE.search(text)
-        if m:
-            return NormalizedOutput(code=m.group(1).strip(), method="fenced:any")
+        # Fenced block: ```python preferred, else any ``` block. One
+        # extractor for every test-generation path: it ends the block at a
+        # closing fence line, not at a ``` inside the code's own strings.
+        code = extract_from_fences(text)
+        if code is not None:
+            method = "fenced:python" if "```python" in text else "fenced:any"
+            return NormalizedOutput(code=code, method=method)
 
         # Slice away leading prose: start at first plausible code line
         lines = text.splitlines()

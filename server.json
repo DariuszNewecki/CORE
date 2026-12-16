@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.DariuszNewecki/core",
+  "title": "CORE",
+  "description": "Rulebook your AI agent must pass before merge: rules in .intent/, checked outside the agent",
+  "repository": {
+    "url": "https://github.com/DariuszNewecki/CORE",
+    "source": "github"
+  },
+  "websiteUrl": "https://dariusznewecki.github.io/CORE/connect-an-assistant/",
+  "version": "3.3.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "core-runtime",
+      "version": "3.3.0",
+      "runtimeHint": "uvx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        { "type": "positional", "value": "mcp" },
+        { "type": "positional", "value": "run" }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 """An offline audit leaves nothing behind in the audited repository (#1052).
 
-Found setting up process-governance-tool: `core-admin code audit --offline`
+Found setting up a small private repository: `core-admin code audit --offline`
 left empty var/workflows/pending_writes and var/logs, made eagerly by
 FileHandler and ActionLogger at construction.
 """

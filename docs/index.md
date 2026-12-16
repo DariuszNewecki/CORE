@@ -8,6 +8,10 @@ CORE surrounds AI with a deterministic governance system. It does not make AI pe
 
 **LLMs operate inside CORE. Never above it.**
 
+![CORE terminal demo: a new project audits PASS, a bare except makes it FAIL on starter.no_bare_except line 9, naming the exception makes it PASS](demo/core-demo.gif)
+
+*The demo runs the "A new project" commands in the README's [Install and first run](https://github.com/DariuszNewecki/CORE#install-and-first-run) section on core-runtime 3.3.0 from PyPI.*
+
 ---
 
 ## What CORE Does
@@ -19,7 +23,7 @@ CORE is a governance runtime. When an AI agent proposes a change, CORE:
 3. Records decisions and the finding → proposal → approval → execution chain (recording is best-effort: a database failure does not stop execution)
 4. Remediates automatically where rules permit; anything outside the narrow safe-auto-approval envelope waits for a human
 
-The aim: AI-assisted development that is auditable and governed. For CORE 3.0 it governed a real project (process-governance-tool) for 14 days, 2026-10-16 to 2026-10-29: on that project the governor only approved pull requests, with one logged exception ([#1054](https://github.com/DariuszNewecki/CORE/issues/1054)). In CORE itself the governor closed 117 findings from that window by hand, with one bulk command on 2026-10-26 ([#1055](https://github.com/DariuszNewecki/CORE/issues/1055)). It stays **Beta** until an independent person, not an AI agent, has installed it from the README and used it ([release policy](release.md#semver)).
+The aim: AI-assisted development that is auditable and governed. For CORE 3.0 it governed a real project (a small private repository) for 14 days, 2026-10-16 to 2026-10-29: on that project the governor only approved pull requests, with one logged exception ([#1054](https://github.com/DariuszNewecki/CORE/issues/1054)). In CORE itself the governor closed 117 findings from that window by hand, with one bulk command on 2026-10-26 ([#1055](https://github.com/DariuszNewecki/CORE/issues/1055)). It stays **Beta** until an independent person, not an AI agent, has installed it from the README and used it ([release policy](release.md#semver)).
 
 The goal is that the governor's job shrinks to two things: check the dashboard (`core-admin runtime dashboard`), and write constitutional intent. That is the design target, not today's measured state.
 
@@ -46,7 +50,7 @@ CORE is a **controlled production pipeline** whose purpose is to converge toward
 | Bring an existing repository under governance, with rules fitted to it | [Govern your own repository](byor-quickstart.md) | `core-cli` and a running CORE |
 | Run the whole loop — audit, propose, approve, fix, verify — and see CORE govern itself | [Run the full runtime](getting-started.md) | Docker, Poetry; a model for search and code generation (the installer sets up a local one) |
 | Let your AI assistant ask CORE and propose changes | [Connect your AI assistant](connect-an-assistant.md) | Python 3.12+; a running CORE to submit changes |
-| Check compliance documents against a regulation | [Run a GRC gap analysis](grc-gap-analysis.md) | The full runtime |
+| Check compliance documents against a regulation (frozen; leaves CORE at 4.0, ADR-178) | [Run a GRC gap analysis](grc-gap-analysis.md) | The full runtime |
 | Upgrade an existing installation | [Upgrade a CORE database](upgrading.md) | — |
 | Build on CORE's API | [API contract](reference/api.md) | — |
 

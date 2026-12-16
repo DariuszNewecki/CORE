@@ -20,6 +20,8 @@ says where CORE gets it wrong.
 
 **Current Release:** v3.3.0 — see [CHANGELOG.md](https://github.com/DariuszNewecki/CORE/blob/main/CHANGELOG.md).
 
+<!-- mcp-name: io.github.DariuszNewecki/core -->
+
 ## What CORE is
 
 CORE audits a codebase against declared rules in `.intent/`, records every
@@ -30,6 +32,10 @@ the promotion of `main` to `live` needs the human governor's approval. What it i
 for, in plain words: [What CORE does](https://dariusznewecki.github.io/CORE/what-core-does/).
 Real findings, with their limits: [Violation gallery](https://dariusznewecki.github.io/CORE/demo/violation-gallery/).
 What CORE does not do yet: [Known limits](https://dariusznewecki.github.io/CORE/cold-reviewer/#known-limits).
+
+![CORE terminal demo: a new project audits PASS, a bare except makes it FAIL on starter.no_bare_except line 9, naming the exception makes it PASS](https://raw.githubusercontent.com/DariuszNewecki/CORE/main/docs/demo/core-demo.gif)
+
+*The demo runs the "A new project" commands in [Install and first run](#install-and-first-run) on core-runtime 3.3.0 from PyPI.*
 
 The `pip install` below gives you the offline audit, CORE's audit on every pull
 request (GitHub Action) and, for your AI assistant, the rules and a verdict on

@@ -16,6 +16,7 @@ include_paths:
   - "src/mind/"
   - "src/will/"
   - "src/api/"
+  - "src/shared/"
   # The pure-function file that proves the generator's success path (#638).
   - "src/body/self_healing/placeholder_fixer_service.py"
 exclude_paths: []

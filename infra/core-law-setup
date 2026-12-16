@@ -60,7 +60,7 @@ What it does:
  6. ``/opt/core/law/{.intent,.specs}`` (ADR-132 D10.13): seeded once from
     the development tree, owned by core-law, under a root-owned parent;
  6b. ``/opt/core/law/private-names/``: the private-names hook's
-    configuration (process-governance-tool's privacy rule), seeded once from
+    configuration (a small private repository's privacy rule), seeded once from
     the assistant's ``~/.config/core/private-names.conf`` and the names file
     it names (only the assistant's own regular files), owned by core-law
     (files 0644): the assistant reads it and cannot change or delete it;
