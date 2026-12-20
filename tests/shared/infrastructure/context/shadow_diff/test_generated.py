@@ -48,8 +48,6 @@ def test_shadow_diff_orphaned_callers():
     assert orphan.orphaned_call == "foo"
 
 
-
-
 # ID: c6bc0ab5-b810-45c7-a482-28ea4d4f2d45
 def test_ShadowDiff_changed_signatures():
     disk_graph = {
@@ -91,3 +89,35 @@ def test_ShadowDiff_changed_signatures():
     assert delta.file_path == "mod.py"
     assert delta.disk_parameters == ({"name": "x"}, {"name": "y"})
     assert delta.shadow_parameters == ({"name": "x"}, {"name": "z"})
+
+
+from unittest.mock import patch
+
+
+# ID: 2329f2e0-106e-4bc5-8df2-113f95778dbc
+def test_ShadowDiff_removed_symbols():
+    disk_graph = {
+        "symbols": {
+            "k1": {"name": "foo", "symbol_path": "a/b/foo"},
+            "k2": {"name": "bar", "symbol_path": "a/b/bar"},
+        }
+    }
+    shadow_graph = {
+        "symbols": {
+            "k2": {"name": "bar", "symbol_path": "a/b/bar"},
+        }
+    }
+
+    diff = ShadowDiff(disk_graph, shadow_graph)
+
+    with patch.object(
+        diff,
+        "_to_ref",
+        side_effect=lambda key, data: MagicMock(
+            symbol_path=data.get("symbol_path", "")
+        ),
+    ) as mock_to_ref:
+        result = diff.removed_symbols()
+
+    assert len(result) == 1
+    mock_to_ref.assert_called_once_with("k1", disk_graph["symbols"]["k1"])
