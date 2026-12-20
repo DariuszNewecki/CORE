@@ -612,3 +612,21 @@ def test_WorkerDeclaration():
         implementation={},
     )
     assert declaration_no_config.config is None
+
+
+import pytest
+
+from shared.workers.base import WorkerSilenceError
+
+
+# ID: 7d820d1d-e598-4a22-96d0-831d8d5390de
+def test_WorkerSilenceError():
+    message = "Worker run() completed without posting any blackboard entry"
+    error = WorkerSilenceError(message)
+
+    assert isinstance(error, WorkerSilenceError)
+    assert isinstance(error, RuntimeError)
+    assert str(error) == message
+
+    with pytest.raises(WorkerSilenceError):
+        raise WorkerSilenceError(message)
