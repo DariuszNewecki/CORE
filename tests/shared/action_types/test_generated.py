@@ -50,3 +50,22 @@ def test_ActionResult():
     assert result.warnings == ["fallback used"]
     assert result.suggestions == ["run check.imports"]
     assert result.name == "fix.ids"
+
+
+# ID: 91add031-9955-4bdb-8364-61a1b9379af3
+def test_ActionImpact():
+    from shared.action_types import ActionImpact
+
+    # Enum has the four expected members with correct values
+    assert ActionImpact.READ_ONLY.value == "read-only"
+    assert ActionImpact.WRITE_METADATA.value == "write-metadata"
+    assert ActionImpact.WRITE_CODE.value == "write-code"
+    assert ActionImpact.WRITE_DATA.value == "write-data"
+
+    # Members are distinct instances
+    assert ActionImpact.READ_ONLY is not ActionImpact.WRITE_DATA
+    assert len(ActionImpact) == 4
+
+    # Lookup by value works
+    assert ActionImpact("read-only") is ActionImpact.READ_ONLY
+    assert ActionImpact("write-data") is ActionImpact.WRITE_DATA
