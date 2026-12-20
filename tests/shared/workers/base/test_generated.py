@@ -480,7 +480,6 @@ async def test_Worker_start():
     worker._blackboard._post_entry.assert_not_awaited()
 
 
-
 from shared.workers.base import Worker
 
 
@@ -521,3 +520,60 @@ def test_Worker_run():
         asyncio.run(worker.run())
 
         worker._post_heartbeat.assert_awaited_once()
+
+
+
+import pytest
+
+from shared.workers.base import Worker
+
+
+# ID: 5ca92951-22de-46f9-8843-3921c99dca27
+def test_Worker():
+    worker_uuid = str(uuid.uuid4())
+    declaration = {
+        "identity": {
+            "uuid": worker_uuid,
+            "class": "sensing",
+        },
+        "metadata": {"title": "Test Worker"},
+        "mandate": {
+            "phase": "sense",
+            "approval_required": False,
+            "responsibility": "Test the worker happy path",
+        },
+    }
+
+    class _TestWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: 1cd09049-c7cf-429d-b4b2-92d0156e68bd
+        async def run(self) -> None:
+            await self.post_heartbeat()
+
+    mock_repo = MagicMock()
+    mock_repo.load_worker.return_value = declaration
+
+    with (
+        patch("shared.workers.base.get_intent_repository", return_value=mock_repo),
+        patch("shared.workers.base.validate_worker_declaration") as mock_validate,
+        patch("shared.workers.base.BlackboardPublisher") as mock_publisher_cls,
+    ):
+        mock_publisher = MagicMock()
+        mock_publisher_cls.return_value = mock_publisher
+
+        worker = _TestWorker()
+
+        mock_validate.assert_called_once()
+        mock_publisher_cls.assert_called_once_with(
+            worker_uuid=uuid.UUID(worker_uuid),
+            worker_name="Test Worker",
+            phase="sense",
+            declaration=declaration,
+        )
+        assert worker.worker_uuid == uuid.UUID(worker_uuid)
+        assert worker.worker_name == "Test Worker"
+        assert worker.phase == "sense"
+        assert worker.approval_required is False
+        assert worker.declaration == declaration
+        assert worker.registered is False
