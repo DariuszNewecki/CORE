@@ -56,7 +56,6 @@ def test_load_cognitive_role_capabilities(tmp_path):
     }
 
 
-
 from shared.infrastructure.intent.cognitive_roles import load_cognitive_roles
 
 
@@ -72,3 +71,16 @@ def test_load_cognitive_roles():
 
     assert isinstance(result, frozenset)
     assert result == frozenset({"architect", "reviewer", "implementer"})
+
+
+from shared.infrastructure.intent.cognitive_roles import CognitiveRolesTaxonomyError
+
+
+# ID: 33049d5f-4b4d-4bee-a520-6c4936006f95
+def test_CognitiveRolesTaxonomyError():
+    message = "Taxonomy cannot be loaded"
+    error = CognitiveRolesTaxonomyError(message)
+
+    assert isinstance(error, CognitiveRolesTaxonomyError)
+    assert isinstance(error, Exception)
+    assert str(error) == message
