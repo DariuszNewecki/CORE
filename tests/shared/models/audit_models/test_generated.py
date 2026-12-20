@@ -21,3 +21,30 @@ def test_AuditFinding_details():
     assert isinstance(result, dict)
     assert result == {"foo": "bar", "baz": 1}
     assert result is finding.context
+
+
+
+
+
+# ID: 5fe77bc0-a3ae-4047-9472-6f7d1c2a0b79
+def test_AuditFinding_as_dict():
+    finding = AuditFinding(
+        check_id="CHK-001",
+        severity="high",
+        message="Something went wrong",
+        file_path="src/app.py",
+        line_number=42,
+        context={"foo": "bar"},
+        details={"baz": 1},
+    )
+
+    result = finding.as_dict()
+
+    assert result["check_id"] == "CHK-001"
+    assert result["severity"] == "high"
+    assert result["message"] == "Something went wrong"
+    assert result["file_path"] == "src/app.py"
+    assert result["line_number"] == 42
+    assert result["context"] == {"foo": "bar", "baz": 1}
+    assert result["details"] == result["context"]
+    assert "evidence_class" in result
