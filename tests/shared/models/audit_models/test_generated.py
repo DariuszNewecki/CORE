@@ -84,8 +84,6 @@ def test_is_blocking() -> None:
     assert result is True
 
 
-
-
 # ID: d428a39b-e8cb-4275-a03a-1888d181a5e3
 def test_AuditSeverity():
     # Enum members and their integer values
@@ -108,3 +106,26 @@ def test_AuditSeverity():
         AuditSeverity.HIGH,
     ):
         assert sev.is_blocking is False
+
+
+
+
+# ID: 0b95b2a8-ae02-4637-b5fb-3a25841d3876
+def test_EvidenceClass():
+    # Enum members exist with expected lowercase string values
+    assert EvidenceClass.PROVEN.value == "proven"
+    assert EvidenceClass.JUDGED.value == "judged"
+    assert EvidenceClass.ATTESTED.value == "attested"
+
+    # str() returns the lowercase value (honesty surface serialization)
+    assert str(EvidenceClass.PROVEN) == "proven"
+    assert str(EvidenceClass.JUDGED) == "judged"
+    assert str(EvidenceClass.ATTESTED) == "attested"
+
+    # Lookup by value round-trips
+    assert EvidenceClass("proven") is EvidenceClass.PROVEN
+    assert EvidenceClass("judged") is EvidenceClass.JUDGED
+    assert EvidenceClass("attested") is EvidenceClass.ATTESTED
+
+    # It is a str-Enum, so members compare equal to their raw values
+    assert EvidenceClass.ATTESTED == "attested"
