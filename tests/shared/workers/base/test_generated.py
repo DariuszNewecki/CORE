@@ -103,8 +103,6 @@ def test_Worker_phase():
     assert worker.phase == "implementation"
 
 
-
-
 # ID: ac875890-227a-4f27-8496-6c535409fe84
 def test_Worker_worker_name():
     from shared.workers.base import Worker
@@ -138,3 +136,34 @@ def test_Worker_worker_name():
 
     assert result == "Test Worker Title"
     assert isinstance(result, str)
+
+
+import uuid
+
+
+# ID: d4d3f87a-6a8b-48bd-adcd-04312e58f411
+def test_Worker_worker_uuid() -> None:
+    expected_uuid = uuid.uuid4()
+    declaration = {
+        "identity": {"uuid": str(expected_uuid), "class": "Worker"},
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "build", "approval_required": True},
+    }
+
+    class _DummyWorker(Worker):
+        declaration_name = "test-worker-decl"
+
+        # ID: c11c37ce-67d8-4125-b0e2-6bba09ac412b
+        def run(self) -> None:
+            return None
+
+    with (
+        patch.object(_DummyWorker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher", MagicMock()),
+    ):
+        worker = _DummyWorker()
+
+    result = worker.worker_uuid
+
+    assert result == expected_uuid
+    assert isinstance(result, uuid.UUID)
