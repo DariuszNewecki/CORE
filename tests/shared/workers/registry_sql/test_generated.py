@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from shared.workers.registry_sql import release_claims_held_by
+
+
+# ID: 93f00065-b83c-415e-bf8d-6aed718213f1
+async def test_release_claims_held_by():
+    worker_uuid = uuid.uuid4()
+
+    mock_result = MagicMock()
+    mock_result.rowcount = 3
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    mock_begin_cm = MagicMock()
+    mock_begin_cm.__aenter__ = AsyncMock(return_value=None)
+    mock_begin_cm.__aexit__ = AsyncMock(return_value=None)
+    mock_session.begin = MagicMock(return_value=mock_begin_cm)
+
+    mock_session_cm = MagicMock()
+    mock_session_cm.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_session_cm.__aexit__ = AsyncMock(return_value=None)
+
+    with patch("shared.workers.registry_sql.get_session", return_value=mock_session_cm):
+        released = await release_claims_held_by(worker_uuid)
+
+    assert released == 3
+    mock_session.execute.assert_awaited_once()
+    _, params = (
+        mock_session.execute.call_args.args[0],
+        mock_session.execute.call_args.args[1],
+    )
+    assert params == {"worker_uuid": worker_uuid}
