@@ -4,7 +4,7 @@
 
 The operator CLI, shipped in `core-runtime`. Generated from the command tree in this repository; see the [CLI overview](../cli-reference.md) for which binary does what.
 
-118 commands.
+119 commands.
 
 | Group | Commands | Purpose |
 |---|---|---|
@@ -32,7 +32,7 @@ The operator CLI, shipped in `core-runtime`. Generated from the command tree in 
 | [`promote`](#promote) | 1 | Promotions: main's commits the governor approves to run live. |
 | [`record`](#record) | 1 | Judge a resolved record (library-snapshot/1) against a record catalog. |
 | [`refactor`](#refactor) | 4 | Refactoring analysis and suggestions |
-| [`runtime`](#runtime) | 5 | Runtime state and health of the running CORE system. |
+| [`runtime`](#runtime) | 6 | Runtime state and health of the running CORE system. |
 | [`secrets`](#secrets) | 4 | Manage encrypted secrets in the database. |
 | [`status`](#status) | 1 | Single-glance system state and readiness. |
 | [`symbols`](#symbols) | 1 | Operations for the symbol registry and Knowledge Graph identification. |
@@ -1733,6 +1733,18 @@ recent crawl stats, and blast radius top symbols.
 | Argument / option | Default | Description |
 |---|---|---|
 | `--plain` | off | Plain text output (log/pipe friendly). |
+
+### `core-admin runtime models` {#runtime-models}
+
+```
+core-admin runtime models [OPTIONS]
+```
+
+Which model each cognitive role calls, and where it runs.
+
+| Argument / option | Default | Description |
+|---|---|---|
+| `--api` | `http://127.0.0.1:8000` |  |
 
 ### `core-admin runtime sandbox-check` {#runtime-sandbox-check}
 

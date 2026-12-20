@@ -2537,6 +2537,30 @@
         }
       }
     },
+    "/v1/status/models": {
+      "get": {
+        "tags": [
+          "Inspect"
+        ],
+        "summary": "Which model each cognitive role calls",
+        "description": "Read-only: per active cognitive role, the LLM resource CORE tries first (model, locality, endpoint as scheme://host:port), whether an assignment or capability scoring chose it, and the fallbacks in order, under system_config.operating_mode. Computed with the selection used at call time. core-admin runtime models reads this.",
+        "operationId": "status_models_v1_status_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Status Models V1 Status Models Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/status/drift": {
       "get": {
         "tags": [
