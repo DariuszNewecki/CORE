@@ -2,28 +2,23 @@
 # Stop hook: a reply to the governor is at most 5 lines outside code blocks.
 # The governor's standing rule ("outcome + decision, <=5 lines, no progress
 # narration"), repeated for months as text, enforced here instead (L46).
+#
+# The reply judged is the event's last_assistant_message: Claude Code writes
+# the transcript asynchronously, so at Stop time transcript_path may not hold
+# this turn's reply yet (hooks reference, "Stop input"). An event without
+# the field is a failure (exit 1, a visible "hook failed" notice), not a pass:
+# a Stop hook cannot block on its own failure, so it must at least be seen.
 exec python3 -I -c '
 import json, sys
 LIMIT = 5
 event = json.load(sys.stdin)
 if event.get("stop_hook_active"):
     sys.exit(0)  # one rewrite per reply; never loop
-text = ""
-try:
-    with open(event["transcript_path"], encoding="utf-8") as fh:
-        for raw in fh:
-            try:
-                entry = json.loads(raw)
-            except ValueError:
-                continue
-            if entry.get("type") != "assistant":
-                continue
-            blocks = (entry.get("message") or {}).get("content") or []
-            parts = [b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
-            if any(p.strip() for p in parts):
-                text = "\n".join(parts)
-except (OSError, KeyError):
-    sys.exit(0)
+text = event.get("last_assistant_message")
+if not isinstance(text, str):
+    print("core-chat-length: the Stop event has no last_assistant_message; "
+          "this Claude Code is too old for the hook", file=sys.stderr)
+    sys.exit(1)
 lines, fenced = 0, False
 for line in text.splitlines():
     if line.strip().startswith("```"):

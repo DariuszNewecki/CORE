@@ -2,27 +2,21 @@
 # Stop hook (#1307): one line, the UTC time, in ~/.cache/governor-questions.log
 # for each final reply that ends with "?". Counts questions to the governor;
 # never blocks. A rewrite forced by another Stop hook is not counted twice.
+#
+# The reply judged is the event's last_assistant_message, not the transcript,
+# which Claude Code writes asynchronously and may lag this turn's reply
+# (hooks reference, "Stop input"). An event without the field is a failure
+# (exit 1, a visible "hook failed" notice), never a silent "no question".
 exec python3 -I -c '
 import json, os, sys, datetime
 event = json.load(sys.stdin)
 if event.get("stop_hook_active"):
     sys.exit(0)
-text = ""
-try:
-    with open(event["transcript_path"], encoding="utf-8") as fh:
-        for raw in fh:
-            try:
-                entry = json.loads(raw)
-            except ValueError:
-                continue
-            if entry.get("type") != "assistant":
-                continue
-            blocks = (entry.get("message") or {}).get("content") or []
-            parts = [b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text"]
-            if any(p.strip() for p in parts):
-                text = "\n".join(parts)
-except (OSError, KeyError):
-    sys.exit(0)
+text = event.get("last_assistant_message")
+if not isinstance(text, str):
+    print("core-question-count: the Stop event has no last_assistant_message; "
+          "this Claude Code is too old for the hook", file=sys.stderr)
+    sys.exit(1)
 if text.rstrip().endswith("?"):
     log = os.path.expanduser("~/.cache/governor-questions.log")
     os.makedirs(os.path.dirname(log), exist_ok=True)
