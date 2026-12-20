@@ -282,7 +282,6 @@ async def test_Worker_post_observation():
     )
 
 
-
 import pytest
 
 
@@ -319,3 +318,33 @@ async def test_Worker_post_heartbeat():
     assert result == worker_uuid
     assert worker._cycle_post_count == 1
     mock_blackboard.post_heartbeat.assert_awaited_once()
+
+
+from uuid import UUID
+
+import pytest
+
+
+class _ConcreteWorker(Worker):
+    declaration_name = "Concrete Test Worker"
+
+    # ID: 117a5426-8908-4d62-82ea-1a81127581b8
+    async def run(self):
+        return None
+
+
+@pytest.mark.asyncio
+# ID: 3f1e0ece-5be4-4f19-9e05-a54ecdb73041
+async def test_Worker_post_report():
+    worker = object.__new__(_ConcreteWorker)
+    worker._cycle_post_count = 0
+    expected_uuid = UUID("12345678-1234-5678-1234-567812345678")
+    mock_blackboard = MagicMock()
+    mock_blackboard.post_report = AsyncMock(return_value=expected_uuid)
+    worker._blackboard = mock_blackboard
+
+    result = await worker.post_report("subject", {"key": "value"})
+
+    assert result == expected_uuid
+    assert worker._cycle_post_count == 1
+    mock_blackboard.post_report.assert_awaited_once_with("subject", {"key": "value"})
