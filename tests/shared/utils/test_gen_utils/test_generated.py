@@ -20,3 +20,11 @@ def test_extract_from_fences():
     raw = "Here is the code:\n```python\ndef add(a, b):\n    return a + b\n```\nDone."
     result = extract_from_fences(raw)
     assert result == "def add(a, b):\n    return a + b"
+
+
+from shared.utils.test_gen_utils import derive_module_path
+
+
+# ID: 93def498-728d-4442-80e7-f6623d69907a
+def test_derive_module_path():
+    assert derive_module_path("src/will/workers/foo.py") == "will.workers.foo"
