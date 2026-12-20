@@ -167,3 +167,39 @@ def test_Worker_worker_uuid() -> None:
 
     assert result == expected_uuid
     assert isinstance(result, uuid.UUID)
+
+
+
+
+# ID: ac03155a-a5c0-4079-9ea7-b27a77cdd168
+def test_Worker_registered():
+    from shared.workers.base import Worker
+
+    declaration = {
+        "identity": {
+            "uuid": "12345678-1234-5678-1234-567812345678",
+            "class": "sample_worker",
+        },
+        "metadata": {"title": "Sample Worker"},
+        "mandate": {"phase": "alpha", "approval_required": False},
+    }
+
+    class _TestWorker(Worker):
+        declaration_name = "sample_worker"
+
+        # ID: 97e42c06-3f52-45de-a76f-74519785f45b
+        def run(self) -> None:  # abstract method implementation for the test
+            return None
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher", MagicMock()),
+    ):
+        worker = _TestWorker(declaration_name="sample_worker")
+
+    # Freshly constructed worker has not registered yet.
+    assert worker.registered is False
+
+    # After registration flag is flipped, registered reports True.
+    worker._registered = True
+    assert worker.registered is True
