@@ -140,3 +140,14 @@ def test_WorkerObserverConfig():
     assert config.stale_threshold_seconds == 3600
     custom = WorkerObserverConfig(stale_threshold_seconds=120)
     assert custom.stale_threshold_seconds == 120
+
+
+from shared.infrastructure.intent.operational_config import WorkerIntentInspectorConfig
+
+
+# ID: 015920dc-46df-4154-921d-3781114eacf7
+def test_WorkerIntentInspectorConfig():
+    config = WorkerIntentInspectorConfig()
+
+    assert config.alignment_batch == 20
+    assert WorkerIntentInspectorConfig.alignment_batch == 20
