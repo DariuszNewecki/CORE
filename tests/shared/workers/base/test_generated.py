@@ -350,7 +350,6 @@ async def test_Worker_post_report():
     mock_blackboard.post_report.assert_awaited_once_with("subject", {"key": "value"})
 
 
-
 from shared.workers.base import Worker
 
 
@@ -395,3 +394,41 @@ def test_post_artifact_finding():
         mock_bb.post_artifact_finding.assert_awaited_once_with(
             "finding", "sub.ns", "identity-value", {"key": "value"}
         )
+
+
+from typing import Any
+
+import pytest
+
+from shared.workers.base import Worker
+
+
+@pytest.mark.asyncio
+# ID: 8f5b12da-5cdb-420b-9f19-31dda327c71c
+async def test_Worker_post_finding() -> None:
+    expected_entry_id = uuid.uuid4()
+
+    class _ConcreteWorker(Worker):
+        declaration_name = "test-worker"
+
+        # ID: 2bc4d309-07e2-402f-bde2-0831e2d8179c
+        async def run(self) -> None:
+            return None
+
+    worker = object.__new__(_ConcreteWorker)
+    worker._cycle_post_count = 0
+    worker._blackboard = MagicMock()
+    worker._blackboard.post_finding = AsyncMock(return_value=expected_entry_id)
+
+    payload: dict[str, Any] = {"key": "value"}
+    result = await worker.post_finding(
+        "subject-x",
+        payload,
+        resolution_mechanism="human_review",
+    )
+
+    assert result == expected_entry_id
+    assert worker._cycle_post_count == 1
+    worker._blackboard.post_finding.assert_awaited_once_with(
+        "subject-x", payload, resolution_mechanism="human_review"
+    )
