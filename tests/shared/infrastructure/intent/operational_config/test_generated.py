@@ -81,3 +81,14 @@ def test_WorkersConfig():
     assert config.coherence_sensor is not None
     assert config.var_tmp_janitor is not None
     assert config.canary_janitor is not None
+
+
+from shared.infrastructure.intent.operational_config import WorkerCanaryJanitorConfig
+
+
+# ID: 0cf6be2d-0825-42ff-9026-b35527fb72bf
+def test_WorkerCanaryJanitorConfig():
+    config = WorkerCanaryJanitorConfig()
+
+    assert config.retention_seconds == 3600
+    assert config.max_reap_per_run == 50
