@@ -169,8 +169,6 @@ def test_Worker_worker_uuid() -> None:
     assert isinstance(result, uuid.UUID)
 
 
-
-
 # ID: ac03155a-a5c0-4079-9ea7-b27a77cdd168
 def test_Worker_registered():
     from shared.workers.base import Worker
@@ -203,3 +201,42 @@ def test_Worker_registered():
     # After registration flag is flipped, registered reports True.
     worker._registered = True
     assert worker.registered is True
+
+
+import asyncio
+from unittest.mock import AsyncMock
+
+
+# ID: 1a4f671c-71a0-4f8c-8b56-8e74d11c54fc
+def test_Worker_post_unavailable():
+    from shared.workers.base import Worker
+
+    class _ConcreteWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: 6d8ec404-df18-49c6-98bf-8153c785560b
+        async def run(self) -> None:
+            return None
+
+    worker = _ConcreteWorker.__new__(_ConcreteWorker)
+    worker.declaration_name = "test_worker"
+
+    expected_uuid = MagicMock()
+    worker.post_observation = AsyncMock(return_value=expected_uuid)
+
+    result = asyncio.run(
+        _ConcreteWorker.post_unavailable(
+            worker, "subject-x", reason="missing scan root", detail={"path": "/nope"}
+        )
+    )
+
+    worker.post_observation.assert_awaited_once_with(
+        "subject-x",
+        {
+            "instrument_result": "unavailable",
+            "reason": "missing scan root",
+            "path": "/nope",
+        },
+        status="indeterminate",
+    )
+    assert result is expected_uuid
