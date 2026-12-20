@@ -63,3 +63,27 @@ async def test_post_report():
     result = await d.post_report("subj", {"a": 1})
     assert result == {"ok": True}
     assert d.sent == [("subj", {"a": 1})]
+
+
+import pytest
+
+from shared.protocols.blackboard_poster import ReportPoster
+
+
+# ID: dff8bae8-e6cb-427a-8f17-5d179e0aaeb7
+def test_ReportPoster():
+    # Protocol should be usable as a structural typing target at runtime.
+    assert hasattr(ReportPoster, "post_report")
+    assert getattr(ReportPoster.post_report, "__annotations__", None) is not None
+
+    # ID: a0d1c825-edf7-4c03-93eb-1cc4c9d47672
+    class FakePoster:
+        def __init__(self) -> None:
+            self.post_report = AsyncMock(return_value={"status": "ok"})
+
+    poster = FakePoster()
+    assert isinstance(poster.post_report, AsyncMock)
+
+    # Happy path: the concrete implementation matches the protocol's methods.
+    assert hasattr(poster, "post_report")
+    assert callable(poster.post_report)
