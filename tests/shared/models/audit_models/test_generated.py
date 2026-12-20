@@ -47,8 +47,6 @@ def test_AuditFinding_as_dict():
     assert "evidence_class" in result
 
 
-
-
 # ID: c114bd7f-8d0e-40dd-8fa7-24255abc4a0b
 def test_AuditFinding() -> None:
     finding = AuditFinding(
@@ -76,3 +74,13 @@ def test_AuditFinding() -> None:
     assert result["context"] == finding.context
     assert result["details"] == finding.context
     assert "evidence_class" in result
+
+
+
+
+# ID: a095387a-62e2-4860-89dc-dd721134d481
+def test_is_blocking() -> None:
+    result = AuditSeverity.BLOCK.is_blocking
+    if callable(result):
+        result = result()
+    assert result is True
