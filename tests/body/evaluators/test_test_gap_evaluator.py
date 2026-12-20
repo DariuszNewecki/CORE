@@ -402,3 +402,18 @@ async def test_tests_waiting_for_delivery_count_as_covered(repo_root):
     assert asked == ["tests/mypkg/service/test_generated.py"]
     assert [g["name"] for g in result.data["gaps"]] == ["beta"]
     assert result.data["covered_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_execute_refuses_a_source_symlinked_outside_the_repo(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "secret.py").write_text("def leaked(): pass\n")
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "pkg").symlink_to(outside)
+    result = await TestGapEvaluator(repo_root=repo).execute(
+        source_file="src/pkg/secret.py"
+    )
+    assert not result.ok
+    assert "outside repo_root" in result.data["error"]
