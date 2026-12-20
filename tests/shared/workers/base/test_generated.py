@@ -240,3 +240,43 @@ def test_Worker_post_unavailable():
         status="indeterminate",
     )
     assert result is expected_uuid
+
+
+from pathlib import Path
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: f94975b5-b5c2-45a7-b4c9-aad71961072b
+async def test_Worker_post_observation():
+    class _TestWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: 75b8eb70-b467-4698-97bb-fb65e5d0093e
+        async def run(self):
+            return None
+
+    declaration = {
+        "identity": {"uuid": str(uuid.uuid4()), "class": "_TestWorker"},
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "observe", "approval_required": False},
+    }
+
+    with (
+        patch.object(_TestWorker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher", MagicMock()),
+    ):
+        worker = _TestWorker(repo_root=Path("/tmp/repo"))
+
+    expected_uuid = uuid.uuid4()
+    worker._blackboard = MagicMock()
+    worker._blackboard.post_observation = AsyncMock(return_value=expected_uuid)
+
+    result = await worker.post_observation("subject-1", {"key": "value"}, status="ok")
+
+    assert result == expected_uuid
+    assert worker._cycle_post_count == 1
+    worker._blackboard.post_observation.assert_awaited_once_with(
+        "subject-1", {"key": "value"}, status="ok"
+    )
