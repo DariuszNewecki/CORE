@@ -10,3 +10,13 @@ def test_strip_leading_future_imports():
     assert "from __future__" not in result
     assert "def foo():" in result
     assert "return 1" in result
+
+
+from shared.utils.test_gen_utils import extract_from_fences
+
+
+# ID: be2a2a8f-ace8-4ade-aba6-e7e06e344988
+def test_extract_from_fences():
+    raw = "Here is the code:\n```python\ndef add(a, b):\n    return a + b\n```\nDone."
+    result = extract_from_fences(raw)
+    assert result == "def add(a, b):\n    return a + b"
