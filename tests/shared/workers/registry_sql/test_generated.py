@@ -37,7 +37,6 @@ async def test_release_claims_held_by():
     assert params == {"worker_uuid": worker_uuid}
 
 
-
 import pytest
 
 from shared.workers.registry_sql import touch_registry_heartbeat
@@ -64,3 +63,47 @@ async def test_touch_registry_heartbeat():
     mock_session.execute.assert_awaited_once()
     args, _kwargs = mock_session.execute.call_args
     assert args[1] == {"worker_uuid": worker_uuid}
+
+
+import asyncio
+
+
+# ID: fd00a07c-aad3-4ebe-aa64-e67122ad7a44
+def test_upsert_worker_registration():
+    from shared.workers.registry_sql import upsert_worker_registration
+
+    mock_session = MagicMock()
+    mock_session.begin = MagicMock()
+    mock_session.begin.return_value.__aenter__ = AsyncMock(return_value=None)
+    mock_session.begin.return_value.__aexit__ = AsyncMock(return_value=None)
+    mock_session.execute = AsyncMock()
+
+    mock_session_ctx = MagicMock()
+    mock_session_ctx.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_session_ctx.__aexit__ = AsyncMock(return_value=None)
+
+    worker_uuid = uuid.uuid4()
+
+    with patch(
+        "shared.workers.registry_sql.get_session",
+        return_value=mock_session_ctx,
+    ):
+        asyncio.run(
+            upsert_worker_registration(
+                worker_uuid=worker_uuid,
+                worker_name="worker-1",
+                worker_class="MyWorker",
+                phase="running",
+                declaration_name="my_declaration",
+            )
+        )
+
+    mock_session.execute.assert_awaited_once()
+    call_args = mock_session.execute.call_args
+    params = call_args[0][1]
+    assert params["worker_uuid"] == worker_uuid
+    assert params["worker_name"] == "worker-1"
+    assert params["worker_class"] == "MyWorker"
+    assert params["phase"] == "running"
+    assert params["declaration_name"] == "my_declaration"
+    mock_session.begin.assert_called_once()
