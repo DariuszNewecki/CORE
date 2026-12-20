@@ -41,3 +41,25 @@ async def test_ObservationPoster():
         "payload": {"key": "value"},
         "status": "open",
     }
+
+
+import pytest
+
+
+# ID: b51a2a2c-7a22-41eb-a7de-071d965a5339
+async def test_post_report():
+    from shared.protocols.blackboard_poster import ReportPoster
+
+    class _Dummy(ReportPoster):
+        def __init__(self):
+            self.sent = []
+
+        # ID: aa6dadb7-e09c-48a4-864a-dddbd239d176
+        async def post_report(self, subject, payload):
+            self.sent.append((subject, payload))
+            return {"ok": True}
+
+    d = _Dummy()
+    result = await d.post_report("subj", {"a": 1})
+    assert result == {"ok": True}
+    assert d.sent == [("subj", {"a": 1})]
