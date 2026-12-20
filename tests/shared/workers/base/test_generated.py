@@ -37,9 +37,6 @@ def test_Worker_declaration():
     assert result == declaration
 
 
-
-
-
 # ID: d3757f0b-c0ea-4a46-813b-d1505f915a3b
 def test_Worker_approval_required():
     mock_declaration = {
@@ -73,3 +70,37 @@ def test_Worker_approval_required():
         worker = TestWorker()
 
     assert worker.approval_required is True
+
+
+
+
+
+# ID: 191ab592-cb4a-4255-ba7f-7d7250519edc
+def test_Worker_phase():
+    declaration = {
+        "identity": {
+            "uuid": "12345678-1234-5678-1234-567812345678",
+            "class": "TestWorker",
+        },
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "implementation", "approval_required": False},
+    }
+
+    # ID: 70185558-b7b5-4965-9976-812132a07bc9
+    class TestWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: d867ba73-b847-40f1-ae79-c0f814734ab8
+        def run(self):
+            return None
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher") as mock_bb,
+    ):
+        mock_bb.return_value = MagicMock()
+        worker = TestWorker()
+
+    # The phase is stored as an instance attribute (set in __init__ from the
+    # declaration mandate) and accessed directly — not as a bound method.
+    assert worker.phase == "implementation"
