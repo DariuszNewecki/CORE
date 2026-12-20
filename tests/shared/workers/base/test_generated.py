@@ -280,3 +280,42 @@ async def test_Worker_post_observation():
     worker._blackboard.post_observation.assert_awaited_once_with(
         "subject-1", {"key": "value"}, status="ok"
     )
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 7be96883-4425-41bc-b685-72475747d4c4
+async def test_Worker_post_heartbeat():
+    worker_uuid = uuid.uuid4()
+
+    declaration = {
+        "identity": {"uuid": str(worker_uuid), "class": "worker"},
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "build", "approval_required": False},
+    }
+
+    class _TestWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: 69176187-e1ac-420b-9711-d1ab1535099d
+        async def run(self):  # pragma: no cover - not exercised here
+            pass
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher") as mock_bb_cls,
+    ):
+        mock_blackboard = MagicMock()
+        mock_blackboard.post_heartbeat = AsyncMock(return_value=worker_uuid)
+        mock_bb_cls.return_value = mock_blackboard
+
+        worker = _TestWorker(repo_root=None)
+
+    result = await worker.post_heartbeat()
+
+    assert result == worker_uuid
+    assert worker._cycle_post_count == 1
+    mock_blackboard.post_heartbeat.assert_awaited_once()
