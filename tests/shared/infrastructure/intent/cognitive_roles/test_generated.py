@@ -1,0 +1,30 @@
+from __future__ import annotations
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.cognitive_roles import (
+    load_cognitive_role_descriptions,
+)
+
+
+# ID: 30532977-72a1-4ba2-a43b-080bae303910
+def test_load_cognitive_role_descriptions():
+    fake_roles_block = {
+        "planner": {"description": "Plans the work"},
+        "reviewer": {"description": "Reviews the work"},
+        "empty_role": {},
+        "none_role": {"description": None},
+    }
+
+    with patch(
+        "shared.infrastructure.intent.cognitive_roles._load_roles_block",
+        return_value=fake_roles_block,
+    ):
+        result = load_cognitive_role_descriptions()
+
+    assert result == {
+        "planner": "Plans the work",
+        "reviewer": "Reviews the work",
+        "empty_role": "",
+        "none_role": "",
+    }
