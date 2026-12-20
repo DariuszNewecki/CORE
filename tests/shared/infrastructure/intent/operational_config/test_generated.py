@@ -129,3 +129,14 @@ def test_WorkerCoherenceSensorConfig():
     config = WorkerCoherenceSensorConfig()
     assert config.lookback_seconds == 7200
     assert isinstance(config.lookback_seconds, int)
+
+
+from shared.infrastructure.intent.operational_config import WorkerObserverConfig
+
+
+# ID: 4f2a3eb4-2bf7-4627-96da-59434855943a
+def test_WorkerObserverConfig():
+    config = WorkerObserverConfig()
+    assert config.stale_threshold_seconds == 3600
+    custom = WorkerObserverConfig(stale_threshold_seconds=120)
+    assert custom.stale_threshold_seconds == 120
