@@ -12,25 +12,32 @@ REPO = Path(__file__).resolve().parents[2]
 HOOK = REPO / "infra" / "claude-hooks" / "core-question-count.sh"
 
 
-def _stop(tmp_path: Path, reply: str, *, active: bool = False) -> Path:
-    transcript = tmp_path / "t.jsonl"
-    lines = [
-        {"type": "user", "message": {"content": "hi"}},
-        {
-            "type": "assistant",
-            "message": {"content": [{"type": "text", "text": reply}]},
-        },
-        {"type": "assistant", "message": {"content": [{"type": "tool_use"}]}},
-    ]
-    transcript.write_text("\n".join(json.dumps(x) for x in lines) + "\n")
-    event = {"transcript_path": str(transcript), "stop_hook_active": active}
-    subprocess.run(
+def _run(tmp_path: Path, event: dict) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
         ["sh", str(HOOK)],
         input=json.dumps(event),
         text=True,
-        check=True,
+        capture_output=True,
         env={**os.environ, "HOME": str(tmp_path)},
     )
+
+
+def _stop(tmp_path: Path, reply: str, *, active: bool = False) -> Path:
+    # The transcript holds an older reply ending in "?": the hook must judge
+    # last_assistant_message, which Claude Code sends before the transcript
+    # catches up, not the transcript.
+    transcript = tmp_path / "t.jsonl"
+    stale = {
+        "type": "assistant",
+        "message": {"content": [{"type": "text", "text": "Older reply?"}]},
+    }
+    transcript.write_text(json.dumps(stale) + "\n")
+    event = {
+        "transcript_path": str(transcript),
+        "stop_hook_active": active,
+        "last_assistant_message": reply,
+    }
+    assert _run(tmp_path, event).returncode == 0
     return tmp_path / ".cache" / "governor-questions.log"
 
 
@@ -46,6 +53,13 @@ def test_a_reply_without_a_question_adds_nothing(tmp_path: Path) -> None:
 
 def test_a_forced_rewrite_is_not_counted_twice(tmp_path: Path) -> None:
     assert not _stop(tmp_path, "Approve it?", active=True).exists()
+
+
+def test_an_event_without_the_final_reply_fails_loudly(tmp_path: Path) -> None:
+    done = _run(tmp_path, {"transcript_path": str(tmp_path / "none.jsonl")})
+    assert done.returncode == 1
+    assert "last_assistant_message" in done.stderr
+    assert not (tmp_path / ".cache" / "governor-questions.log").exists()
 
 
 def test_the_hook_is_installed_as_a_stop_hook() -> None:
