@@ -92,3 +92,30 @@ def test_WorkerCanaryJanitorConfig():
 
     assert config.retention_seconds == 3600
     assert config.max_reap_per_run == 50
+
+
+import dataclasses
+
+import pytest
+
+from shared.infrastructure.intent.operational_config import WorkerVarTmpJanitorConfig
+
+
+# ID: 5e523449-9727-4776-b273-ca9698989a6b
+def test_WorkerVarTmpJanitorConfig():
+    config = WorkerVarTmpJanitorConfig()
+    assert config.retention_days == 7
+    assert config.max_reap_per_run == 200
+
+    # Class-level defaults remain intact
+    assert WorkerVarTmpJanitorConfig.retention_days == 7
+    assert WorkerVarTmpJanitorConfig.max_reap_per_run == 200
+
+    # The config is immutable (frozen dataclass): direct assignment must fail
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        config.retention_days = 14
+
+    # A new instance can be constructed with overridden values
+    overridden = WorkerVarTmpJanitorConfig(retention_days=14, max_reap_per_run=50)
+    assert overridden.retention_days == 14
+    assert overridden.max_reap_per_run == 50
