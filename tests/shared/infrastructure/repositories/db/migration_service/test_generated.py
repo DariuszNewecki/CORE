@@ -38,3 +38,18 @@ def test_MigrationReport():
     assert report.applied == ["m1", "m4"]
     assert report.reconciled == ["m2"]
     assert report.skipped == ["m3"]
+
+
+from shared.infrastructure.repositories.db.migration_service import (
+    MigrationServiceError,
+)
+
+
+# ID: 8ebc30af-5272-448e-a0b0-f28b8e589e6e
+def test_MigrationServiceError():
+    message = "Migration failed"
+    error = MigrationServiceError(message)
+
+    assert isinstance(error, MigrationServiceError)
+    assert isinstance(error, Exception)
+    assert message in str(error)
