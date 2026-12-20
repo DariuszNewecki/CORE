@@ -72,9 +72,6 @@ def test_Worker_approval_required():
     assert worker.approval_required is True
 
 
-
-
-
 # ID: 191ab592-cb4a-4255-ba7f-7d7250519edc
 def test_Worker_phase():
     declaration = {
@@ -104,3 +101,40 @@ def test_Worker_phase():
     # The phase is stored as an instance attribute (set in __init__ from the
     # declaration mandate) and accessed directly — not as a bound method.
     assert worker.phase == "implementation"
+
+
+
+
+# ID: ac875890-227a-4f27-8496-6c535409fe84
+def test_Worker_worker_name():
+    from shared.workers.base import Worker
+
+    declaration = {
+        "identity": {
+            "uuid": "12345678-1234-5678-1234-567812345678",
+            "class": "StandardWorker",
+        },
+        "metadata": {"title": "Test Worker Title"},
+        "mandate": {"phase": "build", "approval_required": True},
+    }
+
+    class _TestWorker(Worker):
+        declaration_name = "test_worker"
+
+        # ID: 621a0772-f709-4c47-8d53-fb392dfc1c96
+        def run(self) -> None:
+            return None
+
+    mock_publisher = MagicMock()
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher", return_value=mock_publisher),
+    ):
+        worker = _TestWorker()
+
+        worker_name_attr = worker.worker_name
+        result = worker_name_attr() if callable(worker_name_attr) else worker_name_attr
+
+    assert result == "Test Worker Title"
+    assert isinstance(result, str)
