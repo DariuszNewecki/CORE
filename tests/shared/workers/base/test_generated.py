@@ -432,3 +432,50 @@ async def test_Worker_post_finding() -> None:
     worker._blackboard.post_finding.assert_awaited_once_with(
         "subject-x", payload, resolution_mechanism="human_review"
     )
+
+
+
+import pytest
+
+from shared.workers.base import Worker
+
+
+@pytest.mark.asyncio
+# ID: 6804c7a0-fd66-462d-8e4d-2d8ef833f193
+async def test_Worker_start():
+    class _ConcreteWorker(Worker):
+        declaration_name = "test_declaration"
+
+        # ID: 25d3991e-b6de-4cf8-a427-37c3c5a0b764
+        async def run(self) -> None:
+            return None
+
+    worker = _ConcreteWorker.__new__(_ConcreteWorker)
+    worker._worker_name = "TestWorker"
+    worker._cycle_post_count = 0
+    worker._blackboard = MagicMock()
+    worker._blackboard._post_entry = AsyncMock()
+
+    worker._register = AsyncMock()
+    worker._suspended_for_stale_code = AsyncMock(return_value=False)
+    worker._release_held_claims = AsyncMock()
+
+    # ID: 54dc8d6b-8de0-4241-932c-ab671bda45c6
+    async def fake_renew():
+        await asyncio.sleep(3600)
+
+    worker._renew_lease_until_cancelled = MagicMock(side_effect=fake_renew)
+
+    # ID: 73562d70-7232-4a0e-8f82-54c0c697aaf7
+    async def fake_run():
+        worker._cycle_post_count += 1
+
+    worker.run = AsyncMock(side_effect=fake_run)
+
+    await worker.start()
+
+    worker._register.assert_awaited_once()
+    worker.run.assert_awaited_once()
+    worker._suspended_for_stale_code.assert_awaited_once()
+    worker._release_held_claims.assert_awaited_once()
+    worker._blackboard._post_entry.assert_not_awaited()
