@@ -37,3 +37,14 @@ def test_safe_truncate():
     result = safe_truncate("one two three four", 10)
     assert result == "one two…"
     assert len(result) <= 10
+
+
+from shared.utils.common_knowledge import ensure_trailing_newline
+
+
+# ID: 62d3470b-a583-4251-8c4f-d561566de740
+def test_ensure_trailing_newline():
+    assert ensure_trailing_newline("hello") == "hello\n"
+    assert ensure_trailing_newline("hello\n") == "hello\n"
+    assert ensure_trailing_newline("hello\n\n\n") == "hello\n"
+    assert ensure_trailing_newline("") == "\n"
