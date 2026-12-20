@@ -48,3 +48,13 @@ def test_ensure_trailing_newline():
     assert ensure_trailing_newline("hello\n") == "hello\n"
     assert ensure_trailing_newline("hello\n\n\n") == "hello\n"
     assert ensure_trailing_newline("") == "\n"
+
+
+from shared.utils.common_knowledge import collapse_blank_lines
+
+
+# ID: bab3d274-3d1f-4ecf-a7d8-19b4dd5b5ced
+def test_collapse_blank_lines():
+    text = "First paragraph\n\n\n\nSecond paragraph\n  \n\nThird line"
+    result = collapse_blank_lines(text)
+    assert result == "First paragraph\n\nSecond paragraph\n\nThird line"
