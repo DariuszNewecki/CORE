@@ -18,3 +18,26 @@ def test_matches_any_glob():
         assert (
             matches_any_glob("var/other/k.txt", ["**/.env", "**/secrets/**"]) is False
         )
+
+
+from pathlib import Path
+
+from shared.utils.glob_match import matches_glob
+
+
+# ID: b0f8e46e-b1a8-456b-a573-129b29e9ae77
+def test_matches_glob():
+    # Basic pattern matching behavior
+    assert matches_glob("src/main.py", "src/**/*.py") is True
+    assert matches_glob("src/api/sub/main.py", "src/**/*.py") is True
+    assert matches_glob(Path("src/main.py"), "src/**/*.py") is True
+
+    # Normalization of leading "./" and "/"
+    assert matches_glob("./src/main.py", "src/**/*.py") is True
+    assert matches_glob("/src/main.py", "src/**/*.py") is True
+
+    # Non-matching case
+    assert matches_glob("var/secrets/k.txt", "secrets/*") is False
+
+    # Empty pattern returns False
+    assert matches_glob("src/main.py", "") is False
