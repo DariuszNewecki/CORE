@@ -76,11 +76,35 @@ def test_AuditFinding() -> None:
     assert "evidence_class" in result
 
 
-
-
 # ID: a095387a-62e2-4860-89dc-dd721134d481
 def test_is_blocking() -> None:
     result = AuditSeverity.BLOCK.is_blocking
     if callable(result):
         result = result()
     assert result is True
+
+
+
+
+# ID: d428a39b-e8cb-4275-a03a-1888d181a5e3
+def test_AuditSeverity():
+    # Enum members and their integer values
+    assert AuditSeverity.INFO == 1
+    assert AuditSeverity.LOW == 2
+    assert AuditSeverity.MEDIUM == 3
+    assert AuditSeverity.HIGH == 4
+    assert AuditSeverity.BLOCK == 5
+
+    # __str__ returns lowercase name
+    assert str(AuditSeverity.INFO) == "info"
+    assert str(AuditSeverity.BLOCK) == "block"
+
+    # is_blocking is True only for BLOCK
+    assert AuditSeverity.BLOCK.is_blocking is True
+    for sev in (
+        AuditSeverity.INFO,
+        AuditSeverity.LOW,
+        AuditSeverity.MEDIUM,
+        AuditSeverity.HIGH,
+    ):
+        assert sev.is_blocking is False
