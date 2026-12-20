@@ -77,3 +77,31 @@ def test_PromptModel_load(tmp_path):
     assert result.manifest is manifest
     assert result._system_prompt == "You are a docstring writer."
     assert result._user_template == "Write a docstring for: {code}"
+
+
+
+
+
+# ID: 8e15db07-1199-4555-bb8d-99f16fbe996b
+def test_PromptModel():
+    manifest = MagicMock()
+    manifest.id = "docstring_writer"
+    manifest.role = "writer"
+    manifest.model_max_tokens = 500
+    manifest.output_max_length = 100
+    manifest.output_must_contain = []
+    manifest.output_must_not_contain = []
+    manifest.success_criteria = ""
+
+    model = PromptModel(
+        manifest=manifest,
+        system_prompt="You are a helpful assistant.",
+        user_template="Hello {name}!",
+    )
+
+    assert model.manifest is manifest
+    assert model._system_prompt == "You are a helpful assistant."
+    assert model._user_template == "Hello {name}!"
+
+    result = model._validate("short response")
+    assert result == "short response"
