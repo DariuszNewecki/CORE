@@ -640,3 +640,13 @@ def test_WorkerRegistrationError():
     error = WorkerRegistrationError("worker failed to register")
     assert isinstance(error, RuntimeError)
     assert str(error) == "worker failed to register"
+
+
+from shared.workers.base import WorkerConfigurationError
+
+
+# ID: 5eacff85-54fc-4fb6-9f1a-87107708715a
+def test_WorkerConfigurationError():
+    error = WorkerConfigurationError("invalid declaration")
+    assert isinstance(error, RuntimeError)
+    assert str(error) == "invalid declaration"
