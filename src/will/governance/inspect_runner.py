@@ -221,6 +221,72 @@ def telemetry_patterns() -> list[str]:
     )
 
 
+def _endpoint(api_url: str | None) -> str | None:
+    """Scheme, host and port of *api_url*; credentials, path and query dropped."""
+    if not api_url:
+        return None
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(api_url)
+    if not parts.hostname:
+        return None
+    port = f":{parts.port}" if parts.port else ""
+    return f"{parts.scheme}://{parts.hostname}{port}"
+
+
+# ID: 8c3cd805-62dd-46f9-8759-bc9cb22a8154
+async def get_role_models(session: Any) -> dict:
+    """Which model each cognitive role calls, and where it runs.
+
+    Computed with the same selection CORE uses at call time
+    (``ResourceSelector.select_resources_for_role`` over the available
+    resources, the role assignments and ``system_config.operating_mode``):
+    ``resource`` is the one tried first, ``fallbacks`` the rest in order.
+    ``selected_by`` says whether an active priority-1 assignment chose it
+    or capability scoring did. The endpoint is scheme, host and port only.
+    Nothing is written.
+    """
+    from body.services.mind_state_service import MindStateService
+    from will.agents.resource_selector import ResourceSelector
+
+    state = MindStateService(session)
+    resources = await state.get_llm_resources()
+    roles = await state.get_cognitive_roles()
+    assignments = await state.get_role_resource_assignments()
+    system_config = await state.get_system_config()
+    mode = system_config.operating_mode if system_config else ""
+    assigned = {
+        a.role: a.resource for a in assignments if a.priority == 1 and a.is_active
+    }
+    rows = []
+    for role in sorted(roles, key=lambda r: r.role):
+        if not role.is_active:
+            continue
+        chain = ResourceSelector.select_resources_for_role(
+            role.role, roles, resources, assignments, system_operating_mode=mode
+        )
+        first = chain[0] if chain else None
+        rows.append(
+            {
+                "role": role.role,
+                "resource": first.name if first else None,
+                "model": first.model_name if first else None,
+                "locality": first.locality if first else None,
+                "endpoint": _endpoint(first.api_url) if first else None,
+                "selected_by": (
+                    None
+                    if first is None
+                    else "assignment"
+                    if assigned.get(role.role) == first.name
+                    else "capability"
+                ),
+                "assigned": assigned.get(role.role),
+                "fallbacks": [r.name for r in chain[1:]],
+            }
+        )
+    return {"operating_mode": mode, "roles": rows}
+
+
 # ID: 5c2e8f41-9b6d-4a37-8e1f-0d4a7b3c6e92
 async def get_spend(session: Any, days: int = 7) -> dict:
     """What CORE's LLM calls cost (ADR-172): totals, per UTC day, and per
