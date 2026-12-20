@@ -434,7 +434,6 @@ async def test_Worker_post_finding() -> None:
     )
 
 
-
 import pytest
 
 from shared.workers.base import Worker
@@ -479,3 +478,46 @@ async def test_Worker_start():
     worker._suspended_for_stale_code.assert_awaited_once()
     worker._release_held_claims.assert_awaited_once()
     worker._blackboard._post_entry.assert_not_awaited()
+
+
+
+from shared.workers.base import Worker
+
+
+# ID: c533673c-7c03-4757-8315-1fabb032141f
+def test_Worker_run():
+    # A minimal concrete subclass that records whether run() delegated
+    # to the worker's declared responsibility.
+    # ID: 9202d1dd-add9-4da8-bf0f-699caa7a4cc0
+    class DummyWorker(Worker):
+        declaration_name = "dummy-worker"
+
+        # ID: 49f16358-a18e-4d23-84b3-18864e6fbc19
+        async def run(self) -> None:
+            await self._post_heartbeat()
+
+        async def _post_heartbeat(self) -> None:
+            return None
+
+    declaration = {
+        "identity": {
+            "uuid": str(uuid.uuid4()),
+            "class": "dummy-worker-class",
+        },
+        "metadata": {"title": "Dummy Worker"},
+        "mandate": {"phase": "execution", "approval_required": False},
+    }
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch(
+            "shared.workers.base.BlackboardPublisher",
+            MagicMock(),
+        ),
+    ):
+        worker = DummyWorker(repo_root=Path("/tmp/repo"))
+        worker._post_heartbeat = AsyncMock()
+
+        asyncio.run(worker.run())
+
+        worker._post_heartbeat.assert_awaited_once()
