@@ -23,9 +23,6 @@ def test_AuditFinding_details():
     assert result is finding.context
 
 
-
-
-
 # ID: 5fe77bc0-a3ae-4047-9472-6f7d1c2a0b79
 def test_AuditFinding_as_dict():
     finding = AuditFinding(
@@ -47,4 +44,35 @@ def test_AuditFinding_as_dict():
     assert result["line_number"] == 42
     assert result["context"] == {"foo": "bar", "baz": 1}
     assert result["details"] == result["context"]
+    assert "evidence_class" in result
+
+
+
+
+# ID: c114bd7f-8d0e-40dd-8fa7-24255abc4a0b
+def test_AuditFinding() -> None:
+    finding = AuditFinding(
+        check_id="CHK-001",
+        severity="HIGH",
+        message="Something went wrong",
+        file_path="src/app.py",
+        line_number=42,
+        context={"foo": "bar"},
+        details={"baz": "qux"},
+    )
+
+    assert finding.check_id == "CHK-001"
+    assert finding.severity == "HIGH"
+    assert finding.message == "Something went wrong"
+    assert finding.file_path == "src/app.py"
+    assert finding.line_number == 42
+    assert finding.context["foo"] == "bar"
+    assert finding.context["baz"] == "qux"
+    assert finding.details == finding.context
+
+    result = finding.as_dict()
+    assert result["check_id"] == "CHK-001"
+    assert result["message"] == "Something went wrong"
+    assert result["context"] == finding.context
+    assert result["details"] == finding.context
     assert "evidence_class" in result
