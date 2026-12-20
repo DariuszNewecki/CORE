@@ -35,3 +35,41 @@ def test_Worker_declaration():
         result = result()
 
     assert result == declaration
+
+
+
+
+
+# ID: d3757f0b-c0ea-4a46-813b-d1505f915a3b
+def test_Worker_approval_required():
+    mock_declaration = {
+        "identity": {
+            "uuid": "12345678-1234-5678-1234-567812345678",
+            "class": "TestWorker",
+        },
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "build", "approval_required": True},
+    }
+
+    # ID: dd775051-8d5d-4b4b-9afa-5742b0fa5f00
+    class TestWorker(Worker):
+        declaration_name = "test-worker"
+
+        # ID: 92b58ced-c809-45d6-8a1b-54e46a291640
+        def run(self):
+            return None
+
+    with (
+        patch.object(
+            Worker,
+            "_load_declaration",
+            return_value=mock_declaration,
+        ),
+        patch(
+            "shared.workers.base.BlackboardPublisher",
+            MagicMock(),
+        ),
+    ):
+        worker = TestWorker()
+
+    assert worker.approval_required is True
