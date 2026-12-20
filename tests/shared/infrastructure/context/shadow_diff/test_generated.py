@@ -121,3 +121,26 @@ def test_ShadowDiff_removed_symbols():
 
     assert len(result) == 1
     mock_to_ref.assert_called_once_with("k1", disk_graph["symbols"]["k1"])
+
+
+
+
+# ID: 3c591aa1-106c-4970-8676-af8d21895589
+def test_ShadowDiff_added_symbols():
+    disk_graph = {
+        "symbols": {
+            "key_a": {"name": "alpha"},
+            "key_b": {"name": "beta"},
+        }
+    }
+    shadow_graph = {
+        "symbols": {
+            "key_b": {"name": "beta"},
+            "key_c": {"name": "gamma"},
+        }
+    }
+
+    diff = ShadowDiff(disk_graph, shadow_graph)
+    result = diff.added_symbols()
+
+    assert len(result) == 1
