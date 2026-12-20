@@ -35,3 +35,32 @@ async def test_release_claims_held_by():
         mock_session.execute.call_args.args[1],
     )
     assert params == {"worker_uuid": worker_uuid}
+
+
+
+import pytest
+
+from shared.workers.registry_sql import touch_registry_heartbeat
+
+
+@pytest.mark.asyncio
+# ID: 139e5736-26a3-4e9e-a91c-febf6e87ab6a
+async def test_touch_registry_heartbeat():
+    worker_uuid = uuid.uuid4()
+
+    mock_session = MagicMock()
+    mock_session.execute = AsyncMock()
+    mock_session.begin = MagicMock()
+    mock_session.begin.return_value.__aenter__ = AsyncMock(return_value=None)
+    mock_session.begin.return_value.__aexit__ = AsyncMock(return_value=False)
+
+    mock_get_session = MagicMock()
+    mock_get_session.return_value.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_get_session.return_value.__aexit__ = AsyncMock(return_value=False)
+
+    with patch("shared.workers.registry_sql.get_session", mock_get_session):
+        await touch_registry_heartbeat(worker_uuid)
+
+    mock_session.execute.assert_awaited_once()
+    args, _kwargs = mock_session.execute.call_args
+    assert args[1] == {"worker_uuid": worker_uuid}
