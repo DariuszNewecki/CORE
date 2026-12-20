@@ -32,3 +32,27 @@ def test_report_line():
     assert "AI authorship 25%" in result
     assert "waste 1.5 per change" in result
     assert "convergence 80%" in result
+
+
+
+from shared.thesis_rules import breaches
+
+
+# ID: b5fd4399-180e-44a4-bf06-960ae5e820fd
+def test_breaches():
+    today = MagicMock()
+    today.day = date(2026, 11, 15)
+    today.unverified_writes = 0
+    today.ai_share = 0.95
+    today.waste_per_change = 1.0
+    today.convergence = 1.0
+
+    past = MagicMock()
+    past.day = date(2026, 10, 15)
+    past.unverified_writes = 0
+    past.ai_share = 0.95
+    past.waste_per_change = 1.5
+    past.convergence = 1.0
+
+    result = breaches(today, [past])
+    assert result == []
