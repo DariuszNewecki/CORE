@@ -36,3 +36,44 @@ async def test_PromptModel_invoke():
         cognitive_role="assistant",
     )
     model._validate.assert_called_once_with("raw response")
+
+
+from unittest.mock import patch
+
+
+# ID: a5f98dbc-8fa5-42bc-8e94-03850ec9702c
+def test_PromptModel_load(tmp_path):
+    artifact_dir = tmp_path / "docstring_writer"
+    artifact_dir.mkdir()
+    (artifact_dir / "model.yaml").write_text(
+        "id: docstring_writer\nrole: writer\nmax_tokens: 100\n", encoding="utf-8"
+    )
+    (artifact_dir / "system.txt").write_text(
+        "You are a docstring writer.", encoding="utf-8"
+    )
+    (artifact_dir / "user.txt").write_text(
+        "Write a docstring for: {code}", encoding="utf-8"
+    )
+
+    manifest = MagicMock()
+    manifest.id = "docstring_writer"
+    manifest.role = "writer"
+    manifest.model_max_tokens = 100
+
+    with (
+        patch("shared.models.prompt_model.settings") as mock_settings,
+        patch(
+            "shared.models.prompt_model.yaml.safe_load",
+            return_value={"id": "docstring_writer"},
+        ),
+        patch(
+            "shared.models.prompt_model.PromptModelManifest.from_yaml",
+            return_value=manifest,
+        ),
+    ):
+        mock_settings.paths.prompts_dir = tmp_path
+        result = PromptModel.load("docstring_writer")
+
+    assert result.manifest is manifest
+    assert result._system_prompt == "You are a docstring writer."
+    assert result._user_template == "Write a docstring for: {code}"
