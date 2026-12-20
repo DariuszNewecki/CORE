@@ -23,3 +23,30 @@ async def test_ThrottledParallelProcessor_run_async():
 
         assert result == ["A", "B", "C"]
         processor._process_items_async.assert_awaited_once_with(items, worker_fn)
+
+
+import asyncio
+
+import pytest
+
+from shared.utils.parallel_processor import ThrottledParallelProcessor
+
+
+@pytest.mark.asyncio
+# ID: 7220272e-4a05-46b7-9c87-593dd3f0a130
+async def test_ThrottledParallelProcessor():
+    processor = ThrottledParallelProcessor(description="test run")
+
+    items = [1, 2, 3]
+    calls: list[int] = []
+
+    # ID: 46d0acc2-fc6a-4de4-bcd6-95dfe8d397af
+    async def worker_fn(x: int) -> int:
+        calls.append(x)
+        await asyncio.sleep(0)
+        return x * 2
+
+    results = await processor.run_async(items, worker_fn)
+
+    assert sorted(results) == [2, 4, 6]
+    assert sorted(calls) == [1, 2, 3]
