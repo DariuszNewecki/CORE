@@ -35,7 +35,6 @@ def test_load_operational_config():
     assert result is expected_config
 
 
-
 from shared.infrastructure.intent.operational_config import OperationalConfig
 
 
@@ -56,3 +55,29 @@ def test_OperationalConfig():
     other = OperationalConfig()
     assert cfg.llm is not other.llm
     assert cfg.workers is not other.workers
+
+
+# ID: b21477f1-1216-4b39-a7f7-516a112025c3
+def test_WorkersConfig():
+    from shared.infrastructure.intent.operational_config import WorkersConfig
+
+    config = WorkersConfig()
+
+    assert config.call_site_rewriter is not None
+    assert config.doc_writer is not None
+    assert config.doc_worker is not None
+    assert config.prompt_artifact_writer is not None
+    assert config.prompt_extractor is not None
+    assert config.capability_tagger is not None
+    assert config.proposal_consumer is not None
+    assert config.violation_executor is not None
+    assert config.violation_remediator is not None
+    assert config.worker_shop is not None
+    assert config.proposal_pipeline_shop is not None
+    assert config.test_remediator is not None
+    assert config.test_runner_sensor is not None
+    assert config.intent_inspector is not None
+    assert config.observer is not None
+    assert config.coherence_sensor is not None
+    assert config.var_tmp_janitor is not None
+    assert config.canary_janitor is not None
