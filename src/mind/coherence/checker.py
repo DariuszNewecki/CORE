@@ -26,6 +26,7 @@ Constitutional Compliance:
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -264,7 +265,7 @@ class CoherenceChecker:
         last_adr_count = sum(
             1 for entry in last_manifest if entry.get("domain") == "adr"
         )
-        current_adr_count = len(self._adr_paths())
+        current_adr_count = len(self._decision_entries())
         if current_adr_count > last_adr_count:
             return "adr_added"
 
@@ -297,8 +298,7 @@ class CoherenceChecker:
         ADRs, papers, northstar, phases, and the vocabulary projection.
         """
         manifest: list[dict] = []
-        for path in self._adr_paths():
-            manifest.append(self._manifest_entry(path, "adr"))
+        manifest.extend(self._decision_entries())
         for path in self._paper_paths():
             manifest.append(self._manifest_entry(path, "paper"))
         for path in self._northstar_paths():
@@ -309,6 +309,44 @@ class CoherenceChecker:
         if vocab.exists():
             manifest.append(self._manifest_entry(vocab, "vocabulary"))
         return manifest
+
+    def _decision_entries(self) -> list[dict]:
+        """One manifest entry per decision: each ADR file still in
+        .specs/decisions/, and each ``## ADR-NNN`` section of
+        .specs/DECISIONS.md, where accepted ADRs were collapsed (phase 4,
+        831f73e2). Before this, the collapsed record was read by the checks
+        but listed nowhere, so the manifest showed no decisions and a new
+        decision never triggered ``adr_added``.
+        """
+        entries = [self._manifest_entry(p, "adr") for p in self._adr_paths()]
+        record = specs_root_for(self._repo_root) / "DECISIONS.md"
+        if not record.is_file():
+            return entries
+        rel = self._rel(record)
+        try:
+            text = record.read_text(encoding="utf-8")
+        except OSError:
+            entries.append(
+                {
+                    "path": rel,
+                    "domain": "adr",
+                    "status": "skipped",
+                    "skipped_reason": "file_read_failure",
+                    "sha256": None,
+                }
+            )
+            return entries
+        for adr_id, section in _decision_sections(text):
+            entries.append(
+                {
+                    "path": f"{rel}#{adr_id}",
+                    "domain": "adr",
+                    "status": "checked",
+                    "skipped_reason": None,
+                    "sha256": hashlib.sha256(section.encode("utf-8")).hexdigest(),
+                }
+            )
+        return entries
 
     # ID: f6ffc21f-e4ef-477c-9bb7-2cdd2d4599c5
     def _manifest_entry(self, path: Path, domain: str) -> dict:
@@ -429,3 +467,18 @@ class CoherenceChecker:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+_DECISION_HEADING = re.compile(r"^## (ADR-\d+)\b", re.MULTILINE)
+_ANY_HEADING = re.compile(r"^## ", re.MULTILINE)
+
+
+def _decision_sections(text: str) -> list[tuple[str, str]]:
+    """(ADR id, section text) for every ``## ADR-NNN`` section, in order;
+    a section runs to the next ``## `` heading."""
+    sections = []
+    for match in _DECISION_HEADING.finditer(text):
+        following = _ANY_HEADING.search(text, match.end())
+        end = following.start() if following else len(text)
+        sections.append((match.group(1), text[match.start() : end]))
+    return sections
