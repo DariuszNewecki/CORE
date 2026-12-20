@@ -32,3 +32,38 @@ def test_build_reference_pages() -> None:
     assert pages[CORE_CLI_PAGE] == "core:core-intro"
     assert pages[CORE_ADMIN_PAGE].startswith("core-admin:")
     assert mock_render.call_count == 2
+
+
+import sys
+import types
+from unittest.mock import MagicMock
+
+from shared.cli.reference_markdown import load_core_cli_tree
+
+
+# ID: a10164f2-8fa8-4753-a1c2-4d72a3ff409d
+def test_load_core_cli_tree():
+    fake_app = MagicMock(name="app")
+    fake_main = types.ModuleType("core_cli.main")
+    fake_main.app = fake_app
+
+    with patch.dict(sys.modules, {"core_cli.main": fake_main}):
+        with patch(
+            "shared.cli.reference_markdown.importlib.util.find_spec",
+            return_value=object(),
+        ):
+            with patch(
+                "shared.cli.reference_markdown.importlib.metadata.version",
+                return_value="1.2.3",
+            ):
+                with patch(
+                    "shared.cli.reference_markdown.click_command_for",
+                    return_value=fake_app,
+                ) as mock_click_command_for:
+                    result = load_core_cli_tree()
+
+    assert result is not None
+    command_tree, version = result
+    assert command_tree is fake_app
+    assert version == "1.2.3"
+    mock_click_command_for.assert_called_once_with(fake_app)
