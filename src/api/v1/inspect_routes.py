@@ -43,6 +43,7 @@ from will.governance.inspect_runner import (
     get_health,
     get_refusals,
     get_refusals_stats,
+    get_role_models,
     get_search_capabilities,
     get_search_commands,
     get_spend,
@@ -134,6 +135,23 @@ async def status_spend(
 ) -> dict:
     """Return LLM spend for the last `days` days."""
     return await get_spend(session, days)
+
+
+@status_router.get(
+    "/models",
+    summary="Which model each cognitive role calls",
+    description=(
+        "Read-only: per active cognitive role, the LLM resource CORE tries "
+        "first (model, locality, endpoint as scheme://host:port), whether an "
+        "assignment or capability scoring chose it, and the fallbacks in "
+        "order, under system_config.operating_mode. Computed with the "
+        "selection used at call time. core-admin runtime models reads this."
+    ),
+)
+# ID: 35aa67a3-4c5d-4ff6-a866-1c6e5c3216d2
+async def status_models(session: AsyncSession = Depends(get_api_session)) -> dict:
+    """Return the role-to-model picture."""
+    return await get_role_models(session)
 
 
 @status_router.get(
