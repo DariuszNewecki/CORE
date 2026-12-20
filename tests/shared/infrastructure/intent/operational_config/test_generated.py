@@ -1,0 +1,153 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.intent.operational_config import load_operational_config
+
+
+# ID: c4b5afe9-c8a7-4432-ac39-b2d12a9406fd
+def test_load_operational_config():
+    mock_repo = MagicMock()
+    mock_repo.resolve_rel.return_value = "enforcement/config/operational_config.yaml"
+    mock_repo.load_document.return_value = {}
+
+    expected_config = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.intent.operational_config.get_intent_repository",
+            return_value=mock_repo,
+        ),
+        patch(
+            "shared.infrastructure.intent.operational_config._load_from_sec",
+            return_value=expected_config,
+        ) as mock_load_from_sec,
+    ):
+        result = load_operational_config()
+
+    mock_repo.resolve_rel.assert_called_once_with(
+        "enforcement/config/operational_config.yaml"
+    )
+    mock_repo.load_document.assert_called_once_with(
+        "enforcement/config/operational_config.yaml"
+    )
+    assert mock_load_from_sec.call_args[0][0] == {}
+    assert result is expected_config
+
+
+from shared.infrastructure.intent.operational_config import OperationalConfig
+
+
+# ID: cc642252-9362-49df-b8f6-df221e8bc95b
+def test_OperationalConfig():
+    cfg = OperationalConfig()
+
+    assert isinstance(cfg, OperationalConfig)
+
+    # Core sections are populated with their default config objects
+    assert cfg.llm is not None
+    assert cfg.embedding is not None
+    assert cfg.chunking is not None
+    assert cfg.workers is not None
+    assert cfg.blackboard is not None
+
+    # Default factories produce distinct instances per config
+    other = OperationalConfig()
+    assert cfg.llm is not other.llm
+    assert cfg.workers is not other.workers
+
+
+# ID: b21477f1-1216-4b39-a7f7-516a112025c3
+def test_WorkersConfig():
+    from shared.infrastructure.intent.operational_config import WorkersConfig
+
+    config = WorkersConfig()
+
+    assert config.call_site_rewriter is not None
+    assert config.doc_writer is not None
+    assert config.doc_worker is not None
+    assert config.prompt_artifact_writer is not None
+    assert config.prompt_extractor is not None
+    assert config.capability_tagger is not None
+    assert config.proposal_consumer is not None
+    assert config.violation_executor is not None
+    assert config.violation_remediator is not None
+    assert config.worker_shop is not None
+    assert config.proposal_pipeline_shop is not None
+    assert config.test_remediator is not None
+    assert config.test_runner_sensor is not None
+    assert config.intent_inspector is not None
+    assert config.observer is not None
+    assert config.coherence_sensor is not None
+    assert config.var_tmp_janitor is not None
+    assert config.canary_janitor is not None
+
+
+from shared.infrastructure.intent.operational_config import WorkerCanaryJanitorConfig
+
+
+# ID: 0cf6be2d-0825-42ff-9026-b35527fb72bf
+def test_WorkerCanaryJanitorConfig():
+    config = WorkerCanaryJanitorConfig()
+
+    assert config.retention_seconds == 3600
+    assert config.max_reap_per_run == 50
+
+
+import dataclasses
+
+import pytest
+
+from shared.infrastructure.intent.operational_config import WorkerVarTmpJanitorConfig
+
+
+# ID: 5e523449-9727-4776-b273-ca9698989a6b
+def test_WorkerVarTmpJanitorConfig():
+    config = WorkerVarTmpJanitorConfig()
+    assert config.retention_days == 7
+    assert config.max_reap_per_run == 200
+
+    # Class-level defaults remain intact
+    assert WorkerVarTmpJanitorConfig.retention_days == 7
+    assert WorkerVarTmpJanitorConfig.max_reap_per_run == 200
+
+    # The config is immutable (frozen dataclass): direct assignment must fail
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        config.retention_days = 14
+
+    # A new instance can be constructed with overridden values
+    overridden = WorkerVarTmpJanitorConfig(retention_days=14, max_reap_per_run=50)
+    assert overridden.retention_days == 14
+    assert overridden.max_reap_per_run == 50
+
+
+from shared.infrastructure.intent.operational_config import WorkerCoherenceSensorConfig
+
+
+# ID: 52467a48-d00e-4012-a10d-13a642f7e0a3
+def test_WorkerCoherenceSensorConfig():
+    config = WorkerCoherenceSensorConfig()
+    assert config.lookback_seconds == 7200
+    assert isinstance(config.lookback_seconds, int)
+
+
+from shared.infrastructure.intent.operational_config import WorkerObserverConfig
+
+
+# ID: 4f2a3eb4-2bf7-4627-96da-59434855943a
+def test_WorkerObserverConfig():
+    config = WorkerObserverConfig()
+    assert config.stale_threshold_seconds == 3600
+    custom = WorkerObserverConfig(stale_threshold_seconds=120)
+    assert custom.stale_threshold_seconds == 120
+
+
+from shared.infrastructure.intent.operational_config import WorkerIntentInspectorConfig
+
+
+# ID: 015920dc-46df-4154-921d-3781114eacf7
+def test_WorkerIntentInspectorConfig():
+    config = WorkerIntentInspectorConfig()
+
+    assert config.alignment_batch == 20
+    assert WorkerIntentInspectorConfig.alignment_batch == 20

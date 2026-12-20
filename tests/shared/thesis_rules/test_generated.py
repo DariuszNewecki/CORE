@@ -1,0 +1,89 @@
+from __future__ import annotations
+
+from datetime import date
+
+from shared.thesis_rules import week_label
+
+
+# ID: bfc27ae7-8403-43bb-bb16-4244eba6c5ee
+def test_week_label():
+    assert week_label(date(2026, 10, 12)) == "2026-W42"
+    assert week_label(date(2026, 1, 5)) == "2026-W02"
+
+
+from unittest.mock import MagicMock
+
+from shared.thesis_rules import report_line
+
+
+# ID: c81a14cb-45d7-49b8-9ae1-5d9fdc1fe7aa
+def test_report_line():
+    measures = MagicMock()
+    measures.day = date(2025, 1, 15)
+    measures.unverified_writes = 3
+    measures.ai_share = 0.25
+    measures.waste_per_change = 1.5
+    measures.convergence = 0.8
+
+    result = report_line(measures)
+
+    assert result.startswith("thesis 2025-01-15:")
+    assert "unverified writes 3" in result
+    assert "AI authorship 25%" in result
+    assert "waste 1.5 per change" in result
+    assert "convergence 80%" in result
+
+
+from shared.thesis_rules import breaches
+
+
+# ID: b5fd4399-180e-44a4-bf06-960ae5e820fd
+def test_breaches():
+    today = MagicMock()
+    today.day = date(2026, 11, 15)
+    today.unverified_writes = 0
+    today.ai_share = 0.95
+    today.waste_per_change = 1.0
+    today.convergence = 1.0
+
+    past = MagicMock()
+    past.day = date(2026, 10, 15)
+    past.unverified_writes = 0
+    past.ai_share = 0.95
+    past.waste_per_change = 1.5
+    past.convergence = 1.0
+
+    result = breaches(today, [past])
+    assert result == []
+
+
+from shared.thesis_rules import stored_unverified
+
+
+# ID: bc53cf10-3f3c-4dc5-ba10-d058f5524d9e
+def test_stored_unverified():
+    records = [
+        {
+            "unverified_breaches": [
+                {"sha": "aaa", "first_seen": "2026-10-15"},
+                {"sha": "bbb", "first_seen": "2026-10-13"},
+            ],
+        },
+        {
+            "unverified_breaches": [
+                {"sha": "aaa", "first_seen": "2026-10-14"},
+                {"sha": "ccc", "first_seen": "2026-10-16"},
+                {"sha": "old", "first_seen": "2026-10-01"},
+            ],
+            "unverified_corrections": [
+                {"sha": "ccc"},
+            ],
+        },
+    ]
+
+    result = stored_unverified(records)
+
+    assert result == [
+        {"sha": "bbb", "first_seen": "2026-10-13"},
+        {"sha": "aaa", "first_seen": "2026-10-14"},
+    ]

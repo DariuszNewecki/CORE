@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock
+
+from shared.infrastructure.vector.cognitive_adapter import CognitiveEmbedderAdapter
+
+
+# ID: 9f9bce57-a034-4ff1-9d16-9aeda8fd1e10
+def test_CognitiveEmbedderAdapter_get_embeddings_batch():
+    cognitive_service = MagicMock()
+    adapter = CognitiveEmbedderAdapter(cognitive_service)
+
+    client = MagicMock()
+    expected = [[0.1, 0.2], [0.3, 0.4]]
+    client.get_embeddings_batch = AsyncMock(return_value=expected)
+    adapter._vectorizer = AsyncMock(return_value=client)
+
+    result = asyncio.run(adapter.get_embeddings_batch(["hello", "world"]))
+
+    assert result == expected
+    adapter._vectorizer.assert_awaited_once()
+    client.get_embeddings_batch.assert_awaited_once_with(["hello", "world"])
+
+
+
+
+
+# ID: eee4225b-1505-4528-bb35-762506c383eb
+def test_CognitiveEmbedderAdapter_get_embedding():
+    service = MagicMock()
+    adapter = CognitiveEmbedderAdapter(service)
+
+    mock_client = MagicMock()
+    mock_client.get_embedding = AsyncMock(return_value=[0.1, 0.2, 0.3])
+    adapter._vectorizer = AsyncMock(return_value=mock_client)
+
+    import asyncio
+
+    result = asyncio.run(adapter.get_embedding("hello world"))
+
+    assert result == [0.1, 0.2, 0.3]
+    mock_client.get_embedding.assert_awaited_once_with("hello world")
