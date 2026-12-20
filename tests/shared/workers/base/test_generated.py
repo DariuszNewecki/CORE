@@ -522,7 +522,6 @@ def test_Worker_run():
         worker._post_heartbeat.assert_awaited_once()
 
 
-
 import pytest
 
 from shared.workers.base import Worker
@@ -577,3 +576,39 @@ def test_Worker():
         assert worker.approval_required is False
         assert worker.declaration == declaration
         assert worker.registered is False
+
+
+from shared.workers.base import WorkerDeclaration
+
+
+# ID: abc6d361-2348-4cba-b9f5-4e5c1661380b
+def test_WorkerDeclaration():
+    declaration = WorkerDeclaration(
+        kind="scheduled",
+        metadata={"name": "test-worker", "version": "1.0.0"},
+        identity={"role": "tester", "authority": "advisory"},
+        mandate={"purpose": "run tests", "scope": "unit"},
+        implementation={
+            "entrypoint": "shared.workers.test_worker",
+            "class": "TestWorker",
+        },
+        config={"interval_seconds": 60},
+    )
+
+    assert declaration.kind == "scheduled"
+    assert declaration.metadata["name"] == "test-worker"
+    assert declaration.metadata["version"] == "1.0.0"
+    assert declaration.identity["role"] == "tester"
+    assert declaration.mandate["purpose"] == "run tests"
+    assert declaration.implementation["entrypoint"] == "shared.workers.test_worker"
+    assert declaration.config == {"interval_seconds": 60}
+
+    # config is optional and defaults to None
+    declaration_no_config = WorkerDeclaration(
+        kind="event",
+        metadata={},
+        identity={},
+        mandate={},
+        implementation={},
+    )
+    assert declaration_no_config.config is None
