@@ -34,7 +34,6 @@ def test_report_line():
     assert "convergence 80%" in result
 
 
-
 from shared.thesis_rules import breaches
 
 
@@ -56,3 +55,35 @@ def test_breaches():
 
     result = breaches(today, [past])
     assert result == []
+
+
+from shared.thesis_rules import stored_unverified
+
+
+# ID: bc53cf10-3f3c-4dc5-ba10-d058f5524d9e
+def test_stored_unverified():
+    records = [
+        {
+            "unverified_breaches": [
+                {"sha": "aaa", "first_seen": "2026-10-15"},
+                {"sha": "bbb", "first_seen": "2026-10-13"},
+            ],
+        },
+        {
+            "unverified_breaches": [
+                {"sha": "aaa", "first_seen": "2026-10-14"},
+                {"sha": "ccc", "first_seen": "2026-10-16"},
+                {"sha": "old", "first_seen": "2026-10-01"},
+            ],
+            "unverified_corrections": [
+                {"sha": "ccc"},
+            ],
+        },
+    ]
+
+    result = stored_unverified(records)
+
+    assert result == [
+        {"sha": "bbb", "first_seen": "2026-10-13"},
+        {"sha": "aaa", "first_seen": "2026-10-14"},
+    ]
