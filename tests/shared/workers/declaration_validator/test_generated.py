@@ -37,3 +37,21 @@ def test_reset_worker_validator_cache(monkeypatch):
     reset_worker_validator_cache()
 
     assert dv._VALIDATOR_CACHE is None
+
+
+
+from shared.workers.declaration_validator import get_worker_validator
+
+
+# ID: 73ebe887-625e-4ac6-8fd9-c1b75e31ac8f
+def test_get_worker_validator():
+    mock_validator = MagicMock(name="Draft7Validator")
+    with patch(
+        "shared.workers.declaration_validator._build_validator",
+        return_value=mock_validator,
+    ) as mock_build:
+        with patch("shared.workers.declaration_validator._VALIDATOR_CACHE", None):
+            result = get_worker_validator()
+
+    assert result is mock_validator
+    mock_build.assert_called_once()
