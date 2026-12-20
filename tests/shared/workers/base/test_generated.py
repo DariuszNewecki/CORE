@@ -348,3 +348,50 @@ async def test_Worker_post_report():
     assert result == expected_uuid
     assert worker._cycle_post_count == 1
     mock_blackboard.post_report.assert_awaited_once_with("subject", {"key": "value"})
+
+
+
+from shared.workers.base import Worker
+
+
+# ID: b83ed423-6209-448a-8806-79b818811cee
+def test_post_artifact_finding():
+    class _TestWorker(Worker):
+        declaration_name = "test.declaration"
+
+        # ID: 845394bc-550a-4ddd-9b8d-8a0f742ad9dc
+        async def run(self):
+            return None
+
+    declaration = {
+        "identity": {"uuid": str(uuid.uuid4()), "class": "_TestWorker"},
+        "metadata": {"title": "Test Worker"},
+        "mandate": {"phase": "build", "approval_required": False},
+    }
+
+    with (
+        patch.object(Worker, "_load_declaration", return_value=declaration),
+        patch("shared.workers.base.BlackboardPublisher") as mock_bb_cls,
+    ):
+        worker = _TestWorker(declaration_name="test.declaration")
+
+        expected_uuid = uuid.uuid4()
+        mock_bb = mock_bb_cls.return_value
+        mock_bb.post_artifact_finding = AsyncMock(return_value=expected_uuid)
+        worker._blackboard = mock_bb
+
+        async def _run():
+            return await worker.post_artifact_finding(
+                "finding",
+                "sub.ns",
+                "identity-value",
+                {"key": "value"},
+            )
+
+        result = asyncio.new_event_loop().run_until_complete(_run())
+
+        assert result == expected_uuid
+        assert worker._cycle_post_count == 1
+        mock_bb.post_artifact_finding.assert_awaited_once_with(
+            "finding", "sub.ns", "identity-value", {"key": "value"}
+        )
