@@ -22,7 +22,7 @@
         },
         "phase": {
             "type": "string",
-            "description": "Constitutional phase this component operates in. Governed vocabulary: component_phase enum in .intent/META/enums.json (ADR-056 D5). Values: INTERPRET, PARSE, LOAD, AUDIT, RUNTIME, EXECUTION."
+            "description": "Constitutional phase this component operates in. Governed vocabulary: component_phase enum in .intent/META/enums.json (ADR-056 D5). Values: interpret, parse, load, audit, runtime, execution."
         },
         "confidence": {
             "type": "number",
