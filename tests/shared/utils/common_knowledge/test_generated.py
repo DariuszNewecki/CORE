@@ -15,3 +15,25 @@ def test_get_deterministic_id():
     assert result == str(uuid.uuid5(uuid.NAMESPACE_URL, text))
     # Deterministic: same input yields the same ID
     assert get_deterministic_id(text) == result
+
+
+from shared.utils.common_knowledge import safe_truncate
+
+
+# ID: 72444530-d9b7-4881-8e73-f76bbe0fedc0
+def test_safe_truncate():
+    # Text shorter than limit is returned unchanged
+    assert safe_truncate("hello world", 50) == "hello world"
+
+    # Text exactly at limit is returned unchanged
+    assert safe_truncate("hello", 5) == "hello"
+
+    # Text longer than limit is truncated at a word boundary with ellipsis
+    # "hello world foo "[..12] == "hello world " -> rsplit(" ", 1)[0] == "hello world"
+    result = safe_truncate("hello world foo bar", 12)
+    assert result == "hello world…"
+
+    # Truncated result preserves whole words
+    result = safe_truncate("one two three four", 10)
+    assert result == "one two…"
+    assert len(result) <= 10
