@@ -35,3 +35,25 @@ def test_TyperAppLike():
     annotations = getattr(TyperAppLike, "__annotations__", {})
     assert "registered_commands" in annotations
     assert "registered_groups" in annotations
+
+
+from typing import Any
+
+from shared.protocols.typer_protocols import TyperGroupLike
+
+
+# ID: 66e0dcb5-518e-4b45-a484-b355e237be51
+def test_TyperGroupLike():
+    # ID: 35dfccbd-4dd5-4136-bd8b-8f7de2cb5c06
+    class FakeTyperGroup:
+        name: str | None = "users"
+        typer_instance: Any = object()
+
+    group = FakeTyperGroup()
+    assert group.name == "users"
+    assert group.typer_instance is not None
+
+    annotations = getattr(TyperGroupLike, "__annotations__", {})
+    assert "name" in annotations
+    assert "typer_instance" in annotations
+    assert set(annotations) == {"name", "typer_instance"}
