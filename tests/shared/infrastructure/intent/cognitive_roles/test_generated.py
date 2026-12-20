@@ -30,7 +30,6 @@ def test_load_cognitive_role_descriptions():
     }
 
 
-
 from shared.infrastructure.intent.cognitive_roles import (
     load_cognitive_role_capabilities,
 )
@@ -55,3 +54,21 @@ def test_load_cognitive_role_capabilities(tmp_path):
         "reviewer": frozenset({"review"}),
         "observer": frozenset(),
     }
+
+
+
+from shared.infrastructure.intent.cognitive_roles import load_cognitive_roles
+
+
+# ID: b3b03f3a-c9f2-4e80-b42d-b1380b7d6fd0
+def test_load_cognitive_roles():
+    roles_block = {"architect": {}, "reviewer": {}, "implementer": {}}
+
+    with patch(
+        "shared.infrastructure.intent.cognitive_roles._load_roles_block",
+        return_value=roles_block,
+    ):
+        result = load_cognitive_roles()
+
+    assert isinstance(result, frozenset)
+    assert result == frozenset({"architect", "reviewer", "implementer"})
