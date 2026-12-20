@@ -33,3 +33,26 @@ def test_load_operational_config():
     )
     assert mock_load_from_sec.call_args[0][0] == {}
     assert result is expected_config
+
+
+
+from shared.infrastructure.intent.operational_config import OperationalConfig
+
+
+# ID: cc642252-9362-49df-b8f6-df221e8bc95b
+def test_OperationalConfig():
+    cfg = OperationalConfig()
+
+    assert isinstance(cfg, OperationalConfig)
+
+    # Core sections are populated with their default config objects
+    assert cfg.llm is not None
+    assert cfg.embedding is not None
+    assert cfg.chunking is not None
+    assert cfg.workers is not None
+    assert cfg.blackboard is not None
+
+    # Default factories produce distinct instances per config
+    other = OperationalConfig()
+    assert cfg.llm is not other.llm
+    assert cfg.workers is not other.workers
