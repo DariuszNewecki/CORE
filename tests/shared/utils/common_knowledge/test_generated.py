@@ -58,3 +58,15 @@ def test_collapse_blank_lines():
     text = "First paragraph\n\n\n\nSecond paragraph\n  \n\nThird line"
     result = collapse_blank_lines(text)
     assert result == "First paragraph\n\nSecond paragraph\n\nThird line"
+
+
+from shared.utils.common_knowledge import normalize_whitespace
+
+
+# ID: 4966b6aa-94a3-4f03-b77e-acf2f504316c
+def test_normalize_whitespace():
+    assert normalize_whitespace("hello   world") == "hello world"
+    assert normalize_whitespace("a\t\n  b") == "a b"
+    assert normalize_whitespace("  leading and trailing  ") == "leading and trailing"
+    assert normalize_whitespace("single") == "single"
+    assert normalize_whitespace("") == ""
