@@ -8,12 +8,14 @@ doctrine_tier: foundational
 
 # CORE OEM API — F-40 Public Contract Declaration
 
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
+
 **Status:** Draft (F-40.1 output, 2026-06-02)
 **Location:** `.specs/papers/CORE-OEM-API.md`
 **Audience:** Internal (governance) + external (third-party OEM integrators)
 **Authority:** Operational (this doc) + Constitutional (the `.intent/`-enforceable derivation, to be created in F-40.3)
 
-When this document disagrees with the running `src/api/` surface, the surface is wrong and lands as a bug. When it disagrees with `.specs/papers/CORE-Features.md`, the registry wins on feature status and this doc wins on per-route classification.
+When this document disagrees with the running `src/api/` surface, the surface is wrong and lands as a bug.
 
 ---
 
@@ -63,6 +65,8 @@ Every route under `src/api/` is classified below. Routes inherit the `/v1/` pref
 | GET | `/v1/audit/remediations/{run_id}` | **public** | Read a remediation run's status/result. F-34 surface. |
 
 ### 3.3 `/v1/census` (5 endpoints)
+
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
 
 The convergence metric surface. F-20 (Convergence graph dashboard) is the direct sidecar consumer of this entire router.
 
@@ -121,6 +125,8 @@ The atomic-action dispatch surface. Per the F-40 spec — "atomic action registr
 (The `/v1/fix` router has 6 endpoints + the `/v1/actions` discovery endpoint via `actions_router`. All seven classify as `public`; specific paths inventoried in F-40.3's OpenAPI annotation pass.)
 
 ### 3.8 `/v1/inspect` (14 endpoints across 6 sub-routers)
+
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
 
 All read-only state introspection, per the module docstring ("Every endpoint here is read-only — no resource tables, no background tasks"). Every endpoint surfaces information a sidecar (F-34 web dashboard) would render.
 
@@ -182,6 +188,8 @@ The autonomous-proposal queue surface. F-34 (web dashboard) is the direct sideca
 | POST | `/v1/proposals` | **public** | Create a proposal (rare; mostly worker-internal but available to sidecars that want to file via API). |
 
 ### 3.14 `/v1/quality` (6 endpoints)
+
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
 
 The async-dispatch quality-gate surface (mypy / pytest / pip-audit / ruff / radon / vulture). Each endpoint queues a background gate run.
 
@@ -261,6 +269,8 @@ core-admin docs generate --write
 
 ### 6.1 Deprecation candidates
 
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
+
 Per ADR-087 D4/D5: each route below carries `deprecated: true` in the spec and `Deprecation` / `Sunset` response headers, keeps working unchanged, and is removed no earlier than its sunset date and only at `/v2/`.
 
 | Route | Deprecated | Sunset | Reason | Use instead |
@@ -270,6 +280,8 @@ Per ADR-087 D4/D5: each route below carries `deprecated: true` in the spec and `
 | `GET /v1/analysis/common-knowledge` | 2026-10-04 | 2027-04-04 | Never had a backend: the module it imported never existed, so it has always answered `available: false`. The response stays exactly that until removal. | `GET /v1/analysis/duplicates` |
 
 ## 7. What this contract does NOT promise
+
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
 
 This classification declares route membership in the public contract. It does NOT yet promise:
 
@@ -281,6 +293,8 @@ This classification declares route membership in the public contract. It does NO
 A consumer reading this doc today understands which routes will be stable; they cannot yet call them remotely or learn their exact shape from a spec. Both follow.
 
 ## 8. Updating this document
+
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
 
 This is an operational document; it can change without an ADR amendment when:
 
@@ -295,8 +309,9 @@ An ADR amendment is required when:
 
 ## 9. References
 
+*Not yet enforced by a `.intent/` rule: the enforceable derivation is pending (F-40.3).*
+
 - **Parent issue:** #414 (F-40 OEM API surface)
 - **F-40.1 (this doc's source issue):** #550
 - **Constitutional anchors:** ADR-084 D3 + D6 + D8; ADR-085 §Context 5+3 row
-- **Planning:** `.specs/planning/CORE-Operational-Completeness.md` §2.1 F-40 row; §2.5 F-40 sub-task decomposition
 - **Inventory recon:** session of 2026-06-02 (Task 2 of F-40 recon — endpoints walked, mixed routers classified per-route)

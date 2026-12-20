@@ -950,6 +950,7 @@ Enforced by: src/body/services/blackboard_service/blackboard_proposal_service.py
 D1 — .specs/ documents carry a typed, validated header (constitutional); D2 — The vocabulary is
 .specs/-specific, not inherited; D3 — The tier axis is doctrine_tier, a distinct enum — not a reused
 authority (Option B); D4 — Per-class artifact types replace the spec_markdown blob …  
+D4 deferred (governor, 2026-12-21; CCC run ad1e8b0d): spec_markdown stays the single .specs artifact type until per-class types are needed.  
 Enforced by: src/body/analyzers/target_reconnaissance_analyzer.py,
   src/cli/resources/constitution/validate.py, src/mind/coherence/checks/path_ref.py (+3 more src/
   files)
