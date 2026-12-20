@@ -23,6 +23,7 @@ from body.infrastructure.storage.file_handler import FileHandler
 from cli.utils import core_command
 from shared.config import settings
 from shared.context import CoreContext
+from shared.infrastructure.vector.cognitive_adapter import EMBED_BATCH_WINDOW
 
 
 logger = logging.getLogger(__name__)
@@ -39,10 +40,8 @@ seed_app = typer.Typer(
 )
 
 
-# Batch size for the bootstrap embed call. 32 is the #461 D1-confirmed default;
-# larger risks Ollama timeout on slow embed models, smaller loses throughput.
-# Tunable if a future Ollama version or model changes the trade-off.
-_BOOTSTRAP_EMBED_BATCH = 32
+# One bootstrap window per embedding request: the adapter's limit (#461).
+_BOOTSTRAP_EMBED_BATCH = EMBED_BATCH_WINDOW
 
 
 @seed_app.command("bootstrap")

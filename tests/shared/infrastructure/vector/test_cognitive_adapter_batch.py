@@ -13,7 +13,10 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from shared.infrastructure.vector.cognitive_adapter import CognitiveEmbedderAdapter
+from shared.infrastructure.vector.cognitive_adapter import (
+    EMBED_BATCH_WINDOW,
+    CognitiveEmbedderAdapter,
+)
 
 
 def _service(batch_result: list[list[float]]) -> tuple[MagicMock, MagicMock]:
@@ -45,3 +48,22 @@ async def test_batch_misalignment_still_fails_loudly() -> None:
 
     with pytest.raises(RuntimeError, match="misalignment"):
         await adapter.get_embeddings_batch(["a", "b"])
+
+
+# ID: d83c8111-be2a-4a2f-a25f-870300b0150e
+async def test_a_large_batch_is_sent_in_windows_and_stays_in_order() -> None:
+    """200 texts in one request timed out on the embed model (2026-12-20)."""
+    client = MagicMock()
+    client.get_embeddings_batch = AsyncMock(
+        side_effect=lambda window: [[float(t)] for t in window]
+    )
+    service = MagicMock()
+    service.aget_vectorizer_client = AsyncMock(return_value=client)
+    texts = [str(i) for i in range(200)]
+
+    vectors = await CognitiveEmbedderAdapter(service).get_embeddings_batch(texts)
+
+    assert vectors == [[float(i)] for i in range(200)]
+    sizes = [len(c.args[0]) for c in client.get_embeddings_batch.await_args_list]
+    assert max(sizes) == EMBED_BATCH_WINDOW
+    assert sum(sizes) == 200

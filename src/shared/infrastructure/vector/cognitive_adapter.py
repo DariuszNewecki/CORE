@@ -20,6 +20,11 @@ from shared.protocols.cognitive import CognitiveProtocol
 
 logger = getLogger(__name__)
 
+# Most texts sent to the embedding endpoint in one request. 32 is the #461
+# D1-confirmed default: larger batches time out on slow embed models (a
+# 200-claim SAMECONCERN batch did, 2026-12-20), smaller lose throughput.
+EMBED_BATCH_WINDOW = 32
+
 
 # ID: b4c348a3-9d0e-4079-a6bd-eb93be95686f
 class CognitiveEmbedderAdapter:
@@ -113,8 +118,8 @@ class CognitiveEmbedderAdapter:
         Batch-generate embeddings for a list of texts (#461).
 
         Uses the Vectorizer role's client.
-        Single round-trip to the embedding endpoint when the underlying
-        provider supports it (Ollama 0.4+); other providers fall back
+        One round-trip per EMBED_BATCH_WINDOW texts when the underlying
+        provider supports batches (Ollama 0.4+); other providers fall back
         to looped single-input calls (correct, not faster).
 
         Args:
@@ -130,15 +135,21 @@ class CognitiveEmbedderAdapter:
             return []
         try:
             client = await self._vectorizer()
-            embeddings = await client.get_embeddings_batch(texts)
-            if embeddings is None:
-                raise RuntimeError("CognitiveService returned None for batch embedding")
-            if len(embeddings) != len(texts):
-                raise RuntimeError(
-                    f"CognitiveService returned {len(embeddings)} embeddings "
-                    f"for {len(texts)} inputs — batch response misalignment"
-                )
-            return embeddings  # type: ignore[return-value]
+            embeddings: list[list[float]] = []
+            for start in range(0, len(texts), EMBED_BATCH_WINDOW):
+                window = texts[start : start + EMBED_BATCH_WINDOW]
+                got = await client.get_embeddings_batch(window)
+                if got is None:
+                    raise RuntimeError(
+                        "CognitiveService returned None for batch embedding"
+                    )
+                if len(got) != len(window):
+                    raise RuntimeError(
+                        f"CognitiveService returned {len(got)} embeddings "
+                        f"for {len(window)} inputs — batch response misalignment"
+                    )
+                embeddings.extend(got)
+            return embeddings
         except Exception as e:
             logger.error(
                 "Failed to generate batch embeddings via CognitiveService: %s", e
