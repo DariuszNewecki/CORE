@@ -119,3 +119,13 @@ def test_WorkerVarTmpJanitorConfig():
     overridden = WorkerVarTmpJanitorConfig(retention_days=14, max_reap_per_run=50)
     assert overridden.retention_days == 14
     assert overridden.max_reap_per_run == 50
+
+
+from shared.infrastructure.intent.operational_config import WorkerCoherenceSensorConfig
+
+
+# ID: 52467a48-d00e-4012-a10d-13a642f7e0a3
+def test_WorkerCoherenceSensorConfig():
+    config = WorkerCoherenceSensorConfig()
+    assert config.lookback_seconds == 7200
+    assert isinstance(config.lookback_seconds, int)
