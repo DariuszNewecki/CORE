@@ -16,3 +16,18 @@ def test_Migration():
 
     reconciled_col = Migration.__table__.c.reconciled
     assert reconciled_col.nullable is False
+
+
+from shared.infrastructure.database.models.system import RuntimeService
+
+
+# ID: 5b3587b4-d237-493b-9ca4-8a9290db8c1c
+def test_RuntimeService():
+    service = RuntimeService(name="my-service", implementation="impl.my-service")
+
+    assert service.name == "my-service"
+    assert service.implementation == "impl.my-service"
+    assert RuntimeService.__tablename__ == "runtime_services"
+    assert RuntimeService.__table_args__ == ({"schema": "core"},)
+    assert "name" in RuntimeService.__table__.columns
+    assert "implementation" in RuntimeService.__table__.columns
