@@ -21,3 +21,23 @@ def test_CognitiveEmbedderAdapter_get_embeddings_batch():
     assert result == expected
     adapter._vectorizer.assert_awaited_once()
     client.get_embeddings_batch.assert_awaited_once_with(["hello", "world"])
+
+
+
+
+
+# ID: eee4225b-1505-4528-bb35-762506c383eb
+def test_CognitiveEmbedderAdapter_get_embedding():
+    service = MagicMock()
+    adapter = CognitiveEmbedderAdapter(service)
+
+    mock_client = MagicMock()
+    mock_client.get_embedding = AsyncMock(return_value=[0.1, 0.2, 0.3])
+    adapter._vectorizer = AsyncMock(return_value=mock_client)
+
+    import asyncio
+
+    result = asyncio.run(adapter.get_embedding("hello world"))
+
+    assert result == [0.1, 0.2, 0.3]
+    mock_client.get_embedding.assert_awaited_once_with("hello world")
