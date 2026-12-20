@@ -57,3 +57,31 @@ def test_TyperGroupLike():
     assert "name" in annotations
     assert "typer_instance" in annotations
     assert set(annotations) == {"name", "typer_instance"}
+
+
+
+from shared.protocols.typer_protocols import TyperCommandLike
+
+
+# ID: 57886a90-52b0-4b21-878d-63b1e012a13f
+def test_TyperCommandLike():
+    class _ConcreteCommand:
+        def __init__(self, name: str | None, callback: Any, help: str | None) -> None:
+            self.name = name
+            self.callback = callback
+            self.help = help
+
+    def _cb() -> str:
+        return "ok"
+
+    cmd = _ConcreteCommand(name="build", callback=_cb, help="Build the project")
+
+    # TyperCommandLike is not @runtime_checkable, so validate structurally.
+    annotations = TyperCommandLike.__annotations__
+    for attr in annotations:
+        assert hasattr(cmd, attr), f"missing protocol attribute: {attr}"
+
+    assert cmd.name == "build"
+    assert cmd.callback is _cb
+    assert cmd.help == "Build the project"
+    assert cmd.callback() == "ok"
