@@ -21,7 +21,10 @@ from typing import Any
 
 from body.evaluators.base_evaluator import BaseEvaluator
 from shared.component_primitive import ComponentResult
-from shared.infrastructure.intent.test_coverage_paths import source_to_test_path
+from shared.infrastructure.intent.test_coverage_paths import (
+    resolve_contained_source_path,
+    source_to_test_path,
+)
 from shared.logger import getLogger
 from shared.utils.public_symbols import (
     extract_public_symbols,
@@ -102,6 +105,8 @@ class TestGapEvaluator(BaseEvaluator):
 
         try:
             test_file = source_to_test_path(source_file)
+            source_path = resolve_contained_source_path(self._repo_root, source_file)
+            test_path = resolve_contained_source_path(self._repo_root, test_file)
         except ValueError as e:
             return await self._create_result(
                 ok=False,
@@ -111,7 +116,6 @@ class TestGapEvaluator(BaseEvaluator):
                 rationale=f"Cannot derive test path for {source_file}: {e}",
             )
 
-        source_path = self._repo_root / source_file
         if not source_path.exists():
             return await self._create_result(
                 ok=False,
@@ -135,7 +139,6 @@ class TestGapEvaluator(BaseEvaluator):
                 rationale="Source file has a syntax error — cannot extract symbols",
             )
 
-        test_path = self._repo_root / test_file
         test_file_exists = test_path.exists()
         tested_names: set[str] = set()
         if test_file_exists:
