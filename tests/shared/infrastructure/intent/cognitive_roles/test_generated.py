@@ -28,3 +28,30 @@ def test_load_cognitive_role_descriptions():
         "empty_role": "",
         "none_role": "",
     }
+
+
+
+from shared.infrastructure.intent.cognitive_roles import (
+    load_cognitive_role_capabilities,
+)
+
+
+# ID: e3b600a6-3b35-48f3-863e-6af4d69896e7
+def test_load_cognitive_role_capabilities(tmp_path):
+    roles_block = {
+        "architect": {"required_capabilities": ["design", "review"]},
+        "reviewer": {"required_capabilities": ["review"]},
+        "observer": {},
+    }
+
+    with patch(
+        "shared.infrastructure.intent.cognitive_roles._load_roles_block",
+        return_value=roles_block,
+    ):
+        result = load_cognitive_role_capabilities(tmp_path)
+
+    assert result == {
+        "architect": frozenset({"design", "review"}),
+        "reviewer": frozenset({"review"}),
+        "observer": frozenset(),
+    }
