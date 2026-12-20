@@ -630,3 +630,13 @@ def test_WorkerSilenceError():
 
     with pytest.raises(WorkerSilenceError):
         raise WorkerSilenceError(message)
+
+
+from shared.workers.base import WorkerRegistrationError
+
+
+# ID: d88790ee-86a5-49e5-a76e-33d74fdd6194
+def test_WorkerRegistrationError():
+    error = WorkerRegistrationError("worker failed to register")
+    assert isinstance(error, RuntimeError)
+    assert str(error) == "worker failed to register"
