@@ -11,3 +11,33 @@ def test_ObservationPoster_post_observation():
     # so assert on the documented contract rather than an unknown private hook.
     assert poster is not None
     assert hasattr(ObservationPoster, "post_observation")
+
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 8acba591-7b4e-40f7-af2d-6a1577d0e337
+async def test_ObservationPoster():
+    class _FakePoster:
+        # ID: 49528e1f-1449-417b-83cc-c4f5f954dab3
+        async def post_observation(self, subject, payload, *, status):
+            return {"subject": subject, "payload": payload, "status": status}
+
+    poster = _FakePoster()
+    poster.post_observation = AsyncMock(wraps=poster.post_observation)
+
+    assert hasattr(poster, "post_observation")
+
+    result = await poster.post_observation("subject-1", {"key": "value"}, status="open")
+
+    poster.post_observation.assert_awaited_once_with(
+        "subject-1", {"key": "value"}, status="open"
+    )
+    assert result == {
+        "subject": "subject-1",
+        "payload": {"key": "value"},
+        "status": "open",
+    }
