@@ -24,9 +24,6 @@ def test_PathResolver_phase(tmp_path: Path) -> None:
     assert result.exists()
 
 
-
-
-
 # ID: 2ac6f7d7-b13d-4a1a-9398-72021acb65a4
 def test_PathResolver_prompt(tmp_path):
     resolver = PathResolver(tmp_path)
@@ -40,3 +37,30 @@ def test_PathResolver_prompt(tmp_path):
 
     result = resolver.prompt("my_prompt")
     assert result == prompt_dir
+
+
+
+
+
+# ID: 5440bf20-8260-44fe-a0c5-0732cf901b14
+def test_PathResolver_workflow(tmp_path):
+    repo_root = tmp_path
+    intent_base = repo_root / ".intent"
+    workflows = intent_base / "workflows"
+    definitions = workflows / "definitions"
+    definitions.mkdir(parents=True)
+
+    workflow_file = definitions / "my_wf.yaml"
+    workflow_file.write_text("name: my_wf\n")
+
+    resolver = PathResolver(repo_root=repo_root)
+
+    with patch.object(
+        type(resolver),
+        "intent_root",
+        new_callable=lambda: property(lambda self: intent_base),
+    ):
+        found = resolver.workflow("my_wf")
+
+    assert found == workflow_file
+    assert found.exists()
