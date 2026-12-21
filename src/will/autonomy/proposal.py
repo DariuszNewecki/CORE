@@ -63,15 +63,6 @@ class ProposalScope:
     policies: list[str] = field(default_factory=list)
     """Constitutional policies referenced"""
 
-    # ID: f669fae8-c478-47f9-bec3-4b50a8cc0399
-    def conflicts_with(self, other: ProposalScope) -> bool:
-        """Check if this scope conflicts with another proposal."""
-        return bool(
-            set(self.files) & set(other.files)
-            or set(self.modules) & set(other.modules)
-            or set(self.symbols) & set(other.symbols)
-        )
-
 
 # ADR-168 Amendment 2026-10-10 A2: what a proposal is anchored to, and who
 # owns the problem. "governor_request" is a prompt the governor decided,

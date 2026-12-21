@@ -90,16 +90,6 @@ class ConstitutionalEvaluator(Component):
         """ConstitutionalEvaluator operates in AUDIT phase."""
         return ComponentPhase.AUDIT
 
-    @property
-    # ID: a7173a43-ebca-4bba-9512-17b69d01ddce
-    def validator_service(self):
-        """Lazy-load ConstitutionalValidator to avoid circular imports."""
-        if self._validator_service is None:
-            from body.services.constitutional_validator import get_validator
-
-            self._validator_service = get_validator()
-        return self._validator_service
-
     # ID: 4770d6fd-6014-4593-9d7c-ae978cedaedf
     async def execute(
         self,

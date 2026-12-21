@@ -131,26 +131,6 @@ class GovernanceClaimsService:
         await self._qdrant.upsert_points(self.collection_name, points, wait=True)
         return len(points)
 
-    # ID: 0b95b690-181b-48de-89bd-719648812305
-    async def delete_by_source_path(self, source_path: str) -> None:
-        """Remove all points belonging to a single source artifact."""
-        from qdrant_client.http import models as qm
-
-        await self._qdrant.client.delete(
-            collection_name=self.collection_name,
-            points_selector=qm.FilterSelector(
-                filter=qm.Filter(
-                    must=[
-                        qm.FieldCondition(
-                            key="source_path",
-                            match=qm.MatchValue(value=source_path),
-                        )
-                    ]
-                )
-            ),
-            wait=True,
-        )
-
     # ID: 1fd1324e-7b1c-4bf3-914c-c5faf22a2354
     async def current_keys(self) -> set[tuple[str, str]]:
         """Return {(source_path, content_sha)} for every point in the collection.

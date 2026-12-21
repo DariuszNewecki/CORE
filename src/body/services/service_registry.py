@@ -35,7 +35,6 @@ if TYPE_CHECKING:
     from body.services.capability_tagging_dispatch import CapabilityTaggingService
     from body.services.consequence_log_service import ConsequenceLogService
     from body.services.crawl_service import CrawlService
-    from body.services.doc_service import DocService
     from body.services.health_log_service import HealthLogService
     from body.services.proposal_consequence_audit_service import (
         ProposalConsequenceAuditService,
@@ -69,7 +68,6 @@ KERNEL_SERVICES: Final[dict[str, str]] = {
     "blackboard_service": "body.services.blackboard_service.BlackboardService",
     "consequence_log_service": "body.services.consequence_log_service.ConsequenceLogService",
     "crawl_service": "body.services.crawl_service.CrawlService",
-    "doc_service": "body.services.doc_service.DocService",
     "health_log_service": "body.services.health_log_service.HealthLogService",
     "proposal_consequence_audit_service": "body.services.proposal_consequence_audit_service.ProposalConsequenceAuditService",
     "proposal_supervision_service": "body.services.proposal_supervision_service.ProposalSupervisionService",
@@ -186,67 +184,6 @@ class ServiceRegistry:
     # PILLAR II: ORCHESTRATION (The Generic Router)
     # ------------------------------------------------------------------
 
-    # ID: 54959830-447c-4ff9-bbe1-60e3cf2ba077
-    async def get_service(self, name: str) -> Any:
-        """
-        Generic service locator.
-        Routes specific keys to their specialized factories, or falls back
-        to the Immutable Kernel Map.
-        """
-        # 1. Fast path for known infrastructure specialists
-        if name == "qdrant":
-            return await self.get_qdrant_service()
-        if name == "cognitive_service":
-            return await self.get_cognitive_service()
-        if name == "auditor_context":
-            return await self.get_auditor_context()
-        if name == "artifact_service":
-            return await self.get_artifact_service()
-        if name == "blackboard_service":
-            return await self.get_blackboard_service()
-        if name == "consequence_log_service":
-            return await self.get_consequence_log_service()
-        if name == "crawl_service":
-            return await self.get_crawl_service()
-        if name == "doc_service":
-            return await self.get_doc_service()
-        if name == "health_log_service":
-            return await self.get_health_log_service()
-        if name == "proposal_consequence_audit_service":
-            return await self.get_proposal_consequence_audit_service()
-        if name == "proposal_supervision_service":
-            return await self.get_proposal_supervision_service()
-        if name == "symbol_service":
-            return await self.get_symbol_service()
-        if name == "worker_registry_service":
-            return await self.get_worker_registry_service()
-
-        # 2. Kernel Map Lookup
-        async with self._lock:
-            if name in self._instances:
-                return self._instances[name]
-
-            if name not in KERNEL_SERVICES:
-                # If it's not in the kernel map, we reject it.
-                # This kills the RCE vulnerability.
-                raise ValueError(
-                    f"Service '{name}' is not a registered Kernel Service."
-                )
-
-            impl_path = KERNEL_SERVICES[name]
-            cls_type = _ServiceLoader.import_class(impl_path)
-
-            repo_path = bootstrap_registry.get_repo_path()
-
-            # Special handling for services needing repo_path
-            if name in ["knowledge_service", "auditor"]:
-                instance = cls_type(repo_path)
-            else:
-                instance = cls_type()
-
-            self._instances[name] = instance
-            return instance
-
     # ------------------------------------------------------------------
     # PILLAR III: INFRASTRUCTURE SPECIALISTS
     # ------------------------------------------------------------------
@@ -276,8 +213,8 @@ class ServiceRegistry:
 
         HARDENING (P1.4): initialize() now runs OUTSIDE the registry lock.
         Previously, the slow DB + LLM initialization held _lock the entire
-        time, blocking get_qdrant_service(), get_auditor_context(), and
-        get_service() for all concurrent callers.
+        time, blocking get_qdrant_service() and get_auditor_context() for all concurrent
+        callers.
 
         This is safe because CognitiveService.initialize() has its own
         internal _init_lock and is idempotent — concurrent callers that
@@ -374,15 +311,6 @@ class ServiceRegistry:
 
                 self._instances["blackboard_service"] = BlackboardService()
         return self._instances["blackboard_service"]
-
-    # ID: ae87e40d-d979-4b5f-9dea-480f48e7f43f
-    async def get_doc_service(self) -> DocService:
-        async with self._lock:
-            if "doc_service" not in self._instances:
-                from body.services.doc_service import DocService
-
-                self._instances["doc_service"] = DocService()
-        return self._instances["doc_service"]
 
     # ID: 95fc7965-0a6a-4554-b5a3-b7abb696c044
     async def get_health_log_service(self) -> HealthLogService:

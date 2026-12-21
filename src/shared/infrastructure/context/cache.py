@@ -72,13 +72,6 @@ class ContextCache:
         """Backward-compatible alias."""
         self.set(cache_key, packet)
 
-    # ID: be37327c-36a7-41a6-b456-545b4db732ce
-    def invalidate(self, cache_key: str) -> None:
-        cache_file = self.cache_dir / f"{cache_key}.yaml"
-        if cache_file.exists():
-            cache_file.unlink()
-            logger.debug("Invalidated cache: %s", cache_key[:8])
-
     # ID: f5553609-0d49-41fd-aec4-eb3175b0b08e
     def clear_all(self) -> int:
         removed = 0

@@ -66,17 +66,6 @@ def _load_declarations_by_launch() -> tuple[dict[str, dict], dict[str, dict]]:
     return runnable, on_demand
 
 
-def _load_worker_declarations() -> dict[str, dict]:
-    """
-    Discover the runnable (active, daemon-launched) worker declarations.
-
-    ``launch: on_demand`` declarations are excluded (#898): they have no
-    generic constructor and are never started by this command.
-    """
-    runnable, _ = _load_declarations_by_launch()
-    return runnable
-
-
 @workers_app.command("run")
 @core_command(dangerous=False)
 # ID: ed6afc60-992e-4695-9a64-59844ec6be65

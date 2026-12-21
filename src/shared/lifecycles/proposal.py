@@ -16,7 +16,7 @@ class ProposalStatus(str, Enum):
     """Proposal lifecycle states.
 
     PENDING is the only pre-approval state: it is what the approval queue
-    (``GET /v1/proposals`` → ``ProposalService.list_pending_approval``) lists
+    (``GET /v1/proposals``) lists
     and what ``ProposalStateManager.approve()`` / ``reject()`` act on.
     """
 

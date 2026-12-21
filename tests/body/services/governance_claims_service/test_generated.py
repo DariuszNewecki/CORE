@@ -173,22 +173,6 @@ class TestGovernanceClaimsService:
             assert hasattr(selector, "points")
             assert list(selector.points) == ["mock-point-id", "mock-point-id"]
 
-    async def test_delete_by_source_path_deletes_with_filter(
-        self, service, mock_qdrant
-    ):
-        """delete_by_source_path should call delete with a filter on source_path.
-
-        ``await_args`` is a ``mock.call`` object — subscript-by-key reads
-        positional args by integer; kwargs live under ``.kwargs``. The
-        autogen vintage subscripted directly, producing a TypeError."""
-        await service.delete_by_source_path("/path/to/file.md")
-        mock_qdrant.client.delete.assert_awaited_once()
-        call_kwargs = mock_qdrant.client.delete.await_args.kwargs
-        assert call_kwargs["collection_name"] == "governance_claims"
-        filter_selector = call_kwargs["points_selector"]
-        assert hasattr(filter_selector, "filter")
-        assert hasattr(filter_selector.filter, "must")
-
     async def test_upsert_claims_with_empty_items_returns_zero(
         self, service, mock_qdrant
     ):

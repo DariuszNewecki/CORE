@@ -35,7 +35,6 @@ class BaseProcessor(ABC):
 
     Abstract Methods (subclasses must implement):
     - _deserialize(): Format-specific load logic
-    - _validate_data(): Format-specific validation
     - _format_name(): Format name for logging
     """
 
@@ -58,19 +57,6 @@ class BaseProcessor(ABC):
 
         Returns:
             Parsed Python dict, or None if empty
-        """
-        pass
-
-    @abstractmethod
-    def _validate_data(self, data: Any) -> bool:
-        """
-        Perform format-specific validation.
-
-        Args:
-            data: Data to validate
-
-        Returns:
-            True if valid, False otherwise
         """
         pass
 

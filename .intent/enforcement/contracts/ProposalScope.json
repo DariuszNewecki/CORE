@@ -27,11 +27,11 @@
         },
         "modules": {
             "type": "array",
-            "description": "Python modules affected by this Proposal. Used for conflict detection via conflicts_with()."
+            "description": "Python modules affected by this Proposal."
         },
         "symbols": {
             "type": "array",
-            "description": "Specific symbols (functions/classes) to be changed. Used for conflict detection via conflicts_with()."
+            "description": "Specific symbols (functions/classes) to be changed."
         },
         "policies": {
             "type": "array",

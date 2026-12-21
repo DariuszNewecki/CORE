@@ -20,7 +20,7 @@ effects.py. SystemContextGatherer (context_gatherer.py) and the dataclasses
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from shared.logger import getLogger
 from will.agents.strategic_auditor.context_gatherer import SystemContextGatherer
@@ -171,40 +171,3 @@ class StrategicAuditor(TracedAgentMixin):
         logger.info("")
         logger.info("Campaign ID: %s", campaign.campaign_id)
         logger.info("=" * 70)
-
-    # ID: 25cb5939-6994-4188-8ae5-4125da222cb8
-    def format_machine(self, campaign: StrategicCampaign) -> dict[str, Any]:
-        """Machine-readable campaign representation for LLM consumption or API."""
-        return {
-            "campaign_id": campaign.campaign_id,
-            "created_at": campaign.created_at.isoformat(),
-            "system_summary": campaign.system_summary,
-            "stats": {
-                "total_findings": campaign.total_findings,
-                "autonomous_tasks": campaign.autonomous_task_count,
-                "escalations": campaign.escalation_count,
-            },
-            "autonomous_clusters": [
-                {
-                    "cluster_id": c.cluster_id,
-                    "root_cause": c.root_cause,
-                    "proposed_fix": c.proposed_fix,
-                    "affected_files": c.affected_files,
-                    "finding_ids": c.finding_ids,
-                    "confidence": c.confidence,
-                    "estimated_impact": c.estimated_impact,
-                    "workflow_type": c.workflow_type,
-                }
-                for c in campaign.clusters
-            ],
-            "escalations": [
-                {
-                    "cluster_id": c.cluster_id,
-                    "root_cause": c.root_cause,
-                    "constitutional_amendment_needed": c.proposed_fix,
-                    "affected_files": c.affected_files,
-                    "confidence": c.confidence,
-                }
-                for c in campaign.escalations
-            ],
-        }

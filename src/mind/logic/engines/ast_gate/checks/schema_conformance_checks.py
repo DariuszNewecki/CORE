@@ -109,22 +109,3 @@ class SchemaConformanceChecks:
                 )
 
         return findings
-
-    @staticmethod
-    # ID: 02bf4618-ee21-4b6d-ba82-943f6b3a6574
-    def extract_governed_classes(contract_path: Path) -> list[str]:
-        """Return the contract's governed_classes list, or [] on any error.
-
-        Tolerant helper for tooling and future checks: a missing file, invalid
-        JSON, or missing/non-list governed_classes key all degrade to [].
-        check_schema_contract_fields has its own error paths and does not
-        delegate here.
-        """
-        if not contract_path.exists():
-            return []
-        try:
-            contract = json.loads(contract_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            return []
-        value = contract.get("governed_classes")
-        return value if isinstance(value, list) else []

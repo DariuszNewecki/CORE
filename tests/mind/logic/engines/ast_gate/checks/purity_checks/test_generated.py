@@ -134,24 +134,6 @@ def test_PurityChecks_check_forbidden_imports_and_calls():
     assert "getcwd" not in joined
 
 
-# ID: 35a63760-e10d-4ef3-89e4-b54b77cd67c8
-def test_check_decorator_args() -> None:
-    source = (
-        "import something\n"
-        "\n"
-        "@my_decorator(required_one=True, required_two=1)\n"
-        "def my_function():\n"
-        "    return 1\n"
-    )
-    tree = ast.parse(source)
-
-    violations = PurityChecks.check_decorator_args(
-        tree, "my_decorator", ["required_one", "required_two"]
-    )
-
-    assert violations == []
-
-
 # ID: 507b6cd6-06bb-4531-92af-34614d983532
 def test_PurityChecks_check_no_print_statements():
     source = "print('hello world')\n"
@@ -181,18 +163,6 @@ def test_PurityChecks_check_forbidden_assignments() -> None:
     assert any("'LLM_MODELS'" in violation for violation in violations)
     assert any("'AGENT_ROLES'" in violation for violation in violations)
     assert not any("SAFE_CONSTANT" in violation for violation in violations)
-
-
-# ID: 0f63ab4f-44a0-483d-abb5-e4d01a6353ed
-def test_PurityChecks_check_decorator_args():
-    source = "@requires_permission(role='admin')\ndef foo():\n    pass\n"
-    tree = ast.parse(source)
-
-    violations = PurityChecks.check_decorator_args(
-        tree, "requires_permission", ["role"]
-    )
-
-    assert violations == []
 
 
 # ID: de09b575-6c7f-4021-8311-486d427c47d0

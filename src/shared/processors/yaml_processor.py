@@ -29,19 +29,6 @@ class YAMLProcessor(BaseProcessor):
         """Deserialize using yaml.safe_load()."""
         return yaml.safe_load(file_handle)
 
-    # ID: 8355f747-02fe-42c2-b9bb-d1a1c326baa6
-    def _validate_data(self, data: Any) -> bool:
-        """
-        Validate YAML-serializable data.
-
-        Checks that data can be safely serialized to YAML.
-        """
-        try:
-            yaml.safe_dump(data)
-            return True
-        except (yaml.YAMLError, TypeError):
-            return False
-
     # ID: e7dadd40-923a-468a-868f-f78e0269eb25
     def _format_name(self) -> str:
         """Return format name for logging."""

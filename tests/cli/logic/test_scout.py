@@ -9,23 +9,15 @@ rules/mappings document construction, and enforcement normalization invariants.
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import yaml
 
 from cli.logic.scout import (
-    _build_mappings_document,
-    _build_rules_document,
-    _candidate_cache_key,
-    _evict_candidate_cache,
     _extract_repo_signals,
     _format_signal_report,
-    _load_candidate_cache,
     _load_enforcement_catalog,
     _load_fallback_candidates,
-    _save_candidate_cache,
 )
 
 
@@ -314,63 +306,7 @@ def _make_candidate(**overrides: object) -> dict:
     return {**base, **overrides}
 
 
-def test_build_rules_document_valid_json() -> None:
-    doc_str = _build_rules_document([_make_candidate()])
-    doc = json.loads(doc_str)
-
-    assert doc["kind"] == "rule_document"
-    assert doc["metadata"]["id"] == "rules.scout_inducted"
-    assert len(doc["rules"]) == 1
-    assert doc["rules"][0]["id"] == "scout.docstrings"
-
-
-def test_build_rules_document_multiple_rules() -> None:
-    c2 = _make_candidate(rule_id="scout.no_print", statement="No print().")
-    doc = json.loads(_build_rules_document([_make_candidate(), c2]))
-
-    assert len(doc["rules"]) == 2
-    ids = {r["id"] for r in doc["rules"]}
-    assert ids == {"scout.docstrings", "scout.no_print"}
-
-
-def test_build_rules_document_declared_only_has_enforcement_note() -> None:
-    c = _make_candidate(enforcement_matched=False)
-    c.pop("engine", None)
-    c.pop("params", None)
-    doc = json.loads(_build_rules_document([c]))
-    rule = doc["rules"][0]
-    assert "enforcement_note" in rule
-    assert "declared" in rule["enforcement_note"]
-
-
 # ── _build_mappings_document ──────────────────────────────────────────────────
-
-
-def test_build_mappings_document_valid_yaml() -> None:
-    doc_str = _build_mappings_document([_make_candidate()])
-    doc = yaml.safe_load(doc_str)
-
-    assert "mappings" in doc
-    assert "scout.docstrings" in doc["mappings"]
-    entry = doc["mappings"]["scout.docstrings"]
-    assert entry["engine"] == "ast_gate"
-    assert entry["params"] == {"check_type": "docstrings_present"}
-
-
-def test_build_mappings_excludes_omitted_when_empty() -> None:
-    c = _make_candidate(scope={"applies_to": ["**/*.py"], "excludes": []})
-    doc = yaml.safe_load(_build_mappings_document([c]))
-    entry = doc["mappings"]["scout.docstrings"]
-    assert "excludes" not in entry.get("scope", {})
-
-
-def test_build_mappings_excludes_present_when_non_empty() -> None:
-    c = _make_candidate(
-        scope={"applies_to": ["src/**/*.py"], "excludes": ["tests/**/*.py"]}
-    )
-    doc = yaml.safe_load(_build_mappings_document([c]))
-    entry = doc["mappings"]["scout.docstrings"]
-    assert entry["scope"]["excludes"] == ["tests/**/*.py"]
 
 
 # ── Candidate cache helpers ────────────────────────────────────────────────────
@@ -386,77 +322,3 @@ _SAMPLE_CANDIDATES = [
         "ramp_note": "",
     }
 ]
-
-
-def test_candidate_cache_key_deterministic(tmp_path: Path) -> None:
-    key1 = _candidate_cache_key("signals text", tmp_path)
-    key2 = _candidate_cache_key("signals text", tmp_path)
-    assert key1 == key2
-    assert len(key1) == 16
-    assert key1.isalnum()
-
-
-def test_candidate_cache_key_differs_on_different_signals(tmp_path: Path) -> None:
-    assert _candidate_cache_key("signals A", tmp_path) != _candidate_cache_key(
-        "signals B", tmp_path
-    )
-
-
-def test_candidate_cache_key_differs_on_prompt_change(tmp_path: Path) -> None:
-    prompt_dir = tmp_path / "var" / "prompts" / "scout_rule_inducer"
-    prompt_dir.mkdir(parents=True)
-    system_txt = prompt_dir / "system.txt"
-
-    system_txt.write_text("original prompt")
-    key_before = _candidate_cache_key("same signals", tmp_path)
-
-    system_txt.write_text("updated prompt")
-    key_after = _candidate_cache_key("same signals", tmp_path)
-
-    assert key_before != key_after
-
-
-def test_load_candidate_cache_miss(tmp_path: Path) -> None:
-    result = _load_candidate_cache(tmp_path, "nonexistent")
-    assert result is None
-
-
-def test_save_and_load_candidate_cache(tmp_path: Path) -> None:
-    key = _candidate_cache_key("test signals", tmp_path)
-    fh = MagicMock()
-
-    def fake_ensure_dir(rel: str) -> None:
-        (tmp_path / rel).mkdir(parents=True, exist_ok=True)
-
-    def fake_write_runtime_text(rel: str, content: str) -> None:
-        (tmp_path / rel).write_text(content, encoding="utf-8")
-
-    fh.ensure_dir.side_effect = fake_ensure_dir
-    fh.write_runtime_text.side_effect = fake_write_runtime_text
-
-    _save_candidate_cache(fh, key, _SAMPLE_CANDIDATES)
-    loaded = _load_candidate_cache(tmp_path, key)
-
-    assert loaded == _SAMPLE_CANDIDATES
-
-
-def test_save_candidate_cache_failure_does_not_raise(tmp_path: Path) -> None:
-    fh = MagicMock()
-    fh.ensure_dir.side_effect = OSError("disk full")
-    _save_candidate_cache(fh, "somekey", _SAMPLE_CANDIDATES)  # must not raise
-
-
-def test_evict_candidate_cache_removes_file(tmp_path: Path) -> None:
-    key = _candidate_cache_key("evict signals", tmp_path)
-    cache_dir = tmp_path / "var" / "cache" / "scout"
-    cache_dir.mkdir(parents=True)
-    cache_file = cache_dir / f"{key}.json"
-    cache_file.write_text(json.dumps(_SAMPLE_CANDIDATES))
-
-    _evict_candidate_cache(tmp_path, key)
-
-    assert not cache_file.exists()
-
-
-def test_evict_candidate_cache_noop_when_absent(tmp_path: Path) -> None:
-    _evict_candidate_cache(tmp_path, "missing_key")  # must not raise

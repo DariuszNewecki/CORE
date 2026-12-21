@@ -14,16 +14,8 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
-from typing import Any
 
 from body.services.file_service import FileService
-
-
-@dataclass(frozen=True)
-# ID: 2a4ce96d-352e-4873-9e9b-2aa28d3e6c1a
-class ArtifactPaths:
-    session_dir: str
 
 
 # ID: 2dbb6d78-468d-41cb-9a8f-4d1d3b839b5a
@@ -32,12 +24,6 @@ class TestGenArtifactStore:
 
     def __init__(self, file_handler: FileService):
         self._fh = file_handler
-
-    # ID: 5f574d0e-77ed-4315-9df5-be41652fcb15
-    def start_session(self) -> ArtifactPaths:
-        session_dir = f"work/test_generation/{int(time.time())}"
-        self._fh.ensure_dir(session_dir)
-        return ArtifactPaths(session_dir=session_dir)
 
     # ID: b7e7ee4f-051c-47a4-a4e0-5cc27f52435d
     def write_prompt(self, session_dir: str, symbol: str, prompt: str) -> str:
@@ -93,10 +79,4 @@ class TestGenArtifactStore:
             "timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         }
         self._fh.write(path, json.dumps(payload, indent=2))
-        return path
-
-    # ID: 537c3dc7-ed51-440f-ad35-9a199001d21a
-    def write_summary(self, session_dir: str, summary: dict[str, Any]) -> str:
-        path = f"{session_dir}/SUMMARY.json"
-        self._fh.write(path, json.dumps(summary, indent=2))
         return path

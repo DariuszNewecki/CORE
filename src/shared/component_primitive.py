@@ -21,10 +21,10 @@ Usage:
 
     # In workflow
     orchestrator = ProcessOrchestrator()
-    results = await orchestrator.run_sequence([
-        (FileAnalyzer(), {"file_path": path}),
-        (SymbolExtractor(), {"file_path": path}),
-    ])
+    result = await orchestrator.run_adaptive(
+        initial_component=FileAnalyzer(),
+        initial_inputs={"file_path": path},
+    )
 """
 
 from __future__ import annotations
