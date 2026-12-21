@@ -2,8 +2,7 @@
 """TracedAgentMixin - Shared decision trace interface.
 
 Eliminates AST duplication between ExecutionAgent and SpecificationAgent.
-Both hold self.tracer = DecisionTracer() and expose identical get_decision_trace
-and save_decision_trace methods.
+Both hold self.tracer = DecisionTracer().
 
 Usage:
     # ID: c9a742bb-eb84-4a3a-86a2-a5f1faeeaa38
@@ -29,13 +28,3 @@ class TracedAgentMixin:
     """
 
     tracer: DecisionTracer
-
-    # ID: 60bb8d39-35a7-48bb-a7da-6ae4116796c2
-    def get_decision_trace(self) -> str:
-        """Return formatted decision trace from this agent's tracer."""
-        return self.tracer.explain_chain()
-
-    # ID: 85c94fcf-a922-42eb-8475-5781c756ebef
-    async def save_decision_trace(self) -> None:
-        """Persist the decision trace to disk via the tracer."""
-        await self.tracer.save_trace()

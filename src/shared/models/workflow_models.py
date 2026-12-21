@@ -161,12 +161,6 @@ class DetailedPlan:
     def step_count(self) -> int:
         return len(self.steps)
 
-    # ID: 085444e1-3e1d-4287-aadb-9faceb938311
-    def get_steps_requiring_code(self) -> list[DetailedPlanStep]:
-        """Filters for steps that involved code generation."""
-        code_actions = {"file.create", "file.edit", "create_file", "edit_file"}
-        return [s for s in self.steps if s.action in code_actions]
-
 
 @dataclass
 # ID: 3d561dda-83aa-4108-898a-6df738e0d9ab

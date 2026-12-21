@@ -8,7 +8,7 @@ Allows Mind/Will layers to use AI without importing Body implementations.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 
 @runtime_checkable
@@ -16,10 +16,13 @@ from typing import Protocol, runtime_checkable
 class LLMClientProtocol(Protocol):
     """The formal blueprint for an LLM requester."""
 
-    # ID: e5c09d35-665a-4b15-922d-5486579a4d09
-    async def invoke_semantic_check(
+    # ID: 97b6e19c-74d8-43c1-b1b2-900eac36c563
+    async def make_request_with_system_async(
         self,
         prompt: str,
-        system_prompt: str = "You are a helpful assistant.",
+        system_prompt: str,
+        user_id: str = "core_system",
         max_tokens: int | None = None,
+        response_format: dict[str, Any] | None = None,
+        cognitive_role: str | None = None,
     ) -> str: ...

@@ -84,9 +84,8 @@ def _escape_like_pattern(value: str) -> str:
 def _load_worker_declaration(declaration_name: str) -> dict[str, Any]:
     """Load one `.intent/workers/<name>.yaml` declaration.
 
-    Mirrors ``cli.resources.workers.run._load_worker_declarations`` (the
-    real `core-admin workers run` path) but for a single named declaration,
-    since this scenario needs exactly two, not a full listing.
+    Reads declarations the way `core-admin workers run` does, but for a
+    single named declaration, since this scenario needs exactly two, not a full listing.
     """
     from shared.config import settings
 

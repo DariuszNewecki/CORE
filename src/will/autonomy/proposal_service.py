@@ -126,13 +126,6 @@ class ProposalService:
             status, limit, after_cursor
         )
 
-    # ID: f046639e-4ca6-4d4c-9068-e5d27bdd9857
-    async def list_pending_approval(
-        self, limit: int = _CFG_PR.pending_limit
-    ) -> list[Proposal]:
-        """List proposals awaiting approval (status == PENDING)."""
-        return await self._repository.list_by_status(ProposalStatus.PENDING, limit)
-
     # ID: 49307610-ac29-4e80-bab5-8bc21dd75b6d
     async def list_pending_approval_paginated(
         self,

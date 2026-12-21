@@ -135,34 +135,6 @@ class DecisionTracer:
             confidence,
         )
 
-    # ID: 41368e0d-a41f-483c-9be6-14216c98a96c
-    def explain_chain(self) -> str:
-        """Generate human-readable explanation of the decision chain."""
-        if not self.decisions:
-            return "No decisions recorded yet."
-
-        lines = [
-            "=== CORE Decision Chain ===\n",
-            f"Session: {self.session_id}",
-            f"Agent: {self.agent_name}",
-            f"Total decisions: {len(self.decisions)}\n",
-        ]
-
-        for i, d in enumerate(self.decisions, 1):
-            lines.append(f"\n[{i}] {d.agent} - {d.decision_type}")
-            lines.append(f"    Time: {d.timestamp}")
-            lines.append(f"    Rationale: {d.rationale}")
-            lines.append(f"    Chosen: {d.chosen_action}")
-            if d.alternatives_considered:
-                lines.append(
-                    f"    Alternatives: {', '.join(d.alternatives_considered)}"
-                )
-            lines.append(f"    Confidence: {d.confidence:.0%}")
-            if d.context:
-                lines.append(f"    Context: {json.dumps(d.context, indent=8)}")
-
-        return "\n".join(lines)
-
     # ID: aa09fa09-8f93-496a-bea9-62d220708268
     async def save_trace(self) -> Path | None:
         """

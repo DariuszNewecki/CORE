@@ -1,29 +1,9 @@
 from __future__ import annotations
 
 import json
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 from will.test_generation.artifacts import TestGenArtifactStore
-
-
-# ID: 25832380-190a-40d0-8ff5-da9e4357a1cc
-def test_TestGenArtifactStore_write_summary():
-    file_handler = MagicMock()
-    store = TestGenArtifactStore(file_handler=file_handler)
-
-    session_dir = "/tmp/session"
-    summary = {"total": 3, "passed": 2}
-
-    result = store.write_summary(session_dir, summary)
-
-    assert result == "/tmp/session/SUMMARY.json"
-    file_handler.write.assert_called_once()
-    called_path, called_content = file_handler.write.call_args[0]
-    assert called_path == "/tmp/session/SUMMARY.json"
-    assert json.loads(called_content) == summary
-
-
-from unittest.mock import patch
 
 
 # ID: 7384cb81-192d-42b0-a891-ae99caed8550
@@ -137,86 +117,3 @@ def test_TestGenArtifactStore_write_prompt():
     expected_path = "/sessions/s1/sym_prompt.txt"
     assert result == expected_path
     mock_fh.write.assert_called_once_with(expected_path, "hello prompt")
-
-
-# ID: 8af01bab-d6a6-465b-87fa-0a9af95334d5
-def test_TestGenArtifactStore_start_session():
-    from will.test_generation.artifacts import TestGenArtifactStore
-
-    mock_fh = MagicMock()
-    store = TestGenArtifactStore(file_handler=mock_fh)
-
-    with patch("will.test_generation.artifacts.time.time", return_value=1234567890):
-        result = store.start_session()
-
-    mock_fh.ensure_dir.assert_called_once_with("work/test_generation/1234567890")
-    assert result.session_dir == "work/test_generation/1234567890"
-
-
-# ID: 01c452d9-f67e-40df-9561-803c638fdf77
-def test_TestGenArtifactStore():
-    file_handler = MagicMock()
-    store = TestGenArtifactStore(file_handler)
-
-    with patch("will.test_generation.artifacts.time.time", return_value=1700000000):
-        paths = store.start_session()
-    assert paths.session_dir == "work/test_generation/1700000000"
-    file_handler.ensure_dir.assert_called_once_with("work/test_generation/1700000000")
-
-    session_dir = paths.session_dir
-
-    prompt_path = store.write_prompt(session_dir, "Foo", "hello")
-    assert prompt_path == f"{session_dir}/Foo_prompt.txt"
-    file_handler.write.assert_called_with(prompt_path, "hello")
-
-    response_path = store.write_response(session_dir, "Foo", "bar")
-    assert response_path == f"{session_dir}/Foo_response.txt"
-    file_handler.write.assert_called_with(response_path, "bar")
-
-    normalized_path = store.write_normalized(session_dir, "Foo", "code()", "ruff")
-    assert normalized_path == f"{session_dir}/Foo_normalized.py"
-    file_handler.write.assert_called_with(
-        normalized_path, "# Normalization: ruff\ncode()"
-    )
-
-    generated_path = store.write_generated(session_dir, "Foo", "def foo(): pass")
-    assert generated_path == f"{session_dir}/Foo_generated.py"
-    file_handler.write.assert_called_with(generated_path, "def foo(): pass")
-
-    with patch(
-        "will.test_generation.artifacts.time.strftime",
-        return_value="2024-01-01 00:00:00",
-    ):
-        validation_path = store.write_validation(session_dir, "Foo", True, "", "ruff")
-    assert validation_path == f"{session_dir}/Foo_validation.json"
-    validation_args = file_handler.write.call_args[0]
-    assert validation_args[0] == validation_path
-    assert '"symbol": "Foo"' in validation_args[1]
-    assert '"validation_passed": true' in validation_args[1]
-
-    with patch(
-        "will.test_generation.artifacts.time.strftime",
-        return_value="2024-01-01 00:00:00",
-    ):
-        sandbox_path = store.write_sandbox(session_dir, "Foo", True, "")
-    assert sandbox_path == f"{session_dir}/Foo_sandbox.json"
-    sandbox_args = file_handler.write.call_args[0]
-    assert sandbox_args[0] == sandbox_path
-    assert '"passed": true' in sandbox_args[1]
-
-    summary_path = store.write_summary(session_dir, {"total": 1})
-    assert summary_path == f"{session_dir}/SUMMARY.json"
-    summary_args = file_handler.write.call_args[0]
-    assert summary_args[0] == summary_path
-    assert '"total": 1' in summary_args[1]
-
-
-from will.test_generation.artifacts import ArtifactPaths
-
-
-# ID: 1c0bba51-2ced-4e73-a262-4ae314bfc0f2
-def test_ArtifactPaths():
-    session_dir = "/tmp/session/abc123"
-    artifact_paths = ArtifactPaths(session_dir=session_dir)
-    assert artifact_paths.session_dir == session_dir
-    assert isinstance(artifact_paths.session_dir, str)

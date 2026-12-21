@@ -130,47 +130,6 @@ class RefusalResult(ComponentResult):
         )
 
     @classmethod
-    # ID: a08d72d0-4065-48c7-9f8b-290d5de940c0
-    def low_confidence(
-        cls,
-        component_id: str,
-        phase: ComponentPhase,
-        confidence: float,
-        reason: str,
-        original_request: str = "",
-        alternatives: list[str] | None = None,
-    ) -> RefusalResult:
-        """
-        Create refusal for low confidence interpretation.
-
-        Args:
-            component_id: Component that refused
-            phase: Phase where refusal occurred
-            confidence: Actual confidence score (should be < threshold)
-            reason: Why confidence is too low
-            original_request: What was attempted
-            alternatives: Possible clarifications user could provide
-
-        Returns:
-            RefusalResult configured for low confidence
-        """
-        suggested = "Please clarify your request with more specific details."
-        if alternatives:
-            suggested += f" Consider: {', '.join(alternatives)}"
-
-        return cls(
-            component_id=component_id,
-            ok=False,
-            data={"confidence": confidence, "alternatives": alternatives or []},
-            phase=phase,
-            confidence=confidence,
-            reason=reason,
-            suggested_action=suggested,
-            refusal_type="confidence",
-            original_request=original_request,
-        )
-
-    @classmethod
     # ID: f5de8dde-34b6-411b-8696-21fa958aafda
     def extraction_failed(
         cls,

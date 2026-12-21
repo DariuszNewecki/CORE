@@ -347,28 +347,6 @@ class PurityChecks:
         return violations
 
     @staticmethod
-    # ID: 2dd7a4b8-fc4e-468e-9a1a-315acb2b3d6f
-    def check_decorator_args(
-        tree: ast.AST, decorator: str, required_args: list[str]
-    ) -> list[str]:
-        """Validates that specific decorators are called with mandatory keyword arguments."""
-        violations, required_set = [], {a.strip() for a in required_args if a.strip()}
-        for node in ast.walk(tree):
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                for dec in node.decorator_list:
-                    if isinstance(dec, ast.Call):
-                        if (
-                            name := ASTHelpers.full_attr_name(dec.func)
-                        ) == decorator or (name and name.split(".")[-1] == decorator):
-                            present = {kw.arg for kw in dec.keywords if kw.arg}
-                            missing = sorted(list(required_set - present))
-                            if missing:
-                                violations.append(
-                                    f"@{decorator} on '{node.name}' missing required args {missing} (line {node.lineno})."
-                                )
-        return violations
-
-    @staticmethod
     # ID: 2b6c1f47-9e0a-4d5c-8f31-7a4e0c9b6d82
     def check_action_pattern(tree: ast.AST, file_path: Path | None = None) -> list[str]:
         """Enforce architecture.patterns.action_pattern (#820).

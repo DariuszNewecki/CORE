@@ -206,27 +206,5 @@ class EnforcementMappingLoader:
             # Empty applies_to (#158).
             return {"name": preset_name, "applies_to": []}
 
-    # ID: d52e4519-8c6e-4fd4-bf59-ecd996364c70
-    def get_stats(self) -> dict[str, int]:
-        """
-        Get statistics about loaded mappings.
-
-        Returns:
-            Dict with stats (total_mappings, total_files, engines_used, etc.)
-        """
-        if not self._mappings_cache:
-            self.load_all_mappings()
-
-        engines = set()
-        for strategy in self._mappings_cache.values():
-            engines.add(strategy.get("engine", "unknown"))
-
-        return {
-            "total_mappings": len(self._mappings_cache),
-            "total_files": len(self._loaded_files),
-            "total_presets": len(self._presets),
-            "engines_used": len(engines),
-        }
-
 
 __all__ = ["EnforcementMappingLoader"]

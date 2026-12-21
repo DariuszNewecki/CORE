@@ -295,38 +295,6 @@ class BlackboardService:
                     returned += result.rowcount
         return returned
 
-    # ID: 4c7a9e2f-b518-4d63-a0e1-d6f3b82c5a10
-    async def abandon_entries(self, entry_ids: list[str]) -> int:
-        """
-        Mark entries as abandoned. Terminal state — no worker reclaims them.
-        Only updates entries currently in 'claimed' status.
-        Returns the count of rows actually updated.
-        """
-        if not entry_ids:
-            return 0
-
-        from body.services.service_registry import ServiceRegistry
-
-        abandoned = 0
-        async with ServiceRegistry.session() as session:
-            async with session.begin():
-                for entry_id in entry_ids:
-                    result = await session.execute(
-                        text(
-                            """
-                            UPDATE core.blackboard_entries
-                            SET status = 'abandoned',
-                                resolved_at = now(),
-                                updated_at = now()
-                            WHERE id = cast(:entry_id as uuid)
-                              AND status = 'claimed'
-                            """
-                        ),
-                        {"entry_id": entry_id},
-                    )
-                    abandoned += result.rowcount
-        return abandoned
-
     # ID: 46b1652f-d096-4f31-8ea3-8bfec88a48e3
     async def release_orphaned_claims(
         self,
