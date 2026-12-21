@@ -111,3 +111,39 @@ def test_PathResolver_validate_structure(tmp_path):
     assert result.ok is True
     assert result.errors == []
     assert str(intent_root) in result.metadata["checked_paths"]
+
+
+
+
+# ID: 06f776e2-8f67-4324-9680-f05fe440f860
+def test_PathResolver_required_runtime_dirs(tmp_path):
+    from shared.path_resolver import PathResolver
+
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    resolver = PathResolver(repo_root)
+
+    result = resolver.required_runtime_dirs()
+
+    assert isinstance(result, list)
+    assert len(result) == 15
+    for item in result:
+        assert isinstance(item, tuple)
+        assert len(item) == 2
+        path, label = item
+        assert isinstance(path, Path)
+        assert isinstance(label, str)
+        assert label
+
+    labels = [label for _, label in result]
+    assert labels[0] == "var/"
+    assert "var/workflows/" in labels
+    assert "var/logs/" in labels
+    assert "var/workflows/pending_writes/" in labels
+
+    paths = [path for path, _ in result]
+    # All paths should be absolute and under the resolved repo root
+    assert all(p.is_absolute() for p in paths)
+    assert all(
+        repo_root.resolve() in p.parents or p == repo_root.resolve() for p in paths
+    )
