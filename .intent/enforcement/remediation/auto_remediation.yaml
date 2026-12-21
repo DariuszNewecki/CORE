@@ -286,6 +286,16 @@ mappings:
       governed LLM draft) to rewrite the doc. No automatable fixer.
     status: DELEGATE
 
+  architecture.api.contract_current:
+    action: fix.modularity
+    confidence: 0.40
+    description: >
+      ADR-087 D9. Regenerating the committed document (core-admin docs
+      generate --write) is deterministic, but it publishes a contract change,
+      which a person reviews in the pull request. action: field is a
+      placeholder (#1393).
+    status: DELEGATE
+
   governance.intent_vocabulary.no_hardcoded_rule_ids:
     action: fix.modularity
     confidence: 0.40

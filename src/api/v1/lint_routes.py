@@ -28,7 +28,7 @@ ROUTER_EXPOSURE = "user-facing"
 router = APIRouter(
     prefix="/lint",
     # F-40.1: public — lints the governed repository, a consumer operation
-    # (ADR-146 amendment 2026-10-03; CORE-OEM-API §3.12).
+    # (ADR-146 amendment 2026-10-03; CORE-OEM-API §3).
 )
 
 # ADR-132 D9 (#808): routes confirmed intentionally ungated, with rationale.

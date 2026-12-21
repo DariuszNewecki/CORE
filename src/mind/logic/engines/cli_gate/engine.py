@@ -5,10 +5,12 @@
 Audits the Typer command registry as a single context-level surface.
 Replaces the manual ``audit_cli_registry`` self-check path for the
 seven registry-interrogating rules and adds source-AST verification of
-``cli.discovery_strict`` against the CLI loader file.
+``cli.discovery_strict`` against the CLI loader file. ``openapi_current``
+compares the committed API contract with the routes the audited tree's API
+publishes (``api.contract_current``); it does not walk the registry.
 
 CONSTITUTIONAL ALIGNMENT:
-- All ten check_types are context-level (``is_context_level_for``
+- All eleven check_types are context-level (``is_context_level_for``
   returns True) — the substrate is the live Typer app, not a per-file
   walk, so the per-file dispatcher is never engaged.
 - The Typer app import is deferred to ``verify_context`` so engine
@@ -32,6 +34,7 @@ from mind.logic.engines.cli_gate.checks import (
     HelpRequiredCheck,
     NoDuplicatesCheck,
     NoLayerExposureCheck,
+    OpenApiCurrentCheck,
     ReferenceCurrentCheck,
     ResourceFirstCheck,
     StandardVerbsCheck,
@@ -51,6 +54,9 @@ logger = getLogger(__name__)
 _ADMIN_CLI_REL = Path("src") / "cli" / "admin_cli.py"
 # Reads the audited tree's source, not the imported app: valid either way.
 _SOURCE_ONLY_CHECKS = frozenset({"discovery_strict"})
+# Read the audited tree's API, not the CLI: they never walk the registry, and
+# guard their own import against the same #965 mismatch.
+_NO_REGISTRY_CHECKS = frozenset({"openapi_current"})
 
 
 # ID: aed8de1d-e261-48e2-8d89-43cb90dcee55
@@ -77,6 +83,8 @@ class CliGateEngine(BaseEngine):
             # ADR-167: docs correspondence with the live CLIs.
             "reference_current",
             "docs_no_phantom_commands",
+            # ADR-087 D9: the committed API contract matches the routes.
+            "openapi_current",
         }
     )
 
@@ -95,6 +103,7 @@ class CliGateEngine(BaseEngine):
             DiscoveryStrictCheck(path_resolver=path_resolver),
             ReferenceCurrentCheck(path_resolver=path_resolver),
             DocsNoPhantomCommandsCheck(path_resolver=path_resolver),
+            OpenApiCurrentCheck(path_resolver=path_resolver),
         ]
 
         self._checks: dict[str, CliCheck] = {
@@ -139,6 +148,15 @@ class CliGateEngine(BaseEngine):
                 )
             ]
 
+        if check_type in _NO_REGISTRY_CHECKS:
+            try:
+                return check_logic.verify([], params)
+            except Exception as exc:
+                logger.error(
+                    "cli_gate check '%s' failed: %s", check_type, exc, exc_info=True
+                )
+                return [self._internal_error(check_type, exc)]
+
         try:
             commands = self._walk_registry()
         except CliNotAuditedError as exc:
@@ -166,14 +184,16 @@ class CliGateEngine(BaseEngine):
             logger.error(
                 "cli_gate check '%s' failed: %s", check_type, exc, exc_info=True
             )
-            return [
-                AuditFinding(
-                    check_id=f"cli_gate.{check_type}.error",
-                    severity=AuditSeverity.BLOCK,
-                    message=(f"Internal cli_gate error during {check_type}: {exc}"),
-                    file_path="none",
-                )
-            ]
+            return [self._internal_error(check_type, exc)]
+
+    @staticmethod
+    def _internal_error(check_type: str, exc: Exception) -> AuditFinding:
+        return AuditFinding(
+            check_id=f"cli_gate.{check_type}.error",
+            severity=AuditSeverity.BLOCK,
+            message=f"Internal cli_gate error during {check_type}: {exc}",
+            file_path="none",
+        )
 
     # ID: df3b2825-4023-47f0-b55a-492f21ee2ba0
     def _walk_registry(self) -> list[dict[str, Any]]:

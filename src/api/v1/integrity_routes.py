@@ -43,7 +43,7 @@ ROUTER_EXPOSURE = "governor-only"
 router = APIRouter(
     prefix="/integrity",
     # F-40.1: public — fingerprints the governed repository's src/, a
-    # consumer operation (ADR-146 amendment 2026-10-03; CORE-OEM-API §3.10).
+    # consumer operation (ADR-146 amendment 2026-10-03; CORE-OEM-API §3).
     dependencies=[require_governor],
 )
 
