@@ -22,3 +22,21 @@ def test_PathResolver_phase(tmp_path: Path) -> None:
 
     assert result == phase_file
     assert result.exists()
+
+
+
+
+
+# ID: 2ac6f7d7-b13d-4a1a-9398-72021acb65a4
+def test_PathResolver_prompt(tmp_path):
+    resolver = PathResolver(tmp_path)
+
+    prompts_dir = tmp_path / "prompts"
+    prompts_dir.mkdir()
+    prompt_dir = prompts_dir / "my_prompt"
+    prompt_dir.mkdir()
+
+    resolver._prompts_dir = prompts_dir
+
+    result = resolver.prompt("my_prompt")
+    assert result == prompt_dir
