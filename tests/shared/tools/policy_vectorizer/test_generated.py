@@ -42,3 +42,54 @@ async def test_PolicyVectorizer_search_policies():
     )
     mock_service_instance.query.assert_awaited_once_with("data retention", limit=2)
     assert results == expected_results
+
+
+
+
+
+# ID: 88148296-46a8-487a-9944-7a1555ef4697
+async def test_PolicyVectorizer_vectorize_all_policies():
+    repo_root = MagicMock()
+    cognitive_service = MagicMock()
+    qdrant_service = MagicMock()
+
+    vectorizer = PolicyVectorizer(
+        repo_root=repo_root,
+        cognitive_service=cognitive_service,
+        qdrant_service=qdrant_service,
+    )
+
+    fake_items = [
+        MagicMock(payload={"doc_id": "doc-1"}),
+        MagicMock(payload={"doc_id": "doc-1"}),
+        MagicMock(payload={"doc_id": "doc-2"}),
+    ]
+    fake_results = [MagicMock(), MagicMock()]
+
+    mock_adapter = MagicMock()
+    mock_adapter.policies_to_items.return_value = fake_items
+
+    mock_service = MagicMock()
+    mock_service.ensure_collection = AsyncMock()
+    mock_service.index_items = AsyncMock(return_value=fake_results)
+
+    with (
+        patch(
+            "shared.tools.policy_vectorizer.ConstitutionalAdapter",
+            return_value=mock_adapter,
+        ),
+        patch(
+            "shared.tools.policy_vectorizer.VectorIndexService",
+            return_value=mock_service,
+        ),
+    ):
+        result = await vectorizer.vectorize_all_policies()
+
+    assert result == {
+        "success": True,
+        "policies_vectorized": 2,
+        "chunks_created": 3,
+        "indexed_count": 2,
+    }
+    mock_service.ensure_collection.assert_awaited_once()
+    mock_service.index_items.assert_awaited_once()
