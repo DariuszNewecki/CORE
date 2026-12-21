@@ -534,9 +534,6 @@ def test_PathResolver_repo_root(tmp_path):
     assert result == tmp_path.resolve()
 
 
-
-
-
 # ID: 794c26ff-132a-4414-aea1-2ae54090330a
 def test_PathResolver_from_repo(tmp_path):
     repo_root = tmp_path / "repo"
@@ -555,3 +552,41 @@ def test_PathResolver_from_repo(tmp_path):
     assert resolver._repo_root == repo_root.resolve()
     assert resolver._intent_root == intent_root
     assert resolver._meta == meta
+
+
+
+
+
+# ID: fba974f1-85a9-49b1-96e7-22fa5f881f3b
+def test_PathResolver(tmp_path: Path):
+    repo_root = tmp_path / "repo"
+    resolver = PathResolver.from_repo(repo_root)
+
+    assert resolver.repo_root == repo_root.resolve()
+    assert resolver.var_dir == repo_root.resolve() / "var"
+    assert resolver.logs_dir == repo_root.resolve() / "var" / "logs"
+    assert resolver.tmp_dir == repo_root.resolve() / "var" / "tmp"
+    assert resolver.grc_catalogs_dir == repo_root.resolve() / "grc-catalogs"
+    assert resolver.audit_findings_path == (
+        repo_root.resolve() / "var" / "reports" / "audit_findings.json"
+    )
+
+    # intent_root lazily resolved via law_roots
+    with patch(
+        "shared.infrastructure.intent.law_roots.intent_root_for",
+        return_value=repo_root.resolve() / ".intent",
+    ) as mock_intent_root_for:
+        intent = resolver.intent_root
+        mock_intent_root_for.assert_called_once_with(repo_root.resolve())
+
+    assert intent == repo_root.resolve() / ".intent"
+    assert resolver.governance_config_path == (
+        intent / "enforcement" / "config" / "governance_paths.yaml"
+    )
+
+    # prompts_dir falls back to default when governance config is missing
+    assert resolver.prompts_dir == repo_root.resolve() / "var" / "prompts"
+
+    required = resolver.required_runtime_dirs()
+    assert all(isinstance(p, Path) and isinstance(label, str) for p, label in required)
+    assert any(label == "var/logs/" for _, label in required)
