@@ -365,3 +365,24 @@ async def test_status_spend():
 
     mock_get_spend.assert_awaited_once_with(mock_session, 7)
     assert result == mock_spend_result
+
+
+
+import pytest
+
+from api.v1.inspect_routes import status_models
+
+
+@pytest.mark.asyncio
+# ID: 503e1f75-c029-4ba8-b849-b72f35c20205
+async def test_status_models():
+    session = MagicMock()
+    expected = {"plan": "model-a", "build": "model-b"}
+
+    with patch(
+        "api.v1.inspect_routes.get_role_models", new=AsyncMock(return_value=expected)
+    ) as mock_get_role_models:
+        result = await status_models(session=session)
+
+    mock_get_role_models.assert_awaited_once_with(session)
+    assert result == expected
