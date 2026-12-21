@@ -175,7 +175,7 @@ copied, by the next agent.
 **Limit that applies here.** This entry first called the finding wrong: it
 took the calls in `src/shared/infrastructure/llm/client.py` for real ones. They
 were example code in a docstring; nothing called the three methods. They have
-since been deleted; the rule stays reporting until a release carries vulture. The rule wraps vulture at 60%
+since been deleted and the rule is now blocking. The rule wraps vulture at 60%
 confidence, so it still cannot see a call from a script outside `src/` or by
 name; such a symbol is listed, with its reason, in
 `.intent/enforcement/config/dead_code_baseline.yaml`.

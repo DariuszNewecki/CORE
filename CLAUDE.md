@@ -26,7 +26,9 @@ src/cli/     Typer commands; Rich rendering only here
 
 ## Facts (update when they change)
 
-- PyPI: `core-runtime` 3.3.0 (2026-12-04; consumer: external plug-ins).
+- PyPI: `core-runtime` 3.4.1 (2026-12-21; vulture via the engine's interpreter, #1591;
+  consumers: pipx/uvx installs, proof run 11). 3.4.0 (same day) added the MCP registry
+  listing `io.github.DariuszNewecki/core`. CI's released-engine pin (`RELEASED_ENGINE`) is 3.4.1.
 - Latest proof run: 12 (#1517, 2026-12-06, on 3.3.0 from PyPI, three foreign repos);
   report only, no gate; every step worked, six docs gaps filed, all fixed on main.
   Run 10 (#1514, 2026-12-05). Next run: 11 (README new-project path at 33e5ca46,

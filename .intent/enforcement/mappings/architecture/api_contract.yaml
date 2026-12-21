@@ -1,0 +1,7 @@
+mappings:
+  architecture.api.contract_current:
+    engine: cli_gate
+    params:
+      check_type: openapi_current
+    scope:
+      applies_to: ["docs/reference/openapi.json"]
