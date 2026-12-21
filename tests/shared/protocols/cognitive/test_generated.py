@@ -58,7 +58,6 @@ async def test_CognitiveProtocol_aget_vectorizer_client():
     dummy.aget_vectorizer_client.assert_awaited_once_with()
 
 
-
 import pytest
 
 
@@ -82,3 +81,26 @@ async def test_CognitiveProtocol_get_embedding_for_code():
     assert all(isinstance(v, float) for v in result)
     assert result == [0.1, 0.2, 0.3]
     fake.get_embedding_for_code.assert_awaited_once_with("def foo():\n    return 42\n")
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 8e4f5827-332f-4b2a-b046-91f22cffe239
+async def test_CognitiveProtocol_aget_client_for_role():
+    # ID: afea2688-6e6b-428f-a410-0a75622fc2de
+    class DummyCognitive(CognitiveProtocol):
+        # ID: 80eaca48-ae7c-4f58-ace9-0854a6ab624e
+        async def aget_client_for_role(self, role_name: str, **kwargs):
+            return await self._client_factory(role_name=role_name, **kwargs)
+
+    dummy = DummyCognitive()
+    expected_client = object()
+    dummy._client_factory = AsyncMock(return_value=expected_client)
+
+    client = await dummy.aget_client_for_role("planner", temperature=0.2)
+
+    assert client is expected_client
+    dummy._client_factory.assert_awaited_once_with(role_name="planner", temperature=0.2)
