@@ -207,11 +207,27 @@ def test_governed_exclusion_added_is_weakening() -> None:
 
 def test_dead_code_baseline_gain_is_weakening() -> None:
     path = ".intent/enforcement/config/dead_code_baseline.yaml"
-    old = {path: b'baseline:\n  - "src/a.py::f"\n'}
-    new = {path: b'baseline:\n  - "src/a.py::f"\n  - "src/b.py::g"\n'}
+    f = b'  - symbol: "src/a.py::f"\n    reason: r\n'
+    g = b'  - symbol: "src/b.py::g"\n    reason: r\n'
+    old = {path: b"baseline:\n" + f}
+    new = {path: b"baseline:\n" + f + g}
     warnings = compute_warnings(old, new)
     assert [(w.category, w.message, w.weakening) for w in warnings] == [
         ("baseline_added", "dead-code baseline gains src/b.py::g", True)
     ]
     # Shrinking the baseline is not a warning.
     assert compute_warnings(new, old) == []
+
+
+def test_dead_code_baseline_end_date_moved_later_or_dropped_is_weakening() -> None:
+    path = ".intent/enforcement/config/dead_code_baseline.yaml"
+    entry = b'baseline:\n  - symbol: "src/a.py::f"\n    reason: r\n'
+    dated = {path: entry + b"    until: 2027-03-31\n"}
+    later = {path: entry + b"    until: 2027-06-30\n"}
+    sooner = {path: entry + b"    until: 2027-01-31\n"}
+    undated = {path: entry}
+    for new in (later, undated):
+        (w,) = compute_warnings(dated, new)
+        assert (w.category, w.weakening) == ("baseline_extended", True)
+        assert "was 2027-03-31" in w.message
+    assert compute_warnings(dated, sooner) == []

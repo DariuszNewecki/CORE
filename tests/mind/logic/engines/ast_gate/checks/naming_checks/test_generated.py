@@ -24,31 +24,6 @@ def test_NamingChecks_check_test_file_naming() -> None:
 import ast
 from unittest.mock import patch
 
-from mind.logic.engines.ast_gate.checks.naming_checks import (
-    ASTHelpers,
-)
-
-
-# ID: 00b28107-9dd3-4868-ac57-db6c6d0459aa
-def test_NamingChecks_check_cli_async_helpers_private() -> None:
-    source = (
-        "async def _private_helper():\n"
-        "    pass\n"
-        "async def __dunder_helper__():\n"
-        "    pass\n"
-        "async def public_helper():\n"
-        "    pass\n"
-    )
-    tree = ast.parse(source)
-
-    with patch.object(ASTHelpers, "lineno", return_value=5) as mock_lineno:
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-
-    assert result == [
-        "Line 5: Async helper 'public_helper' must be private (start with _)"
-    ]
-    mock_lineno.assert_called_once()
-
 
 # ID: 587f08a1-2b89-4fad-abfb-4ba6a2656c83
 def test_NamingChecks_check_type_annotations() -> None:
@@ -81,25 +56,6 @@ from unittest.mock import MagicMock
 # ID: ed80d2c1-b159-4ad7-ae69-4660d0f6d9b4
 def test_NamingChecks() -> None:
     from mind.logic.engines.ast_gate.checks.naming_checks import NamingChecks
-
-    # check_cli_async_helpers_private: public async helper flagged, private not
-    tree = ast.parse(
-        "async def helper():\n"
-        "    pass\n"
-        "async def _private_helper():\n"
-        "    pass\n"
-        "async def __dunder__():\n"
-        "    pass\n"
-    )
-    with patch(
-        "mind.logic.engines.ast_gate.checks.naming_checks.ASTHelpers"
-    ) as mock_helpers:
-        mock_helpers.lineno = MagicMock(return_value=1)
-        findings = NamingChecks.check_cli_async_helpers_private(tree)
-
-    assert len(findings) == 1
-    assert "helper" in findings[0]
-    assert "_private_helper" not in findings[0]
 
     # check_test_file_naming: non-prefixed test file flagged
     named_findings = NamingChecks.check_test_file_naming("src/pkg/mytest_file.py")

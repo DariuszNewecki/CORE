@@ -17,32 +17,6 @@ class NamingChecks:
     """Naming convention and structural checks."""
 
     @staticmethod
-    # ID: 3143745b-3095-4aa4-a7c9-5c8d9b770a95
-    def check_cli_async_helpers_private(tree: ast.AST) -> list[str]:
-        """
-        Enforce: Async helpers in CLI must be private (start with _).
-
-        ROI: Eliminates 92 violations from CliNamingCheck.
-        """
-        findings: list[str] = []
-
-        for node in ast.walk(tree):
-            if not isinstance(node, ast.AsyncFunctionDef):
-                continue
-
-            if node.name.startswith("_"):
-                continue
-
-            if node.name.startswith("__") and node.name.endswith("__"):
-                continue
-
-            findings.append(
-                f"Line {ASTHelpers.lineno(node)}: Async helper '{node.name}' must be private (start with _)"
-            )
-
-        return findings
-
-    @staticmethod
     # ID: 808680cf-71de-4267-bf08-a734239ab10c
     def check_test_file_naming(file_path: str) -> list[str]:
         """

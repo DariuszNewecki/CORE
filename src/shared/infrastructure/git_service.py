@@ -709,20 +709,6 @@ class GitService:
                 i += 1  # a rename/copy entry is followed by its source path
         return sorted(set(paths))
 
-    # ID: db520983-cdb8-4b99-a1d9-60467128b6dc
-    def add_all(self) -> None:
-        """Stages all changes, including untracked files.
-
-        Intended for manual/CLI callers (governor-driven flows) that
-        legitimately want to capture every working-tree change.
-        Autonomous workers must NOT use this — they must use
-        ``add(path)`` or ``commit_paths(paths, message)`` so their
-        commits are scoped to declared files and cannot accidentally
-        sweep in unrelated working-tree changes (debug edits, partial
-        WIP, other workers' artifacts).
-        """
-        self._run_command(["add", "-A"])
-
     # ID: 823668c8-17fc-4472-9d37-b22735b8d018
     def add(self, path: str | Path) -> None:
         """Stages a specific file."""

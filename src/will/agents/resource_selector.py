@@ -28,65 +28,6 @@ class ResourceSelector:
     """
 
     @staticmethod
-    # ID: 3398db27-785f-4e20-bf33-bd962c8ef8c8
-    def select_resource_for_role(
-        role_name: str,
-        roles: list[CognitiveRole],
-        resources: list[LlmResource],
-        assignments: list[RoleResourceAssignment] | None = None,
-        *,
-        system_operating_mode: str,
-    ) -> LlmResource | None:
-        """
-        Apply Mind rules to select resource for role.
-        Pure function - no state, no side effects.
-
-        ADR-052 Phase 3: the role→resource override now arrives via
-        ``assignments`` (the role_resource_assignments table), not via
-        the dropped ``cognitive_roles.assigned_resource`` column. The
-        primary assignment is the active row at ``priority=1`` for the
-        role. When ``assignments`` is ``None`` or empty, the selector
-        falls back to qualified-by-capability scoring.
-
-        ADR-052 principle #6 (#333) / ADR-090: resources are filtered by
-        locality against ``system_operating_mode`` before any assignment
-        lookup or capability check. Per-role operating_mode override removed
-        (ADR-090 D5: operating_mode is Resource-layer, not Role-layer).
-        """
-        role = next((r for r in roles if r.role == role_name), None)
-        if not role:
-            logger.error("Role '%s' not found in Mind", role_name)
-            return None
-
-        resources = ResourceSelector._filter_by_locality(
-            resources, system_operating_mode, role_name
-        )
-        if not resources:
-            logger.error(
-                "No resources match locality for role '%s' under operating_mode='%s'",
-                role_name,
-                system_operating_mode,
-            )
-            return None
-
-        primary = _primary_assignment(role_name, assignments)
-        if primary is not None:
-            resource = next((r for r in resources if r.name == primary), None)
-            if resource:
-                logger.debug(
-                    "Using assigned resource '%s' for '%s'", resource.name, role_name
-                )
-                return resource
-
-        qualified = [r for r in resources if ResourceSelector._is_qualified(r, role)]
-        if not qualified:
-            logger.error("No qualified resources for role '%s'", role_name)
-            return None
-        best = min(qualified, key=ResourceSelector._score_resource)
-        logger.info("Selected '%s' for '%s' (lowest cost)", best.name, role_name)
-        return best
-
-    @staticmethod
     # ID: d4e7b2a9-3c5f-4862-9d1c-7e8b5a2f4c6d
     def select_resources_for_role(
         role_name: str,
@@ -98,7 +39,7 @@ class ResourceSelector:
         high_reasoning: bool = False,
     ) -> list[LlmResource]:
         """
-        Plural counterpart to ``select_resource_for_role`` — return every
+        Return every
         qualified resource for the role ordered by ``_score_resource``
         (lowest cost first), with the assigned resource at position 0 if
         present and resolvable by name.

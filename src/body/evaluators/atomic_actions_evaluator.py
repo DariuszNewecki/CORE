@@ -16,8 +16,7 @@ PURIFIED (V2.3.0)
 
 This module is the audit orchestration shell. The contract definition
 (AtomicActionViolation dataclass, AST predicates, validator functions)
-lives in atomic_actions_rules.py. The CLI-facing formatter lives in
-atomic_actions_format.py.
+lives in atomic_actions_rules.py.
 """
 
 from __future__ import annotations

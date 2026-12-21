@@ -171,11 +171,15 @@ _TWO_ITEMS = (
 )
 
 
-def _write_baseline(tmp_path: Path, entries: list[str]) -> str:
+def _write_baseline(tmp_path: Path, entries: list[str], until: str = "") -> str:
     rel = "enforcement/config/dead_code_baseline.yaml"
     path = tmp_path / ".intent" / rel
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("baseline:\n" + "".join(f'  - "{e}"\n' for e in entries))
+    tail = f"    until: {until}\n" if until else ""
+    path.write_text(
+        "baseline:\n"
+        + "".join(f'  - symbol: "{e}"\n    reason: "r"\n{tail}' for e in entries)
+    )
     return rel
 
 
@@ -211,6 +215,36 @@ async def test_fully_baselined_file_reports_nothing(tmp_path: Path) -> None:
         violations = await check.verify(file_path=None, params={"baseline": rel})
 
     assert violations == []
+
+
+# ID: b4ac0a57-6b1f-481e-8f13-20d4f7121dc0
+async def test_an_entry_past_its_until_date_stops_hiding_its_finding(
+    tmp_path: Path,
+) -> None:
+    """An undecided entry surfaces again on its own: past ``until`` it is
+    reported like any new dead code; on or before it, it stays hidden."""
+    check = _make_check(tmp_path)
+    for until, reported in (("2000-01-01", 2), ("2999-12-31", 1)):
+        rel = _write_baseline(tmp_path, ["src/a.py::old_debt"], until=until)
+        with patch(
+            "mind.logic.engines.workflow_gate.checks.dead_code.run_vulture",
+            new=AsyncMock(return_value=SubprocessResult(_TWO_ITEMS, "", 3)),
+        ):
+            violations = await check.verify(file_path=None, params={"baseline": rel})
+        assert violations[0].context["issue_count"] == reported, until
+
+
+# ID: ac5bfed5-31cf-4514-b1fc-5de7e21c9b10
+async def test_an_entry_without_a_reason_fails_loud(tmp_path: Path) -> None:
+    rel = "enforcement/config/dead_code_baseline.yaml"
+    path = tmp_path / ".intent" / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text('baseline:\n  - "src/a.py::old_debt"\n')
+    violations = await _make_check(tmp_path).verify(
+        file_path=None, params={"baseline": rel}
+    )
+    assert len(violations) == 1
+    assert "baseline unreadable" in str(violations[0])
 
 
 # ID: d757ef39-32f4-4609-8940-a8385e34fbd2

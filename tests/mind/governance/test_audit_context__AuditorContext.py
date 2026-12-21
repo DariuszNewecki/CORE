@@ -7,7 +7,7 @@
       neither ``charter_path`` nor ``python_files`` exist on the current
       AuditorContext surface — the autogen vintage projected attributes
       that never landed. The current public surface is
-      ``intent_root, mind_path, get_files, get_tree, load_knowledge_graph,
+      ``intent_root, get_files, get_tree, load_knowledge_graph,
       reload_governance, sweep_llm_gate_cache, invalidate_file_cache``.
     * test_auditor_context_initialization rewritten for the current
       constructor signature
@@ -61,16 +61,6 @@ def test_intent_root_property():
     context.paths = mock_paths
     context.intent_path = mock_paths.intent_root
     assert context.intent_root == Path("/test/repo/.intent")
-
-
-def test_mind_path_property():
-    """Test the mind_path property."""
-    repo_path = Path("/test/repo")
-    context = AuditorContext(repo_path)
-    mock_paths = MagicMock()
-    mock_paths.mind_dir = Path("/test/repo/var/mind")
-    context.paths = mock_paths
-    assert context.mind_path == Path("/test/repo/var/mind")
 
 
 async def test_load_knowledge_graph_failure():
