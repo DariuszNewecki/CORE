@@ -8,6 +8,17 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.1] — 2026-12-21
+
+Patch release: one fix. Consumers: pipx and uvx installs (the README's second install path, and the MCP registry
+listing, which starts CORE with `uvx`), CI's released-engine audit, and proof run 11. No database migration.
+
+### Fixed
+
+- **Dead-code check on pipx, uvx and un-activated venvs (#1591):** 3.4.0 installed vulture but called it by name
+  from `PATH`, so `purity.no_dead_code` failed with "No such file or directory: 'vulture'" when the venv was not
+  activated. vulture now runs through the engine's own interpreter (`python -m vulture`).
+
 ## [3.4.0] — 2026-12-21
 
 Minor release: CORE in the MCP registry, the dead-code rule able to run on the released engine, and every fix
@@ -1598,7 +1609,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...HEAD
+[3.4.1]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/DariuszNewecki/CORE/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/DariuszNewecki/CORE/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/DariuszNewecki/CORE/compare/v3.1.0...v3.2.0
