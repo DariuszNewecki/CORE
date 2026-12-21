@@ -87,3 +87,94 @@ def test_stored_unverified():
         {"sha": "bbb", "first_seen": "2026-10-13"},
         {"sha": "aaa", "first_seen": "2026-10-14"},
     ]
+
+
+from shared.thesis_rules import Breach
+
+
+# ID: 5a0c8ae0-bff2-4039-8c25-2cee7d91dcc0
+def test_Breach():
+    breach = Breach(measure="sharpe_ratio", message="Sharpe dropped below threshold")
+    assert breach.measure == "sharpe_ratio"
+    assert breach.message == "Sharpe dropped below threshold"
+
+
+from shared.thesis_rules import ThesisMeasures
+
+
+# ID: ad84c885-7486-46e4-9be2-1ecf9b3fc004
+def test_ThesisMeasures_from_payload():
+    payload = {
+        "day": "2024-06-15",
+        "unverified_writes": 3,
+        "ai_share": 0.42,
+        "waste_per_change": 1.5,
+        "convergence": 0.87,
+    }
+
+    result = ThesisMeasures.from_payload(payload)
+
+    assert isinstance(result, ThesisMeasures)
+    assert result.day == date(2024, 6, 15)
+    assert result.unverified_writes == 3
+    assert result.ai_share == 0.42
+    assert result.waste_per_change == 1.5
+    assert result.convergence == 0.87
+
+
+from shared.thesis_rules import MEASURES
+
+
+# ID: 59feebe7-4fd9-4c0d-9abb-b34fdfde32c7
+def test_ThesisMeasures_as_payload():
+    fm = ThesisMeasures(
+        day=date(2024, 1, 15),
+        unverified_writes=3,
+        ai_share=0.25,
+        waste_per_change=1.5,
+        convergence=0.75,
+    )
+
+    payload = fm.as_payload()
+
+    assert payload == {
+        "day": "2024-01-15",
+        "unverified_writes": 3,
+        "ai_share": 0.25,
+        "waste_per_change": 1.5,
+        "convergence": 0.75,
+    }
+    assert set(payload.keys()) == {"day", *MEASURES}
+
+
+
+
+
+# ID: 832e8428-b93c-459e-b2c2-e451c8f10e21
+def test_ThesisMeasures():
+    day = date(2024, 5, 1)
+    measures = ThesisMeasures(
+        day=day,
+        unverified_writes=7,
+        ai_share=0.42,
+        waste_per_change=1.25,
+        convergence=0.9,
+    )
+
+    payload = measures.as_payload()
+
+    assert payload == {
+        "day": "2024-05-01",
+        "unverified_writes": 7,
+        "ai_share": 0.42,
+        "waste_per_change": 1.25,
+        "convergence": 0.9,
+    }
+
+    restored = ThesisMeasures.from_payload(payload)
+
+    assert restored.day == day
+    assert restored.unverified_writes == 7
+    assert restored.ai_share == 0.42
+    assert restored.waste_per_change == 1.25
+    assert restored.convergence == 0.9
