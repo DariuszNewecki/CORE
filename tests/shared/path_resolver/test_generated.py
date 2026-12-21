@@ -1,0 +1,24 @@
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import patch
+
+from shared.path_resolver import PathResolver
+
+
+# ID: cc5024e3-3b0b-4db0-a2be-b5b9f10a65f9
+def test_PathResolver_phase(tmp_path: Path) -> None:
+    repo_root = tmp_path
+    intent_root = repo_root / ".intent"
+    phases_dir = intent_root / "phases"
+    phases_dir.mkdir(parents=True)
+    phase_file = phases_dir / "build.yaml"
+    phase_file.write_text("phase: build\n")
+
+    resolver = PathResolver(repo_root=repo_root)
+
+    with patch.object(PathResolver, "intent_root", new=intent_root):
+        result = resolver.phase("build")
+
+    assert result == phase_file
+    assert result.exists()
