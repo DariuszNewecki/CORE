@@ -243,9 +243,6 @@ def test_PathResolver_tmp_dir(tmp_path: Path):
     assert result == tmp_path.resolve().joinpath("var", "tmp")
 
 
-
-
-
 # ID: f5e030bd-cf42-41f8-9a1c-b9c76a9144be
 def test_PathResolver_morgue_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -254,3 +251,17 @@ def test_PathResolver_morgue_dir(tmp_path):
 
     assert isinstance(result, Path)
     assert result == resolver.workflows_dir / "morgue"
+
+
+
+
+
+# ID: dfe53182-9f19-48ea-b1a3-ca209dcbcd77
+def test_PathResolver_canary_dir(tmp_path: Path) -> None:
+    resolver = PathResolver(repo_root=tmp_path)
+
+    canary = resolver.canary_dir
+
+    assert isinstance(canary, Path)
+    assert canary.name == "canary"
+    assert canary == resolver.workflows_dir / "canary"
