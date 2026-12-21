@@ -437,9 +437,6 @@ def test_PathResolver_build_dir(tmp_path):
     assert result == resolver._repo_root.joinpath(*resolver._DEFAULT_BUILD_SUBDIR)
 
 
-
-
-
 # ID: 2cda31a1-f24e-4efd-80ba-8531b3c85b13
 def test_PathResolver_workflows_dir(tmp_path: Path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -450,3 +447,18 @@ def test_PathResolver_workflows_dir(tmp_path: Path):
     assert result == tmp_path.resolve().joinpath(
         *PathResolver._DEFAULT_WORKFLOWS_SUBDIR
     )
+
+
+
+
+
+# ID: c2bef5d4-87c7-4669-8442-efb4139d5d95
+def test_PathResolver_grc_catalogs_dir(tmp_path: Path):
+    resolver = PathResolver(repo_root=tmp_path)
+    result = resolver.grc_catalogs_dir
+    if callable(result):
+        result = result()
+    assert isinstance(result, Path)
+    assert result == tmp_path.resolve() / "grc-catalogs"
+    assert result.name == "grc-catalogs"
+    assert result.parent == tmp_path.resolve()
