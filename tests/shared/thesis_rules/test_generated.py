@@ -97,3 +97,27 @@ def test_Breach():
     breach = Breach(measure="sharpe_ratio", message="Sharpe dropped below threshold")
     assert breach.measure == "sharpe_ratio"
     assert breach.message == "Sharpe dropped below threshold"
+
+
+
+from shared.thesis_rules import ThesisMeasures
+
+
+# ID: ad84c885-7486-46e4-9be2-1ecf9b3fc004
+def test_ThesisMeasures_from_payload():
+    payload = {
+        "day": "2024-06-15",
+        "unverified_writes": 3,
+        "ai_share": 0.42,
+        "waste_per_change": 1.5,
+        "convergence": 0.87,
+    }
+
+    result = ThesisMeasures.from_payload(payload)
+
+    assert isinstance(result, ThesisMeasures)
+    assert result.day == date(2024, 6, 15)
+    assert result.unverified_writes == 3
+    assert result.ai_share == 0.42
+    assert result.waste_per_change == 1.5
+    assert result.convergence == 0.87
