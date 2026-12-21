@@ -232,9 +232,6 @@ def test_PathResolver_mind_dir(tmp_path):
     assert tmp_path.resolve() in result.parents
 
 
-
-
-
 # ID: 56320541-e332-4d9c-9169-56746db963ed
 def test_PathResolver_tmp_dir(tmp_path: Path):
     with patch("shared.path_resolver.logger"):
@@ -244,3 +241,16 @@ def test_PathResolver_tmp_dir(tmp_path: Path):
 
     assert isinstance(result, Path)
     assert result == tmp_path.resolve().joinpath("var", "tmp")
+
+
+
+
+
+# ID: f5e030bd-cf42-41f8-9a1c-b9c76a9144be
+def test_PathResolver_morgue_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    result = resolver.morgue_dir
+
+    assert isinstance(result, Path)
+    assert result == resolver.workflows_dir / "morgue"
