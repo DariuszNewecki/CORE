@@ -99,7 +99,6 @@ def test_Breach():
     assert breach.message == "Sharpe dropped below threshold"
 
 
-
 from shared.thesis_rules import ThesisMeasures
 
 
@@ -121,3 +120,29 @@ def test_ThesisMeasures_from_payload():
     assert result.ai_share == 0.42
     assert result.waste_per_change == 1.5
     assert result.convergence == 0.87
+
+
+
+from shared.thesis_rules import MEASURES
+
+
+# ID: 59feebe7-4fd9-4c0d-9abb-b34fdfde32c7
+def test_ThesisMeasures_as_payload():
+    fm = ThesisMeasures(
+        day=date(2024, 1, 15),
+        unverified_writes=3,
+        ai_share=0.25,
+        waste_per_change=1.5,
+        convergence=0.75,
+    )
+
+    payload = fm.as_payload()
+
+    assert payload == {
+        "day": "2024-01-15",
+        "unverified_writes": 3,
+        "ai_share": 0.25,
+        "waste_per_change": 1.5,
+        "convergence": 0.75,
+    }
+    assert set(payload.keys()) == {"day", *MEASURES}
