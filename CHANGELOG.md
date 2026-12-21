@@ -8,6 +8,87 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.0] — 2026-12-21
+
+Minor release: CORE in the MCP registry, the dead-code rule able to run on the released engine, and every fix
+since 3.3.0. Consumers: proof run 11 (the README new-project path, installed from PyPI) and the MCP registry
+listing (#1548). No database migration.
+
+### Added
+
+- **MCP registry listing (#1548):** `server.json`, and `core-runtime` as a second name for the `core-admin` CLI, so
+  `uvx core-runtime mcp run` starts CORE's MCP server; the PyPI README carries the `mcp-name` line the registry
+  checks.
+- **`core-admin runtime models` (#1565):** shows which model each role calls.
+- **Rule `architecture.api.contract_current` (#1576):** the committed OpenAPI document is the public contract.
+  Reporting and unmapped until the released-engine pin is 3.4.0 (#1575).
+- **Autonomous test generation covers `src/shared/` (#1553).**
+- **Alert job (#1582):** public issue and PR text is checked against a configured list of names that must not
+  appear in it.
+
+### Changed
+
+- **vulture is a runtime dependency (#1585):** `purity.no_dead_code` runs vulture; it was a dev-only dependency,
+  so an installed CORE could not evaluate the rule.
+- **Dead-code baseline (#1583):** each entry has a symbol, a reason and an end date; the dead code it listed is
+  deleted (#1579, #1583, #1584). The rule stays reporting in this release.
+- **Promotion summary (#1505, #1508, #1544, #1554):** lists every rule a promotion weakens, bundled packs
+  included, and new exemptions on all three routes; reads a renamed file at `live` under its old path.
+  `promote propose` refuses to run without `DATABASE_URL` (#1524).
+- **Audit output (#1538):** a summary row names each kind of finding.
+- **CLI help (#1523):** no internal references in any command's or option's help.
+- **Faster CLI start (#1493):** qdrant_client and the MCP SDK load only when used.
+- **Embedding (#1566):** batches are sent in windows of 32.
+- **Law wording:** `unix_philosophy` is planned, not "currently stubbed" (#1526).
+- **Positioning and docs (ADR-179):** README headline, violation gallery, known limits, terminal demo of the
+  new-project flow, the new-project path ends on a real violation, first-run gaps from proof run 12, PyPI summary
+  and CLI help, what CORE does, cold reviewer (#1503, #1510, #1512, #1513, #1515, #1518, #1525, #1546, #1547,
+  #1555); release policy: release only when the minor number changes (#1495), then a patch bump by default, minor or major
+  only on the governor's request, set by `scripts/release_pins.py --bump` (#1586); contributor notes (#1542, #1551).
+- **CI and build:** the stateless audit step accepts only PASS (#1539); coverage job named "Coverage (combined)"
+  (#1556) and its floor text names the enforced 65% (#1500); the expired freeze-scope check removed (#1519);
+  ruff lints `tests/` and `scripts/`, F841 no longer ignored (#1536); three mypy overrides that matched nothing
+  removed (#1534).
+- **Infrastructure:** Postgres and Qdrant published on loopback only (#1475); Qdrant server 1.20.3 to match its
+  client (#1491).
+
+### Fixed
+
+- **`ast_gate` (#1520):** a bare `except` that re-raises is not a swallowed exception.
+- **`arch.no_raw_sql_in_routes` (#1540):** ignores SQL words inside names.
+- **`purity.no_direct_writes` (#1531):** sees writes through a `Path` receiver.
+- **`modularity` (#1506):** `pathlib` and `json` no longer count as the file_io concern.
+- **`cli_gate` (#1528):** a whitespace-only loader is a missing loader.
+- **`workflow_gate` (#1550):** mypy runs against the audited project's environment; a missing declared
+  dependency is "not evaluated".
+- **Installs (#1507):** carry CORE's current META schemas.
+- **`async_command` (#1527):** refuses to run inside a running loop.
+- **Test generation:** generated imports resolve against the repo's source tree (#1480); a candidate also runs
+  before the tests that import its module (#1499); methods resolve on their class, and a test that only skips is
+  not a pass (#1529); a fenced code block ends at a closing fence line (#1552); the stub that reported success
+  removed (#1530); `TestGapEvaluator` resolves both paths inside the repository (#1564).
+- **Daemon (#1484, #1485):** the watchdog pinger pings at once and starts before startup work; the dedup probe
+  reads the catalog, not every blackboard row (a migration `verify` probe only, no schema change).
+- **Blackboard (#1487):** retention for old heartbeats and run reports.
+- **Release images (#1498):** install the wheel the PyPI wait step downloaded.
+- **Coherence check (#1567, #1578):** lists every decision in `DECISIONS.md`, new ones trigger a run; the
+  same-concern setup no longer manufactures candidates.
+- **LLM (#1570):** the Anthropic provider reads text blocks and works with claude-sonnet-5-5.
+- **Hooks (#1562, #1563):** Stop hooks judge the last assistant message; PreToolUse guard hooks refuse the call
+  when they cannot run.
+- **Paths (#1577):** containment check in the form CodeQL recognises.
+- **Specs (#1572):** twelve confirmed coherence findings closed.
+
+### Tests
+
+- CORE's generated tests (#1489, #1560, #1569, #1574).
+- No wall-clock margins or repo-wide timeouts; no copied pytest-cov env stripping (#1532, #1533, #1535).
+
+### Security
+
+- **Dependencies (#1477, #1478):** minor and patch updates, among them sqlalchemy 2.1.9, pydantic 2.14.4,
+  numpy 2.5.5 and click 8.5.1.
+
 ## [3.3.0] — 2026-11-16
 
 Minor release: the engine contract and plug-ins (#1339), and notice that the engines which do not audit code leave
@@ -1517,7 +1598,9 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.2.0...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...HEAD
+[3.4.0]: https://github.com/DariuszNewecki/CORE/compare/v3.3.0...v3.4.0
+[3.3.0]: https://github.com/DariuszNewecki/CORE/compare/v3.2.0...v3.3.0
 [3.2.0]: https://github.com/DariuszNewecki/CORE/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/DariuszNewecki/CORE/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/DariuszNewecki/CORE/compare/v2.16.1...v3.0.0
