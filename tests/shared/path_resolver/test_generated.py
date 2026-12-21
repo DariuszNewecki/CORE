@@ -169,9 +169,6 @@ def test_PathResolver_audit_findings_processed_path(tmp_path):
     assert result.parent == resolver.reports_dir
 
 
-
-
-
 # ID: aa5960f5-e872-4557-94c2-ffeca1cd51da
 def test_PathResolver_audit_findings_path(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -179,3 +176,24 @@ def test_PathResolver_audit_findings_path(tmp_path):
     assert isinstance(result, Path)
     assert result == resolver.reports_dir / "audit_findings.json"
     assert result.name == "audit_findings.json"
+
+
+# ID: 4da53ee3-e997-4244-a34a-a2dfc82cdd94
+def test_PathResolver_remediation_map_path(tmp_path):
+    from pathlib import Path
+
+    from shared.path_resolver import PathResolver
+
+    resolver = PathResolver(tmp_path)
+    intent_root = tmp_path / ".intent"
+    resolver._intent_root = intent_root
+
+    result = resolver.remediation_map_path
+
+    if callable(result):
+        result = result()
+
+    assert (
+        result == intent_root / "enforcement" / "remediation" / "auto_remediation.yaml"
+    )
+    assert isinstance(result, Path)
