@@ -253,9 +253,6 @@ def test_PathResolver_morgue_dir(tmp_path):
     assert result == resolver.workflows_dir / "morgue"
 
 
-
-
-
 # ID: dfe53182-9f19-48ea-b1a3-ca209dcbcd77
 def test_PathResolver_canary_dir(tmp_path: Path) -> None:
     resolver = PathResolver(repo_root=tmp_path)
@@ -265,3 +262,19 @@ def test_PathResolver_canary_dir(tmp_path: Path) -> None:
     assert isinstance(canary, Path)
     assert canary.name == "canary"
     assert canary == resolver.workflows_dir / "canary"
+
+
+
+
+
+# ID: c4c3190a-8a16-4d87-8392-dcb8e22bad19
+def test_PathResolver_pending_writes_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    workflows_dir = tmp_path / "workflows"
+    with patch.object(
+        PathResolver,
+        "workflows_dir",
+        new_callable=lambda: property(lambda self: workflows_dir),
+    ):
+        result = resolver.pending_writes_dir
+    assert result == workflows_dir / "pending_writes"
