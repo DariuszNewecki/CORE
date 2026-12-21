@@ -338,9 +338,6 @@ def test_PathResolver_mind_export(tmp_path):
     assert result == tmp_path / "mind_export" / "agent.yaml"
 
 
-
-
-
 # ID: 33c21730-8cd8-4fd1-88c4-a786adbaaebd
 def test_PathResolver_mind_export_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -349,3 +346,26 @@ def test_PathResolver_mind_export_dir(tmp_path):
 
     assert isinstance(result, Path)
     assert result == (Path(tmp_path).resolve() / "var" / "core" / "mind_export")
+
+
+
+
+
+# ID: 7dc52b3c-a491-44d2-aded-781295f8eff5
+def test_PathResolver_knowledge_dir():
+    repo_root = Path("/tmp/core-repo")
+    resolver = PathResolver(repo_root)
+
+    expected = (
+        Path(repo_root).resolve().joinpath(*PathResolver._DEFAULT_KNOWLEDGE_SUBDIR)
+    )
+
+    knowledge_dir_attr = resolver.knowledge_dir
+    if callable(knowledge_dir_attr):
+        result = knowledge_dir_attr()
+    else:
+        result = knowledge_dir_attr
+
+    assert isinstance(result, Path)
+    assert result == expected
+    assert str(result).startswith(str(Path(repo_root).resolve()))
