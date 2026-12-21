@@ -348,9 +348,6 @@ def test_PathResolver_mind_export_dir(tmp_path):
     assert result == (Path(tmp_path).resolve() / "var" / "core" / "mind_export")
 
 
-
-
-
 # ID: 7dc52b3c-a491-44d2-aded-781295f8eff5
 def test_PathResolver_knowledge_dir():
     repo_root = Path("/tmp/core-repo")
@@ -369,3 +366,18 @@ def test_PathResolver_knowledge_dir():
     assert isinstance(result, Path)
     assert result == expected
     assert str(result).startswith(str(Path(repo_root).resolve()))
+
+
+
+
+
+# ID: 176eada1-d9ec-43fd-b6d1-a771da2a5aac
+def test_PathResolver_context_cache_dir(tmp_path):
+    with patch("shared.path_resolver.logger"):
+        resolver = PathResolver(repo_root=tmp_path)
+        result = resolver.context_cache_dir
+
+    assert isinstance(result, Path)
+    assert result == tmp_path.resolve().joinpath(
+        *PathResolver._DEFAULT_CONTEXT_CACHE_SUBDIR
+    )
