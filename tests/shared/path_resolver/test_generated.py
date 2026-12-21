@@ -39,9 +39,6 @@ def test_PathResolver_prompt(tmp_path):
     assert result == prompt_dir
 
 
-
-
-
 # ID: 5440bf20-8260-44fe-a0c5-0732cf901b14
 def test_PathResolver_workflow(tmp_path):
     repo_root = tmp_path
@@ -64,3 +61,25 @@ def test_PathResolver_workflow(tmp_path):
 
     assert found == workflow_file
     assert found.exists()
+
+
+
+
+
+# ID: a4c1e4aa-12f5-4496-990c-5f9107c96a26
+def test_PathResolver_policy(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    intent_root = tmp_path / ".intent"
+    policies_dir = intent_root / "policies"
+    policies_dir.mkdir(parents=True)
+
+    policy_file = policies_dir / "security_policy.json"
+    policy_file.write_text("{}")
+
+    resolver._intent_root = intent_root
+
+    result = resolver.policy("policies/security_policy")
+
+    assert result == policy_file
+    assert result.is_file()
