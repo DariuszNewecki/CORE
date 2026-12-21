@@ -87,3 +87,13 @@ def test_stored_unverified():
         {"sha": "bbb", "first_seen": "2026-10-13"},
         {"sha": "aaa", "first_seen": "2026-10-14"},
     ]
+
+
+from shared.thesis_rules import Breach
+
+
+# ID: 5a0c8ae0-bff2-4039-8c25-2cee7d91dcc0
+def test_Breach():
+    breach = Breach(measure="sharpe_ratio", message="Sharpe dropped below threshold")
+    assert breach.measure == "sharpe_ratio"
+    assert breach.message == "Sharpe dropped below threshold"
