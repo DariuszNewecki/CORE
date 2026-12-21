@@ -130,9 +130,6 @@ async def test_BlackboardPublisher_post_artifact_finding():
     )
 
 
-
-
-
 # ID: dd1a40c8-73fb-4039-8564-a24561adee7f
 async def test_BlackboardPublisher_post_finding():
     publisher = BlackboardPublisher(
@@ -159,3 +156,100 @@ async def test_BlackboardPublisher_post_finding():
         status="open",
         resolution_mechanism="human",
     )
+
+
+from unittest.mock import MagicMock, patch
+
+import pytest
+
+
+# ID: 9315b1f9-904b-45fc-88da-04fc5c23ab44
+async def test_BlackboardPublisher():
+    worker_uuid = uuid.uuid4()
+    publisher = BlackboardPublisher(
+        worker_uuid=worker_uuid,
+        worker_name="test-worker",
+        phase="phase1",
+        declaration={
+            "mandate": {"scope": {"artifact_type": [], "rule_namespace": None}}
+        },
+    )
+
+    # --- Mock session/transaction context for _post_entry ---
+    mock_session = AsyncMock()
+
+    class _FakeCtx:
+        async def __aenter__(self):
+            return mock_session
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    def _fake_get_session():
+        return _FakeCtx()
+
+    class _FakeBeginCtx:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    mock_session.begin = MagicMock(return_value=_FakeBeginCtx())
+
+    # No rows returned -> entry_id stays as generated uuid
+    fake_result = MagicMock()
+    fake_result.first = MagicMock(return_value=None)
+    mock_session.execute = AsyncMock(return_value=fake_result)
+
+    with (
+        patch("shared.workers.blackboard_publisher.get_session", _fake_get_session),
+        patch("shared.workers.blackboard_publisher._sanitize_payload", lambda p: p),
+        patch("sqlalchemy.text", lambda s: s),
+    ):
+        # --- post_finding (happy path, dedup branch) ---
+        finding_id = await publisher.post_finding(
+            subject="artifact::ns::id1",
+            payload={"k": "v"},
+            resolution_mechanism="reaudit",
+        )
+        assert isinstance(finding_id, uuid.UUID)
+
+        # --- post_report (plain insert branch) ---
+        report_id = await publisher.post_report(
+            subject="worker.report",
+            payload={"done": True},
+        )
+        assert isinstance(report_id, uuid.UUID)
+
+        # --- post_heartbeat (updates worker_registry) ---
+        hb_id = await publisher.post_heartbeat()
+        assert isinstance(hb_id, uuid.UUID)
+
+        # --- post_artifact_finding delegates to post_finding ---
+        art_id = await publisher.post_artifact_finding(
+            artifact_type="toxicity",
+            sub_namespace="rule.namespace",
+            identity_key_value="abc123",
+            payload={"severity": "high"},
+        )
+        assert isinstance(art_id, uuid.UUID)
+
+        # --- post_observation with terminal status (no DB dedup query) ---
+        obs_id = await publisher.post_observation(
+            subject="obs::subject",
+            payload={"note": "ok"},
+            status="resolved",
+        )
+        assert isinstance(obs_id, uuid.UUID)
+
+        # post_observation rejects non-terminal status
+        with pytest.raises(ValueError):
+            await publisher.post_observation(
+                subject="obs::bad",
+                payload={},
+                status="open",
+            )
+
+    # Confirm execute was called (DB interactions happened)
+    assert mock_session.execute.await_count > 0
