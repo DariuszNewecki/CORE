@@ -122,7 +122,6 @@ def test_ThesisMeasures_from_payload():
     assert result.convergence == 0.87
 
 
-
 from shared.thesis_rules import MEASURES
 
 
@@ -146,3 +145,36 @@ def test_ThesisMeasures_as_payload():
         "convergence": 0.75,
     }
     assert set(payload.keys()) == {"day", *MEASURES}
+
+
+
+
+
+# ID: 832e8428-b93c-459e-b2c2-e451c8f10e21
+def test_ThesisMeasures():
+    day = date(2024, 5, 1)
+    measures = ThesisMeasures(
+        day=day,
+        unverified_writes=7,
+        ai_share=0.42,
+        waste_per_change=1.25,
+        convergence=0.9,
+    )
+
+    payload = measures.as_payload()
+
+    assert payload == {
+        "day": "2024-05-01",
+        "unverified_writes": 7,
+        "ai_share": 0.42,
+        "waste_per_change": 1.25,
+        "convergence": 0.9,
+    }
+
+    restored = ThesisMeasures.from_payload(payload)
+
+    assert restored.day == day
+    assert restored.unverified_writes == 7
+    assert restored.ai_share == 0.42
+    assert restored.waste_per_change == 1.25
+    assert restored.convergence == 0.9
