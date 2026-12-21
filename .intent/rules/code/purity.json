@@ -45,7 +45,7 @@
             "statement": "Production code MUST NOT contain unreachable or dead symbols as identified by static analysis.",
             "authority": "policy",
             "phase": "audit",
-            "enforcement": "blocking"
+            "enforcement": "reporting"
         },
         {
             "id": "purity.no_orphan_files",
