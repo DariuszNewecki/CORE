@@ -147,9 +147,6 @@ def test_PathResolver_required_runtime_dirs(tmp_path):
     )
 
 
-
-
-
 # ID: c948c85e-180c-4977-b0ec-0730726e66be
 def test_PathResolver_workers_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -159,3 +156,17 @@ def test_PathResolver_workers_dir(tmp_path):
 
     assert result == tmp_path / ".intent" / "workers"
     assert isinstance(result, Path)
+
+
+
+
+
+# ID: b33e253d-b2f4-4691-a0aa-963e23023ec4
+def test_PathResolver_audit_findings_processed_path(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    resolved = resolver.audit_findings_processed_path
+    result = resolved() if callable(resolved) else resolved
+
+    assert isinstance(result, Path)
+    assert result.name == "audit_findings.processed.json"
+    assert result.parent == resolver.reports_dir
