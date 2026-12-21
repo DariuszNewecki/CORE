@@ -297,9 +297,6 @@ def test_PathResolver_governance_config_path(tmp_path):
     assert isinstance(result, Path)
 
 
-
-
-
 # ID: 21002fb4-6e64-4a6b-add5-95f5744ab067
 def test_PathResolver_prompts_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -314,3 +311,17 @@ def test_PathResolver_prompts_dir(tmp_path):
         assert result == (tmp_path / "var" / "prompts").resolve()
         assert isinstance(result, Path)
         assert result.is_absolute()
+
+
+
+
+
+# ID: 7b86a392-24c3-4f7e-a108-74a85ebefbe0
+def test_PathResolver_proposals_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    result = resolver.proposals_dir
+
+    assert isinstance(result, Path)
+    assert result.name == "proposals"
+    assert result == resolver.workflows_dir / "proposals"
