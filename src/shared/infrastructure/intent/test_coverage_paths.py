@@ -24,6 +24,7 @@ will/, body/, or cli/.
 from __future__ import annotations
 
 import ast
+import os
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -275,17 +276,24 @@ def resolve_contained_source_path(repo_root: Path, source_file: str) -> Path:
     call to `source_to_test_path` — those call sites need this helper
     instead, or in addition.
 
+    Written as `os.path.realpath` plus a `startswith` guard on the root
+    with its trailing separator: the form CodeQL's py/path-injection query
+    recognises as a sanitizer. The pathlib form (`resolve()` plus
+    `is_relative_to`) checks the same thing but is not recognised, so every
+    caller stayed flagged (alerts #99, #100, #126 to #130). The repository
+    root itself is not a source file and is refused too.
+
     Raises:
         ValueError: the resolved path is not contained within `repo_root`.
     """
-    repo_root = repo_root.resolve()
-    resolved = (repo_root / source_file).resolve()
-    if not resolved.is_relative_to(repo_root):
+    root = os.path.realpath(repo_root)
+    resolved = os.path.realpath(os.path.join(root, source_file))
+    if not resolved.startswith(root + os.sep):
         raise ValueError(
             f"source_file {source_file!r} resolves outside repo_root "
-            f"({resolved} is not within {repo_root})"
+            f"({resolved} is not within {root})"
         )
-    return resolved
+    return Path(resolved)
 
 
 # ID: fef2a66e-f052-45e1-ac25-db1d90d26695

@@ -86,3 +86,35 @@ def test_resolve_contained_source_path_never_touches_filesystem_for_rejected_pat
     the repo via error-message differences."""
     with pytest.raises(ValueError):
         resolve_contained_source_path(tmp_path, "../../../../../../etc/shadow")
+
+
+def test_resolve_contained_source_path_refuses_the_repo_root_itself(
+    tmp_path: Path,
+) -> None:
+    """The repository root is not a source file."""
+    with pytest.raises(ValueError, match="resolves outside repo_root"):
+        resolve_contained_source_path(tmp_path, ".")
+
+
+def test_resolve_contained_source_path_refuses_a_sibling_sharing_the_prefix(
+    tmp_path: Path,
+) -> None:
+    """'/x/repo-evil' starts with '/x/repo' as text; the guard compares
+    against the root plus its separator."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    (tmp_path / "repo-evil").mkdir()
+    with pytest.raises(ValueError, match="resolves outside repo_root"):
+        resolve_contained_source_path(repo, "../repo-evil/x.py")
+
+
+def test_resolve_contained_source_path_refuses_a_symlink_out_of_the_repo(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    outside = tmp_path / "outside.py"
+    outside.write_text("x = 1\n")
+    (repo / "src" / "link.py").symlink_to(outside)
+    with pytest.raises(ValueError, match="resolves outside repo_root"):
+        resolve_contained_source_path(repo, "src/link.py")
