@@ -107,15 +107,8 @@ class LLMClient:
         Returns:
             Configured LLMClient instance
 
-        Usage:
-            config = await ConfigService.create(db)
-            resource_config = await LLMResourceConfig.for_resource(config, "anthropic")
-
-            provider = AnthropicProvider(
-                api_key=await resource_config.get_api_key(),
-                model_name=await resource_config.get_model_name(),
-            )
-
+        Usage (the client registry builds the provider from the resource's
+        stored settings):
             client = await LLMClient.create(db, provider, "anthropic")
         """
         config = await ConfigService.create(db)

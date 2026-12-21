@@ -172,8 +172,10 @@ remediation map routes it to a human (`DELEGATE`).
 **Why it matters.** Unused code that agents leave behind still gets read, and
 copied, by the next agent.
 
-**Limit that applies here.** This finding is wrong. `get_api_key` and
-`get_model_name` are called in `src/shared/infrastructure/llm/client.py`
-through an object whose type static analysis does not know. The rule wraps
-vulture, whose 60% confidence marks exactly this kind of guess; that is why the
-rule is reporting, not blocking.
+**Limit that applies here.** This entry first called the finding wrong: it
+took the calls in `src/shared/infrastructure/llm/client.py` for real ones. They
+were example code in a docstring; nothing called the three methods. They have
+since been deleted; the rule stays reporting until a release carries vulture. The rule wraps vulture at 60%
+confidence, so it still cannot see a call from a script outside `src/` or by
+name; such a symbol is listed, with its reason, in
+`.intent/enforcement/config/dead_code_baseline.yaml`.

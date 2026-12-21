@@ -162,7 +162,9 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   shows them firing (#1349), and several rules count as mapped to a fix while
   the mapped action is a stand-in (#1393). Most rules have no automatic fix and
   route to a human. Static checks guess: `purity.no_dead_code` wraps vulture at
-  60% confidence and flags code that is used (gallery entry 3).
+  60% confidence and cannot see a call from a script outside `src/` or by
+  name; such a symbol is listed, with its reason, in
+  `.intent/enforcement/config/dead_code_baseline.yaml`.
 - **The offline audit judges the law committed at `HEAD`.** If `.intent/` has
   uncommitted changes, the verdict is never PASS: DEGRADED, or FAIL when a
   blocking rule found a violation.

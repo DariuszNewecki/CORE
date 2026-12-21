@@ -27,6 +27,8 @@ baseline:
   - symbol: "src/body/infrastructure/storage/file_handler.py::copy_repo_snapshot"
     reason: "FileHandler surface with containment tests but no caller; FileHandler's surfaces are decided in #1394"
     until: 2027-03-31
+  - symbol: "src/body/services/thesis/measure.py::trip_counts_payload"
+    reason: "called by infra/scripts/thesis_transcript_counts.py, which vulture does not scan"
   - symbol: "src/body/services/cim/models.py::PolicyEvaluation"
     reason: "declared by a contract in .intent/enforcement/contracts/ but built by no code; drop the contract and the class, or use them"
     until: 2027-03-31
@@ -85,6 +87,9 @@ baseline:
   - symbol: "src/shared/infrastructure/repositories/db/schema_dump.py::normalise_schema_dump"
     reason: "tooling that the migration, schema or law-integrity tests in CI call; those tests are its consumer, which vulture does not scan"
   - symbol: "src/shared/models/constitutional_validation.py::ConstitutionalBatchValidationResult"
+    reason: "declared by a contract in .intent/enforcement/contracts/ but built by no code; drop the contract and the class, or use them"
+    until: 2027-03-31
+  - symbol: "src/shared/models/constitutional_validation.py::ConstitutionalFileValidationResult"
     reason: "declared by a contract in .intent/enforcement/contracts/ but built by no code; drop the contract and the class, or use them"
     until: 2027-03-31
   - symbol: "src/shared/models/constitutional_validation.py::ViolationLike"

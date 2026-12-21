@@ -18,7 +18,3 @@ class ASTProvider:
 
     def __init__(self, project_root: str | Path = ".") -> None:
         self.root = Path(project_root).resolve()
-
-    def _resolve_path(self, file_path: str | Path) -> Path:
-        path = Path(file_path)
-        return path if path.is_absolute() else self.root / path

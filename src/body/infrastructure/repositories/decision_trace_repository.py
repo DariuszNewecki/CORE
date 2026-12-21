@@ -187,21 +187,6 @@ class DecisionTraceRepository:
             next_cursor = encode_cursor(last.created_at, str(last.id))
         return page, has_more, next_cursor
 
-    # ID: 06a534cf-e651-4166-9de4-e5ca2063e76f
-    async def get_pattern_stats(
-        self,
-        pattern_name: str,
-        limit: int = _CFG_REPO.decision_trace_max_limit,
-    ) -> list[DecisionTrace]:
-        stmt = (
-            select(DecisionTrace)
-            .where(DecisionTrace.pattern_stats.has_key(pattern_name))
-            .order_by(desc(DecisionTrace.created_at))
-            .limit(limit)
-        )
-        result = await self._session.execute(stmt)
-        return list(result.scalars().all())
-
     # ID: 7a4da5e0-6b30-4eed-a81a-7ea57324f202
     async def get_pattern_summary(self, days: int) -> dict[str, dict[str, Any]]:
         """Per-pattern use and violation counts over the last ``days`` days.
