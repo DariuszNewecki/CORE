@@ -33,8 +33,6 @@ async def test_BlackboardPublisher_post_observation():
     )
 
 
-
-
 # ID: 60ab86f8-72e1-47f5-a460-dc1d431b1bb9
 def test_BlackboardPublisher_post_heartbeat():
     from shared.workers.blackboard_publisher import BlackboardPublisher
@@ -62,3 +60,34 @@ def test_BlackboardPublisher_post_heartbeat():
     assert kwargs["status"] == "resolved"
     assert kwargs["payload"]["worker"] == "test-worker"
     assert "ts" in kwargs["payload"]
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: e69a375f-6281-4687-8618-8b330f7caa55
+async def test_BlackboardPublisher_post_report():
+    publisher = BlackboardPublisher(
+        worker_uuid=uuid.uuid4(),
+        worker_name="test-worker",
+        phase="phase-1",
+        declaration={},
+    )
+
+    expected_id = uuid.uuid4()
+    publisher._post_entry = AsyncMock(return_value=expected_id)
+
+    subject = "test-subject"
+    payload = {"key": "value"}
+
+    result = await publisher.post_report(subject=subject, payload=payload)
+
+    assert result == expected_id
+    publisher._post_entry.assert_awaited_once_with(
+        entry_type="report",
+        subject=subject,
+        payload=payload,
+        status="resolved",
+    )
