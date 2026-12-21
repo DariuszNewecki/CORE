@@ -368,9 +368,6 @@ def test_PathResolver_knowledge_dir():
     assert str(result).startswith(str(Path(repo_root).resolve()))
 
 
-
-
-
 # ID: 176eada1-d9ec-43fd-b6d1-a771da2a5aac
 def test_PathResolver_context_cache_dir(tmp_path):
     with patch("shared.path_resolver.logger"):
@@ -381,3 +378,19 @@ def test_PathResolver_context_cache_dir(tmp_path):
     assert result == tmp_path.resolve().joinpath(
         *PathResolver._DEFAULT_CONTEXT_CACHE_SUBDIR
     )
+
+
+
+
+
+# ID: 71d0d758-9d1e-49cc-b107-91546090f6b5
+def test_PathResolver_context_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    context_dir = resolver.context_dir
+    if callable(context_dir):
+        result = context_dir()
+    else:
+        result = context_dir
+    expected = tmp_path.resolve().joinpath(*resolver._DEFAULT_CONTEXT_SUBDIR)
+    assert result == expected
+    assert result.is_absolute()
