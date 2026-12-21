@@ -402,12 +402,23 @@ def test_PathResolver_exports_dir(tmp_path):
     assert result.name == resolver._DEFAULT_EXPORTS_SUBDIR[-1]
 
 
-
-
-
 # ID: 75a35a63-ef5a-43ea-8ca3-31aff113837e
 def test_PathResolver_logs_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
     result = resolver.logs_dir
     assert result == tmp_path.resolve().joinpath(*resolver._DEFAULT_LOGS_SUBDIR)
     assert isinstance(result, Path)
+
+
+
+
+
+# ID: 1f97d099-0fa7-4455-bc1c-1e7d146ceb1d
+def test_PathResolver_reports_dir(tmp_path):
+    repo_root = tmp_path / "core"
+    repo_root.mkdir()
+    resolver = PathResolver(repo_root)
+    result = resolver.reports_dir
+    assert isinstance(result, Path)
+    assert result.parent.parent == repo_root.resolve()
+    assert result.name == "reports"
