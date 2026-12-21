@@ -525,9 +525,6 @@ def test_PathResolver_intent_root(tmp_path: Path):
             mock_helper.assert_called_once_with(repo_root)
 
 
-
-
-
 # ID: 56580420-6a6d-4ebb-9917-637e09a72b3d
 def test_PathResolver_repo_root(tmp_path):
     resolver = PathResolver(tmp_path)
@@ -535,3 +532,26 @@ def test_PathResolver_repo_root(tmp_path):
     if callable(result):
         result = result()
     assert result == tmp_path.resolve()
+
+
+
+
+
+# ID: 794c26ff-132a-4414-aea1-2ae54090330a
+def test_PathResolver_from_repo(tmp_path):
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    intent_root = tmp_path / "intents"
+    intent_root.mkdir()
+    meta = {"key": "value"}
+
+    resolver = PathResolver.from_repo(
+        repo_root=repo_root,
+        intent_root=intent_root,
+        meta=meta,
+    )
+
+    assert isinstance(resolver, PathResolver)
+    assert resolver._repo_root == repo_root.resolve()
+    assert resolver._intent_root == intent_root
+    assert resolver._meta == meta
