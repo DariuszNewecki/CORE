@@ -56,3 +56,29 @@ async def test_CognitiveProtocol_aget_vectorizer_client():
     assert result is sentinel
     assert result.served_model == "text-embedding-3-small"
     dummy.aget_vectorizer_client.assert_awaited_once_with()
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: bc75184f-af72-4381-b79f-ecd68d8fddeb
+async def test_CognitiveProtocol_get_embedding_for_code():
+    from shared.protocols.cognitive import CognitiveProtocol
+
+    # ID: d02d3f8e-8476-4a3f-b0fa-82423168e5d7
+    class FakeCognitive(CognitiveProtocol):
+        # ID: 7431fa43-ca9f-4925-8314-d963fc360fa0
+        async def get_embedding_for_code(self, source_code: str):
+            return [0.1, 0.2, 0.3]
+
+    fake = FakeCognitive()
+    fake.get_embedding_for_code = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    result = await fake.get_embedding_for_code("def foo():\n    return 42\n")
+
+    assert isinstance(result, list)
+    assert all(isinstance(v, float) for v in result)
+    assert result == [0.1, 0.2, 0.3]
+    fake.get_embedding_for_code.assert_awaited_once_with("def foo():\n    return 42\n")
