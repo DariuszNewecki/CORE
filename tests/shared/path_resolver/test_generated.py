@@ -169,15 +169,6 @@ def test_PathResolver_audit_findings_processed_path(tmp_path):
     assert result.parent == resolver.reports_dir
 
 
-# ID: aa5960f5-e872-4557-94c2-ffeca1cd51da
-def test_PathResolver_audit_findings_path(tmp_path):
-    resolver = PathResolver(repo_root=tmp_path)
-    result = resolver.audit_findings_path
-    assert isinstance(result, Path)
-    assert result == resolver.reports_dir / "audit_findings.json"
-    assert result.name == "audit_findings.json"
-
-
 # ID: 4da53ee3-e997-4244-a34a-a2dfc82cdd94
 def test_PathResolver_remediation_map_path(tmp_path):
     from pathlib import Path
@@ -322,30 +313,6 @@ def test_PathResolver_proposals_dir(tmp_path):
     assert isinstance(result, Path)
     assert result.name == "proposals"
     assert result == resolver.workflows_dir / "proposals"
-
-
-# ID: 67893c6f-e0db-40e2-9fd7-6769291a461a
-def test_PathResolver_mind_export(tmp_path):
-    resolver = PathResolver(repo_root=tmp_path)
-
-    with patch.object(
-        PathResolver,
-        "mind_export_dir",
-        new_callable=lambda: property(lambda self: tmp_path / "mind_export"),
-    ):
-        result = resolver.mind_export("agent")
-
-    assert result == tmp_path / "mind_export" / "agent.yaml"
-
-
-# ID: 33c21730-8cd8-4fd1-88c4-a786adbaaebd
-def test_PathResolver_mind_export_dir(tmp_path):
-    resolver = PathResolver(repo_root=tmp_path)
-
-    result = resolver.mind_export_dir
-
-    assert isinstance(result, Path)
-    assert result == (Path(tmp_path).resolve() / "var" / "core" / "mind_export")
 
 
 # ID: 7dc52b3c-a491-44d2-aded-781295f8eff5
@@ -554,9 +521,6 @@ def test_PathResolver_from_repo(tmp_path):
     assert resolver._meta == meta
 
 
-
-
-
 # ID: fba974f1-85a9-49b1-96e7-22fa5f881f3b
 def test_PathResolver(tmp_path: Path):
     repo_root = tmp_path / "repo"
@@ -567,9 +531,6 @@ def test_PathResolver(tmp_path: Path):
     assert resolver.logs_dir == repo_root.resolve() / "var" / "logs"
     assert resolver.tmp_dir == repo_root.resolve() / "var" / "tmp"
     assert resolver.grc_catalogs_dir == repo_root.resolve() / "grc-catalogs"
-    assert resolver.audit_findings_path == (
-        repo_root.resolve() / "var" / "reports" / "audit_findings.json"
-    )
 
     # intent_root lazily resolved via law_roots
     with patch(

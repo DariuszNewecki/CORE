@@ -11,50 +11,6 @@ import ast
 from mind.logic.engines.ast_gate.checks.naming_checks import NamingChecks
 
 
-class TestCheckCliAsyncHelpersPrivate:
-    def test_no_async_functions(self):
-        """Test when tree has no async functions"""
-        code = "\ndef regular_function():\n    pass\n    \nclass MyClass:\n    def method(self):\n        pass\n"
-        tree = ast.parse(code)
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-        assert result == []
-
-    def test_private_async_function(self):
-        """Test async function starting with underscore should be ignored"""
-        code = "\nasync def _private_helper():\n    pass\n"
-        tree = ast.parse(code)
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-        assert result == []
-
-    def test_public_async_function_violation(self):
-        """Test public async function should trigger finding"""
-        code = "\nasync def public_helper():\n    pass\n"
-        tree = ast.parse(code)
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-        assert len(result) == 1
-        assert "Async helper 'public_helper' must be private" in result[0]
-        assert "Line 2" in result[0]
-
-    def test_magic_async_method(self):
-        """Test async magic methods should be ignored"""
-        code = "\nclass MyClass:\n    async def __call__(self):\n        pass\n"
-        tree = ast.parse(code)
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-        assert result == []
-
-    def test_mixed_async_functions(self):
-        """Test mix of public, private, and magic async functions"""
-        code = "\nasync def public_one():\n    pass\n    \nasync def _private_one():\n    pass\n    \nasync def __magic__():\n    pass\n    \nasync def another_public():\n    pass\n"
-        tree = ast.parse(code)
-        result = NamingChecks.check_cli_async_helpers_private(tree)
-        assert len(result) == 2
-        findings_text = " ".join(result)
-        assert "public_one" in findings_text
-        assert "another_public" in findings_text
-        assert "_private_one" not in findings_text
-        assert "__magic__" not in findings_text
-
-
 class TestCheckTestFileNaming:
     def test_non_test_file(self):
         """Test file without 'test' in name should pass"""

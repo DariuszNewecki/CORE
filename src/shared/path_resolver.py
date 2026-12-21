@@ -13,7 +13,6 @@ Design:
 
 V2.7 ADDITIONS:
 - remediation_map_path: canonical path to auto_remediation.yaml
-- audit_findings_path: canonical path to raw audit findings
 - audit_findings_processed_path: canonical path to processed audit findings
 - governance_config_path: canonical path to governance_paths.yaml
 - workers_dir: canonical path to .intent/workers/
@@ -189,15 +188,6 @@ class PathResolver:
         return self._repo_root.joinpath(*self._DEFAULT_KNOWLEDGE_SUBDIR)
 
     @property
-    # ID: 1430c7a5-c840-4416-97e2-0db14fbbc756
-    def mind_export_dir(self) -> Path:
-        return self._repo_root / "var" / "core" / "mind_export"
-
-    # ID: 5a8d7abf-f560-41ed-ad72-6f9b12883489
-    def mind_export(self, resource: str) -> Path:
-        return self.mind_export_dir / f"{resource}.yaml"
-
-    @property
     # ID: 3ee4afe4-510f-4ba3-b028-7ddff08cfcc6
     def proposals_dir(self) -> Path:
         return self.workflows_dir / "proposals"
@@ -295,16 +285,6 @@ class PathResolver:
         return (
             self.intent_root / "enforcement" / "remediation" / "auto_remediation.yaml"
         )
-
-    @property
-    # ID: c43cd1c6-0595-4544-bc45-bd6bd23d18d7
-    def audit_findings_path(self) -> Path:
-        """
-        Canonical path to the raw audit findings JSON.
-        Replaces: repo_root / "reports" / "audit_findings.json"
-        in vulture_healer.py and AuditAnalyzer.
-        """
-        return self.reports_dir / "audit_findings.json"
 
     @property
     # ID: 960783b8-4c11-4b60-b9cf-3b2fd113b7f9

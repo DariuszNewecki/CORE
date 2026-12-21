@@ -8,7 +8,7 @@
       existed on PathResolver: list_prompts (2 tests), quarantine_dir,
       work_dir. The autogen vintage emitted them speculatively; the
       canonical surface is the introspection list at module load
-      (audit_findings_path, build_dir, canary_dir, ..., morgue_dir,
+      (build_dir, canary_dir, ..., morgue_dir,
       proposals_dir, ..., validate_structure, var_dir, workflows_dir, ...).
     * Updated test_prompt_method to match source's current contract:
       ``prompt(name) -> prompts_dir / name`` with FileNotFoundError if the
@@ -175,25 +175,6 @@ class TestPathResolver:
 
             expected = repo_root / "var" / "mind" / "knowledge"
             assert resolver.knowledge_dir == expected
-
-    def test_mind_export_dir_property(self):
-        """Test mind_export_dir property."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo_root = Path(tmpdir)
-            resolver = PathResolver(repo_root=repo_root)
-
-            expected = repo_root / "var" / "core" / "mind_export"
-            assert resolver.mind_export_dir == expected
-
-    def test_mind_export_method(self):
-        """Test mind_export method."""
-        with tempfile.TemporaryDirectory() as tmpdir:
-            repo_root = Path(tmpdir)
-            resolver = PathResolver(repo_root=repo_root)
-
-            resource = "test_resource"
-            expected = repo_root / "var" / "core" / "mind_export" / "test_resource.yaml"
-            assert resolver.mind_export(resource) == expected
 
     def test_proposals_dir_property(self):
         """Test proposals_dir property."""

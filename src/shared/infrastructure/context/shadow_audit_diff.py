@@ -102,29 +102,6 @@ class ShadowAuditDiff:
             key=self._sort_key,
         )
 
-    # ID: e5080b92-3b0c-41a5-ac28-7da761354a28
-    def unchanged_findings(self) -> list[FindingRef]:
-        """Findings present in both audits at the same (check_id, file, line).
-
-        The proposed change neither introduced nor resolved these. Returned
-        for completeness; not load-bearing for the reflex loop.
-        """
-        shared = self._disk_index.keys() & self._shadow_index.keys()
-        return sorted(
-            (self._to_ref(self._shadow_index[k]) for k in shared),
-            key=self._sort_key,
-        )
-
-    # ID: 99378722-cab2-4958-901e-5639107ca150
-    def is_clean(self) -> bool:
-        """True iff the shadow audit introduces no new findings.
-
-        Note: this is "the proposed change does not make things worse," NOT
-        "the proposed change fixes anything." Check resolved_findings() for
-        the latter when the limb's mission was remediation.
-        """
-        return not self.new_findings()
-
     @staticmethod
     def _key(finding: dict[str, Any]) -> _FindingKey:
         return (

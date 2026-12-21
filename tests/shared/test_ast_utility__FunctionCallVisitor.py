@@ -15,7 +15,7 @@ def test_function_call_visitor_initialization():
     """Test that FunctionCallVisitor initializes with empty calls list."""
     visitor = FunctionCallVisitor()
     assert visitor.calls == []
-    assert visitor._unique_calls == set()
+    assert set(visitor.calls) == set()
 
 
 def test_visit_call_with_name_node():
@@ -24,7 +24,7 @@ def test_visit_call_with_name_node():
     node = ast.Call(func=ast.Name(id="foo", ctx=ast.Load()), args=[], keywords=[])
     visitor.visit_Call(node)
     assert visitor.calls == ["foo"]
-    assert visitor._unique_calls == {"foo"}
+    assert set(visitor.calls) == {"foo"}
 
 
 def test_visit_call_with_attribute_node():
@@ -39,7 +39,7 @@ def test_visit_call_with_attribute_node():
     )
     visitor.visit_Call(node)
     assert visitor.calls == ["method"]
-    assert visitor._unique_calls == {"method"}
+    assert set(visitor.calls) == {"method"}
 
 
 def test_multiple_calls_preserve_order_and_duplicates():
@@ -52,7 +52,7 @@ def test_multiple_calls_preserve_order_and_duplicates():
     visitor.visit_Call(call2)
     visitor.visit_Call(call3)
     assert visitor.calls == ["func1", "func2", "func1"]
-    assert visitor._unique_calls == {"func1", "func2"}
+    assert set(visitor.calls) == {"func1", "func2"}
 
 
 def test_nested_calls_are_recorded():
@@ -68,7 +68,7 @@ def test_nested_calls_are_recorded():
     assert "inner" in visitor.calls
     assert "outer" in visitor.calls
     assert len(visitor.calls) == 2
-    assert visitor._unique_calls == {"inner", "outer"}
+    assert set(visitor.calls) == {"inner", "outer"}
 
 
 def test_method_chaining():
@@ -95,7 +95,7 @@ def test_method_chaining():
     assert "method1" in visitor.calls
     assert "method2" in visitor.calls
     assert len(visitor.calls) == 2
-    assert visitor._unique_calls == {"method1", "method2"}
+    assert set(visitor.calls) == {"method1", "method2"}
 
 
 def test_empty_call_with_no_func():
@@ -104,20 +104,6 @@ def test_empty_call_with_no_func():
     node = ast.Call(func=None, args=[], keywords=[])
     visitor.visit_Call(node)
     assert visitor.calls == []
-
-
-def test_unique_calls_property_updates():
-    """Test that _unique_calls property updates when calls list changes."""
-    visitor = FunctionCallVisitor()
-    assert visitor._unique_calls == set()
-    node = ast.Call(func=ast.Name(id="func", ctx=ast.Load()), args=[], keywords=[])
-    visitor.visit_Call(node)
-    assert visitor._unique_calls == {"func"}
-    visitor.visit_Call(node)
-    assert visitor._unique_calls == {"func"}
-    node2 = ast.Call(func=ast.Name(id="func2", ctx=ast.Load()), args=[], keywords=[])
-    visitor.visit_Call(node2)
-    assert visitor._unique_calls == {"func", "func2"}
 
 
 def test_visitor_continues_traversal():
@@ -143,4 +129,4 @@ def test_visitor_continues_traversal():
     assert "func1" in visitor.calls
     assert "func2" in visitor.calls
     assert "method" in visitor.calls
-    assert visitor._unique_calls == {"func1", "func2", "method"}
+    assert set(visitor.calls) == {"func1", "func2", "method"}

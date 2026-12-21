@@ -4,7 +4,7 @@ Module-level operations for TestRemediatorWorker.
 
 Extracted from the monolithic worker file to satisfy modularity.needs_split.
 All functions are private (`_name`) — they are consumed exclusively by
-TestRemediatorWorker.run() and the integration test for _defer_to_proposal.
+TestRemediatorWorker.run().
 """
 
 from __future__ import annotations
@@ -107,50 +107,6 @@ async def _load_open_findings(worker_uuid: uuid.UUID) -> list[dict[str, Any]]:
     return valid
 
 
-# ID: 0337c11c-7b70-4106-9e1f-3610556ed25c
-async def _defer_to_proposal(entry_ids: list[str], proposal_id: str) -> int:
-    """
-    Transition Blackboard entries to 'deferred_to_proposal' and store
-    the proposal_id in each entry's payload.
-
-    Happy-path terminal transition for findings consumed into a
-    flow.build_test_for_symbol proposal. Mirrors ViolationRemediatorWorker's
-    contract (CORE-Finding.md §7 row 4, ADR-010); the §7a revival
-    path in ProposalStateManager.mark_failed depends on this linkage.
-
-    #773 T5.3 (2026-08-29): not currently called by TestRemediatorWorker.run()
-    -- neither finding type it consumes (test.runner.missing/failure) carries
-    symbol identity reliable enough to defer honestly to one specific
-    proposal (see worker.py's module docstring). Kept as a correctly-tested
-    primitive for #844's future failing-test-repair design, which may
-    restore a real caller once findings carry richer identity.
-
-    Returns count of entries successfully deferred. Fail-soft: if the
-    service call raises, logs the error and returns 0 rather than
-    propagating — matches the existing pattern of _release_entries.
-    The caller's `proposals_created` list is already populated by the
-    time this runs, so a revival-layer failure here does not reverse
-    the proposal creation.
-    """
-    if not entry_ids:
-        return 0
-
-    from body.services.service_registry import service_registry
-
-    try:
-        blackboard_service = await service_registry.get_blackboard_service()
-        return await blackboard_service.defer_entries_to_proposal(
-            entry_ids, proposal_id
-        )
-    except Exception as e:
-        logger.error(
-            "TestRemediatorWorker: failed to defer entries to proposal %s: %s",
-            proposal_id,
-            e,
-        )
-        return 0
-
-
 async def _query_source_file_attempt_count(source_file: str) -> int:
     """
     Return the highest remediation_attempt_count from abandoned findings for
@@ -181,7 +137,7 @@ async def _inherit_attempt_count(entry_ids: list[str], count: int) -> None:
     """
     Set remediation_attempt_count = GREATEST(existing, count) on each entry.
 
-    Called between _create_proposal and _defer_to_proposal so freshly-posted
+    Called after _create_proposal so freshly-posted
     findings (count=0) inherit the accumulated count from prior abandoned
     findings for the same source_file (ADR-104 D9 counter inheritance).
     Fail-soft: errors are logged and suppressed.

@@ -5,9 +5,7 @@ ResourceSelector is a pure stateless class -- no DB or fixtures needed,
 synthetic CognitiveRole/LlmResource objects are passed directly. This
 file fills a pre-existing coverage gap (per #821 Unit 3 recon): only
 select_resources_for_role's high_reasoning variant had a test file
-(test_resource_selector_high_reasoning.py); _is_qualified and the
-singular select_resource_for_role's base capability-matching path had
-none. Relevant here because Unit 3 authors the provided_capabilities
+(test_resource_selector_high_reasoning.py); _is_qualified had none. Relevant here because Unit 3 authors the provided_capabilities
 values this selector matches against.
 """
 
@@ -87,75 +85,3 @@ def test_is_qualified_handles_json_string_capability_columns() -> None:
     resource.name = "r1"
     resource.provided_capabilities = '["code_generation", "reasoning"]'
     assert ResourceSelector._is_qualified(resource, role) is True
-
-
-# ── select_resource_for_role (singular, base path) ──────────────────────────
-
-
-def test_select_resource_for_role_picks_lowest_cost_among_qualified() -> None:
-    role = _role("Coder", caps=["code_generation"])
-    cheap = _resource("cheap", cost=1, caps=["code_generation"])
-    expensive = _resource("expensive", cost=5, caps=["code_generation"])
-    result = ResourceSelector.select_resource_for_role(
-        "Coder", [role], [expensive, cheap], system_operating_mode="local_only"
-    )
-    assert result is not None
-    assert result.name == "cheap"
-
-
-def test_select_resource_for_role_excludes_unqualified_resources() -> None:
-    role = _role("Coder", caps=["code_generation"])
-    unqualified = _resource("unqualified", cost=1, caps=["reasoning"])
-    qualified = _resource("qualified", cost=5, caps=["code_generation"])
-    result = ResourceSelector.select_resource_for_role(
-        "Coder", [role], [unqualified, qualified], system_operating_mode="local_only"
-    )
-    assert result is not None
-    assert result.name == "qualified"
-
-
-def test_select_resource_for_role_unknown_role_returns_none() -> None:
-    role = _role("Coder", caps=[])
-    result = ResourceSelector.select_resource_for_role(
-        "NonExistentRole",
-        [role],
-        [_resource("r1")],
-        system_operating_mode="local_only",
-    )
-    assert result is None
-
-
-def test_select_resource_for_role_no_qualified_resources_returns_none() -> None:
-    role = _role("Coder", caps=["code_generation"])
-    resource = _resource("r1", caps=["reasoning"])
-    result = ResourceSelector.select_resource_for_role(
-        "Coder", [role], [resource], system_operating_mode="local_only"
-    )
-    assert result is None
-
-
-def test_select_resource_for_role_no_resources_match_locality_returns_none() -> None:
-    role = _role("Coder", caps=[])
-    remote_only_resource = _resource("r1", locality="remote")
-    result = ResourceSelector.select_resource_for_role(
-        "Coder", [role], [remote_only_resource], system_operating_mode="local_only"
-    )
-    assert result is None
-
-
-def test_select_resource_for_role_honors_active_assignment_override() -> None:
-    """An explicit assignment is honored even though a cheaper qualified
-    resource exists -- assignment is a deliberate governor override."""
-    role = _role("Coder", caps=["code_generation"])
-    assigned = _resource("assigned", cost=5, caps=["code_generation"])
-    cheaper = _resource("cheaper", cost=1, caps=["code_generation"])
-    assignments = [_assignment("Coder", "assigned")]
-    result = ResourceSelector.select_resource_for_role(
-        "Coder",
-        [role],
-        [assigned, cheaper],
-        assignments=assignments,
-        system_operating_mode="local_only",
-    )
-    assert result is not None
-    assert result.name == "assigned"

@@ -264,7 +264,7 @@ class FunctionCallVisitor(ast.NodeVisitor):
     Visitor that collects names of functions or methods being called.
 
     - `calls` preserves order and allows duplicates (for frequency / sequence analysis).
-    - Use `unique_calls` if you only care about distinct function names.
+    - Use `set(calls)` if you only care about distinct function names.
     """
 
     # ID: e01591d8-894d-4027-9141-f2a56a3367a4
@@ -280,11 +280,6 @@ class FunctionCallVisitor(ast.NodeVisitor):
             self.calls.append(node.func.attr)
 
         self.generic_visit(node)
-
-    @property
-    def _unique_calls(self) -> set[str]:
-        """Convenience accessor to get distinct call names."""
-        return set(self.calls)
 
 
 # ---------------------------------------------------------------------------

@@ -5,8 +5,7 @@ This module answers: "what does it mean to be a well-formed atomic action?"
 
 It owns:
 - AtomicActionViolation — the violation record produced by rule functions
-  and consumed by both the orchestrator (AtomicActionsEvaluator) and the
-  formatter (atomic_actions_format.format_atomic_action_violations).
+  and consumed by the orchestrator (AtomicActionsEvaluator).
 - AST predicates — pure inspection functions that identify whether an
   AsyncFunctionDef looks like an atomic action.
 - Rule functions — produce violations when the @atomic_action decorator

@@ -22,6 +22,7 @@ routes, actions) are ignored through the mapping's ``ignore_decorators``.
 
 from __future__ import annotations
 
+import datetime as dt
 import re
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from mind.logic.engines.workflow_gate.base_check import (
 from shared.infrastructure.intent.intent_repository import IntentRepository
 from shared.infrastructure.intent.law_roots import intent_root_for
 from shared.logger import getLogger
+from shared.models.dead_code_baseline import parse_baseline, tolerated
 from shared.path_resolver import PathResolver
 from shared.utils.subprocess_utils import run_vulture
 
@@ -127,16 +129,17 @@ def _baseline_key(file: str, msg: str) -> str:
 def _load_baseline(repo_root: Path, rel: str) -> set[str]:
     """Known dead-code candidates recorded in the law (ratchet baseline).
 
-    The check reports only items not listed here, so new dead code surfaces
-    while the recorded debt stays visible in .intent/ instead of in the
-    governor's inbox. Entries are "src/path.py::symbol_name".
+    The check reports only items listed here and not past their ``until``
+    date, so new dead code surfaces, and an undecided entry surfaces again
+    on its date. Entries are {symbol: "src/path.py::name", reason, until?}.
     """
     intent = IntentRepository(root=intent_root_for(repo_root), strict=False)
     doc = intent.load_document(intent_root_for(repo_root) / rel)
-    entries = doc.get("baseline") or []
-    if not isinstance(entries, list):
-        raise ValueError(f"{rel}: 'baseline' must be a list")
-    return {str(e) for e in entries}
+    try:
+        entries = parse_baseline(doc)
+    except ValueError as exc:
+        raise ValueError(f"{rel}: {exc}") from exc
+    return tolerated(entries, dt.date.today())
 
 
 def _intent_declared_class_names(repo_root: Path) -> set[str]:

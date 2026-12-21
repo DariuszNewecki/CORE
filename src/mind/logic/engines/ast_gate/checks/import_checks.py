@@ -14,48 +14,6 @@ class ImportChecks:
     """Import boundary and linting checks."""
 
     @staticmethod
-    # ID: 86bdd1f7-c822-445c-9d91-dc40acb224b9
-    def check_forbidden_imports(tree: ast.AST, forbidden: list[str]) -> list[str]:
-        """
-        Enforce runtime_import_boundary rule.
-
-        Allows TYPE_CHECKING imports (runtime-erased, tooling only).
-        Only blocks actual runtime imports that create coupling.
-        """
-        if not forbidden:
-            return []
-
-        findings: list[str] = []
-        forbidden_set = set(forbidden)
-
-        # First pass: find all TYPE_CHECKING blocks
-        type_checking_nodes = ImportChecks._find_type_checking_blocks(tree)
-
-        for node in ast.walk(tree):
-            # Skip imports inside TYPE_CHECKING blocks
-            if node in type_checking_nodes:
-                continue
-
-            if isinstance(node, ast.ImportFrom):
-                mod = node.module or ""
-                for alias in node.names:
-                    imported = alias.name
-                    fq = f"{mod}.{imported}" if mod else imported
-                    if fq in forbidden_set:
-                        findings.append(
-                            f"Line {ASTHelpers.lineno(node)}: Forbidden import-from '{fq}'"
-                        )
-            elif isinstance(node, ast.Import):
-                for alias in node.names:
-                    mod = alias.name
-                    if mod in forbidden_set:
-                        findings.append(
-                            f"Line {ASTHelpers.lineno(node)}: Forbidden import '{mod}'"
-                        )
-
-        return findings
-
-    @staticmethod
     def _find_type_checking_blocks(
         tree: ast.AST,
     ) -> set[ast.stmt]:

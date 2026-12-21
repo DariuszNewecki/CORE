@@ -11,64 +11,6 @@ import ast
 from mind.logic.engines.ast_gate.checks.import_checks import ImportChecks
 
 
-class TestCheckForbiddenImports:
-    def test_empty_forbidden_list_returns_empty(self):
-        """When forbidden list is empty, should return empty list."""
-        tree = ast.parse("import os")
-        result = ImportChecks.check_forbidden_imports(tree, [])
-        assert result == []
-
-    def test_no_imports_in_tree_returns_empty(self):
-        """When tree has no imports, should return empty list."""
-        tree = ast.parse("x = 1\ny = 2")
-        result = ImportChecks.check_forbidden_imports(tree, ["os"])
-        assert result == []
-
-    def test_forbidden_import_detected(self):
-        """Should detect forbidden simple import."""
-        tree = ast.parse("import os")
-        result = ImportChecks.check_forbidden_imports(tree, ["os"])
-        assert result == ["Line 1: Forbidden import 'os'"]
-
-    def test_allowed_import_not_detected(self):
-        """Should not flag allowed imports."""
-        tree = ast.parse("import sys")
-        result = ImportChecks.check_forbidden_imports(tree, ["os"])
-        assert result == []
-
-    def test_forbidden_import_from_detected(self):
-        """Should detect forbidden import-from."""
-        tree = ast.parse("from os import path")
-        result = ImportChecks.check_forbidden_imports(tree, ["os.path"])
-        assert result == ["Line 1: Forbidden import-from 'os.path'"]
-
-    def test_forbidden_import_from_no_module(self):
-        """Should handle import-from without module (relative import)."""
-        tree = ast.parse("from . import module")
-        result = ImportChecks.check_forbidden_imports(tree, ["module"])
-        assert result == ["Line 1: Forbidden import-from 'module'"]
-
-    def test_multiple_forbidden_imports(self):
-        """Should detect multiple forbidden imports."""
-        tree = ast.parse("import os\nimport sys\nfrom json import loads")
-        result = ImportChecks.check_forbidden_imports(tree, ["os", "json.loads"])
-        assert len(result) == 2
-        assert "Line 1: Forbidden import 'os'" in result
-        assert "Line 3: Forbidden import-from 'json.loads'" in result
-
-    def test_partial_match_not_detected(self):
-        """Should not flag partial matches."""
-        tree = ast.parse("import os.path")
-        result = ImportChecks.check_forbidden_imports(tree, ["os"])
-        assert result == []
-
-    def test_nested_module_forbidden(self):
-        """Should detect forbidden nested module."""
-        tree = ast.parse("import os.path.join")
-        result = ImportChecks.check_forbidden_imports(tree, ["os.path.join"])
-        assert result == ["Line 1: Forbidden import 'os.path.join'"]
-
-
 class TestCheckImportOrder:
     def test_non_module_tree_returns_empty(self):
         """When tree is not ast.Module, should return empty list."""

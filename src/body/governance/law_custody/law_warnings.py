@@ -31,6 +31,8 @@ from typing import Any
 
 import yaml
 
+from shared.models.dead_code_baseline import BaselineEntry, parse_baseline
+
 
 _CONSTITUTIONAL_CORE = (
     ".intent/constitution/",
@@ -210,29 +212,45 @@ def _scope_warnings(
     return found
 
 
-def _baseline(data: bytes | None) -> set[str]:
+def _baseline(data: bytes | None) -> dict[str, BaselineEntry]:
     if data is None:
-        return set()
+        return {}
     try:
-        doc = yaml.safe_load(data)
-    except (yaml.YAMLError, UnicodeDecodeError):
-        return set()
-    entries = doc.get("baseline") if isinstance(doc, dict) else None
-    return {str(x) for x in entries} if isinstance(entries, list) else set()
+        return parse_baseline(yaml.safe_load(data))
+    except (yaml.YAMLError, UnicodeDecodeError, ValueError):
+        return {}
 
 
 def _baseline_warnings(
     path: str, old: bytes | None, new: bytes | None
 ) -> list[LawWarning]:
-    return [
-        LawWarning(
-            "baseline_added",
-            path,
-            f"dead-code baseline gains {symbol}",
-            weakening=True,
-        )
-        for symbol in sorted(_baseline(new) - _baseline(old))
-    ]
+    """A symbol added, or an entry's end date moved later or dropped: each
+    lets a dead-code finding stay hidden longer."""
+    before, after = _baseline(old), _baseline(new)
+    found = []
+    for symbol in sorted(after):
+        if symbol not in before:
+            found.append(
+                LawWarning(
+                    "baseline_added",
+                    path,
+                    f"dead-code baseline gains {symbol}",
+                    weakening=True,
+                )
+            )
+            continue
+        was, now = before[symbol].until, after[symbol].until
+        if was is not None and (now is None or now > was):
+            found.append(
+                LawWarning(
+                    "baseline_extended",
+                    path,
+                    f"dead-code baseline keeps {symbol} until {now or 'no date'} "
+                    f"(was {was})",
+                    weakening=True,
+                )
+            )
+    return found
 
 
 # ID: 40b31086-08ea-42a0-ad42-1d56aa0f181c
