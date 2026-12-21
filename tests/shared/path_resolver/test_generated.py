@@ -113,8 +113,6 @@ def test_PathResolver_validate_structure(tmp_path):
     assert str(intent_root) in result.metadata["checked_paths"]
 
 
-
-
 # ID: 06f776e2-8f67-4324-9680-f05fe440f860
 def test_PathResolver_required_runtime_dirs(tmp_path):
     from shared.path_resolver import PathResolver
@@ -147,3 +145,17 @@ def test_PathResolver_required_runtime_dirs(tmp_path):
     assert all(
         repo_root.resolve() in p.parents or p == repo_root.resolve() for p in paths
     )
+
+
+
+
+
+# ID: c948c85e-180c-4977-b0ec-0730726e66be
+def test_PathResolver_workers_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    resolver._intent_root = tmp_path / ".intent"
+
+    result = resolver.workers_dir
+
+    assert result == tmp_path / ".intent" / "workers"
+    assert isinstance(result, Path)
