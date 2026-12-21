@@ -313,9 +313,6 @@ def test_PathResolver_prompts_dir(tmp_path):
         assert result.is_absolute()
 
 
-
-
-
 # ID: 7b86a392-24c3-4f7e-a108-74a85ebefbe0
 def test_PathResolver_proposals_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -325,3 +322,20 @@ def test_PathResolver_proposals_dir(tmp_path):
     assert isinstance(result, Path)
     assert result.name == "proposals"
     assert result == resolver.workflows_dir / "proposals"
+
+
+
+
+
+# ID: 67893c6f-e0db-40e2-9fd7-6769291a461a
+def test_PathResolver_mind_export(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    with patch.object(
+        PathResolver,
+        "mind_export_dir",
+        new_callable=lambda: property(lambda self: tmp_path / "mind_export"),
+    ):
+        result = resolver.mind_export("agent")
+
+    assert result == tmp_path / "mind_export" / "agent.yaml"
