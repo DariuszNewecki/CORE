@@ -253,34 +253,6 @@ class LLMResourceConfig:
         """Create config wrapper for a specific LLM resource."""
         return cls(config, resource_name)
 
-    # ID: 4e31e5fa-9abc-4e1a-9086-98170e554b29
-    async def get_api_key(self, audit_context: str | None = None) -> str:
-        """Get API key for this resource.
-
-        Always forwards `resource_name` (FK-free column) from the
-        wrapper's own identity, in addition to the caller's optional
-        `audit_context` (FK to cognitive_roles.role). The audit row
-        carries both columns when supplied — see #434.
-        """
-        key = f"{self._prefix}.api_key"
-        return await self.config.get_secret(
-            key,
-            audit_context=audit_context,
-            resource_name=self.resource_name,
-        )
-
-    # ID: 895e21ac-ae06-4135-8606-16ae5653b44c
-    async def get_model_name(self) -> str:
-        """Get model name for this resource."""
-        key = f"{self._prefix}.model_name"
-        return await self.config.get(key, required=True)
-
-    # ID: ba0e873c-7f09-4942-b569-5ebe5b43b4e0
-    async def get_api_url(self) -> str:
-        """Get API URL for this resource."""
-        key = f"{self._prefix}.api_url"
-        return await self.config.get(key, required=True)
-
     # ID: 1c758408-b430-40c4-bbe5-cdaa37695067
     async def get_max_concurrent(self) -> int:
         """Get max concurrent requests for this resource."""
