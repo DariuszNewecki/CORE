@@ -31,3 +31,34 @@ async def test_BlackboardPublisher_post_observation():
         status="resolved",
         resolution_mechanism="human",
     )
+
+
+
+
+# ID: 60ab86f8-72e1-47f5-a460-dc1d431b1bb9
+def test_BlackboardPublisher_post_heartbeat():
+    from shared.workers.blackboard_publisher import BlackboardPublisher
+
+    worker_uuid = uuid.uuid4()
+    publisher = BlackboardPublisher(
+        worker_uuid=worker_uuid,
+        worker_name="test-worker",
+        phase="build",
+        declaration={"name": "test-worker"},
+    )
+
+    expected_id = uuid.uuid4()
+    publisher._post_entry = AsyncMock(return_value=expected_id)
+
+    import asyncio
+
+    result = asyncio.run(publisher.post_heartbeat())
+
+    assert result == expected_id
+    publisher._post_entry.assert_awaited_once()
+    kwargs = publisher._post_entry.await_args.kwargs
+    assert kwargs["entry_type"] == "heartbeat"
+    assert kwargs["subject"] == "worker.heartbeat"
+    assert kwargs["status"] == "resolved"
+    assert kwargs["payload"]["worker"] == "test-worker"
+    assert "ts" in kwargs["payload"]
