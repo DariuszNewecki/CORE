@@ -481,9 +481,6 @@ def test_PathResolver_registry_path(tmp_path):
     assert isinstance(result, Path)
 
 
-
-
-
 # ID: c20cc3fb-1849-4168-8c8f-5a48bae797c1
 def test_PathResolver_intent_root(tmp_path: Path):
     from shared.infrastructure.intent.law_roots import intent_root_for
@@ -526,3 +523,15 @@ def test_PathResolver_intent_root(tmp_path: Path):
         assert resolved == expected
         if callable(fresh.intent_root):
             mock_helper.assert_called_once_with(repo_root)
+
+
+
+
+
+# ID: 56580420-6a6d-4ebb-9917-637e09a72b3d
+def test_PathResolver_repo_root(tmp_path):
+    resolver = PathResolver(tmp_path)
+    result = resolver.repo_root
+    if callable(result):
+        result = result()
+    assert result == tmp_path.resolve()
