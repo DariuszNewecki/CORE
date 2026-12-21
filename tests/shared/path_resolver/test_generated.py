@@ -197,3 +197,15 @@ def test_PathResolver_remediation_map_path(tmp_path):
         result == intent_root / "enforcement" / "remediation" / "auto_remediation.yaml"
     )
     assert isinstance(result, Path)
+
+
+
+
+# ID: 90a4e75d-c24a-4498-9da9-5caf4512dfeb
+def test_PathResolver_run_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    assert isinstance(resolver, PathResolver)
+    result = resolver.run_dir
+    assert isinstance(result, Path)
+    assert result == tmp_path.resolve().joinpath(*PathResolver._DEFAULT_RUN_SUBDIR)
+    assert result.is_absolute()
