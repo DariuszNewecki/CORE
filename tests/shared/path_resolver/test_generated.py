@@ -158,9 +158,6 @@ def test_PathResolver_workers_dir(tmp_path):
     assert isinstance(result, Path)
 
 
-
-
-
 # ID: b33e253d-b2f4-4691-a0aa-963e23023ec4
 def test_PathResolver_audit_findings_processed_path(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -170,3 +167,15 @@ def test_PathResolver_audit_findings_processed_path(tmp_path):
     assert isinstance(result, Path)
     assert result.name == "audit_findings.processed.json"
     assert result.parent == resolver.reports_dir
+
+
+
+
+
+# ID: aa5960f5-e872-4557-94c2-ffeca1cd51da
+def test_PathResolver_audit_findings_path(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    result = resolver.audit_findings_path
+    assert isinstance(result, Path)
+    assert result == resolver.reports_dir / "audit_findings.json"
+    assert result.name == "audit_findings.json"
