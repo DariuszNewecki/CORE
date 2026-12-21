@@ -83,7 +83,6 @@ async def test_CognitiveProtocol_get_embedding_for_code():
     fake.get_embedding_for_code.assert_awaited_once_with("def foo():\n    return 42\n")
 
 
-
 import pytest
 
 
@@ -104,3 +103,46 @@ async def test_CognitiveProtocol_aget_client_for_role():
 
     assert client is expected_client
     dummy._client_factory.assert_awaited_once_with(role_name="planner", temperature=0.2)
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 2d5bd6d9-3659-4e4c-9d59-8f12bec4f5ee
+async def test_CognitiveProtocol():
+    class _FakeCognitive:
+        # ID: ee59ac69-3faf-4649-969a-3a571b794078
+        async def aget_client_for_role(self, role_name: str, **kwargs):
+            return {"role": role_name, "kwargs": kwargs}
+
+        # ID: 67674754-3a56-4f87-a1bc-36f712257c1e
+        async def get_embedding_for_code(self, source_code: str):
+            return [0.1, 0.2, 0.3]
+
+        # ID: eb9c6c5e-c338-4dc6-8628-033afed22042
+        async def aget_vectorizer_client(self):
+            client = AsyncMock()
+            client.served_model = "embed-model-v1"
+            return client
+
+        # ID: 6171818c-c388-46fe-95af-f277ff7f4f2f
+        async def get_embed_model_revision(self):
+            return "rev-2024-01"
+
+    fake = _FakeCognitive()
+
+    assert isinstance(fake, CognitiveProtocol)
+
+    client = await fake.aget_client_for_role("planner", temperature=0.2)
+    assert client == {"role": "planner", "kwargs": {"temperature": 0.2}}
+
+    embedding = await fake.get_embedding_for_code("def foo(): return 1")
+    assert embedding == [0.1, 0.2, 0.3]
+
+    vectorizer = await fake.aget_vectorizer_client()
+    assert vectorizer.served_model == "embed-model-v1"
+
+    revision = await fake.get_embed_model_revision()
+    assert revision == "rev-2024-01"
