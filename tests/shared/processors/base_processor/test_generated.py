@@ -26,3 +26,36 @@ def test_BaseProcessor_load_strict():
 
     mock_load.assert_called_once_with(Path("/tmp/schema.intent/"))
     assert result == expected
+
+
+from unittest.mock import MagicMock
+
+
+# ID: ee91c40e-2acb-4af8-a9bf-d742a687c0fb
+def test_BaseProcessor_load():
+    # ID: ea3d4a94-ef64-4b54-a24f-6d16c8abe7bf
+    class ConcreteProcessor(BaseProcessor):
+        def _format_name(self) -> str:
+            return "intent"
+
+        def _deserialize(self, f):
+            return {"id": "test", "name": "demo"}
+
+        def _validate_data(self, data):
+            return True
+
+    processor = ConcreteProcessor()
+
+    mock_file = MagicMock()
+    mock_file.__enter__.return_value = mock_file
+    mock_file.__exit__.return_value = False
+
+    mock_path = MagicMock(spec=Path)
+    mock_path.exists.return_value = True
+    mock_path.open.return_value = mock_file
+
+    result = processor.load(mock_path)
+
+    assert result == {"id": "test", "name": "demo"}
+    mock_path.exists.assert_called_once()
+    mock_path.open.assert_called_once_with("r", encoding="utf-8")
