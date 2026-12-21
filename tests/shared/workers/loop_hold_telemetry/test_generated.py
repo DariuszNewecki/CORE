@@ -97,3 +97,31 @@ def test_SlowCallbackBlackboardHandler_emit():
     sample = queue.get_nowait()
     assert sample["stem"] == "foo"
     assert sample["duration_sec"] == 1.5
+
+
+
+
+
+# ID: c08abcaa-5949-48bf-931b-630321c911ce
+def test_SlowCallbackBlackboardHandler():
+    sample_queue: asyncio.Queue[dict] = asyncio.Queue(maxsize=10)
+    handler = SlowCallbackBlackboardHandler(sample_queue)
+
+    handle_repr = "<Task pending name='my_worker' coro=<...>>"
+    record = logging.LogRecord(
+        name="asyncio",
+        level=logging.WARNING,
+        pathname=__file__,
+        lineno=1,
+        msg="Executing %s took %.3f seconds",
+        args=(handle_repr, 0.25),
+        exc_info=None,
+    )
+
+    handler.emit(record)
+
+    sample = sample_queue.get_nowait()
+    assert sample["stem"] == "my"
+    assert sample["duration_sec"] == 0.25
+    assert sample["handle_repr"] == handle_repr
+    assert isinstance(sample["ts"], str)
