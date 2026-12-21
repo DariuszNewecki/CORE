@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/release_pins.py — keep the release pins equal to pyproject's version.
+"""scripts/release_pins.py — set the next release version and keep the pins equal to it.
 
 `pyproject.toml` `[project] version` is the one canonical version. Several
 surfaces repeat it as a release pin (an image default, a badge, an example tag
@@ -12,6 +12,12 @@ that both read it:
                            deterministic substitutions; a pin whose line also
                            carries prose about the release is reported for a
                            hand edit, never half-rewritten.
+  --bump [patch|minor|major]
+                           Start a release: raise pyproject's version, then
+                           do --write. The level defaults to patch
+                           (X.Y.Z -> X.Y.Z+1); minor and major only when the
+                           governor asks for one (docs/release.md, governor
+                           2026-12-21). Nobody picks a version number.
 
 Compatibility floors and minimums ("2.11.0 or later", a pack's
 compatibility_floor) are statements about compatibility, not release pins, and
@@ -61,9 +67,35 @@ PINS: tuple[Pin, ...] = (
 )
 
 
+BUMP_LEVELS = ("patch", "minor", "major")
+PROJECT_VERSION = re.compile(
+    rf'(^\[project\]\n(?:(?!^\[).*\n)*?^version = "){V}(")', re.M
+)
+
+
 def project_version() -> str:
     data = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     return data["project"]["version"]
+
+
+def next_version(version: str, level: str = "patch") -> str:
+    """The version after `version` at `level`; patch unless the governor asked."""
+    major, minor, patch = (int(part) for part in version.split("."))
+    if level == "major":
+        return f"{major + 1}.0.0"
+    if level == "minor":
+        return f"{major}.{minor + 1}.0"
+    if level == "patch":
+        return f"{major}.{minor}.{patch + 1}"
+    raise ValueError(f"unknown bump level {level!r}; one of {BUMP_LEVELS}")
+
+
+def set_project_version(text: str, version: str) -> str:
+    """`pyproject.toml` text with `[project] version` set to `version`."""
+    new, count = PROJECT_VERSION.subn(rf"\g<1>{version}\g<3>", text)
+    if count != 1:
+        raise ValueError("pyproject.toml: no single [project] version line")
+    return new
 
 
 def check_pin(pin: Pin, text: str, version: str) -> list[str]:
@@ -127,7 +159,26 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="read-only (default)")
     mode.add_argument("--write", action="store_true", help="rewrite drifted pins")
+    mode.add_argument(
+        "--bump",
+        nargs="?",
+        const="patch",
+        choices=BUMP_LEVELS,
+        help="raise the version (default patch; minor/major only when the "
+        "governor asks), then rewrite the pins",
+    )
     args = parser.parse_args()
+
+    if args.bump:
+        pyproject = REPO_ROOT / "pyproject.toml"
+        current = project_version()
+        version = next_version(current, args.bump)
+        pyproject.write_text(
+            set_project_version(pyproject.read_text(encoding="utf-8"), version),
+            encoding="utf-8",
+        )
+        print(f"version {current} -> {version} ({args.bump})")
+        args.write = True
 
     version = project_version()
     problems: list[str] = []

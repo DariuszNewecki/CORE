@@ -119,9 +119,10 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
   `core-admin` status queries need no permission.
 - The governor decides only: design and policy choices, pushes or releases outside a PR,
   credentials, live-database writes, and stopping running processes.
-- Releases only when the minor number changes (3.4.0, 3.5.0, ...); a patch (3.x.y) only
-  when an installed user needs a fix (governor 2026-12-04; docs/release.md "When to
-  release"). A release needs a named consumer: a proof run, or a user who needs the fix.
+- A release is a patch bump by default (X.Y.Z -> X.Y.Z+1, `scripts/release_pins.py
+  --bump`); minor or major only when the governor explicitly asks (governor 2026-12-21;
+  docs/release.md "Which version"). A release needs a named consumer: a proof run, or a
+  user who needs the fix.
   The release request names that consumer and lists every change since the last release.
   The governor's "go" is the approval.
 

@@ -50,16 +50,19 @@ No secrets are stored in the environment — OIDC handles authentication.
 
 Once the one-time setup is complete:
 
-1. Update the version in `pyproject.toml` under `[project] version` (PEP 621, per #543).
-   It is the only canonical version.
-2. Run `python scripts/release_pins.py --write`. It brings every release pin
-   to that version: the `Dockerfile` default, the README badge, the
+1. Run `python scripts/release_pins.py --bump`. It raises `[project] version` in
+   `pyproject.toml` (PEP 621, per #543; the only canonical version) by one patch,
+   X.Y.Z to X.Y.Z+1, and nobody picks the number. Only when the governor
+   explicitly asks for a minor or a major release, run `--bump minor` or
+   `--bump major` instead (see "Which version" below).
+2. The same command brings every release pin to the new version: the `Dockerfile` default, the README badge, the
    cold-reviewer Action tag, the GitLab template, the pre-commit example, the
    committed OpenAPI contract's `info.version`, both versions in `server.json`
    (the MCP registry listing), and the CHANGELOG comparison
    links. It lists any pin it cannot rewrite safely
    (the README "Current Release" line, which also describes the release);
-   edit those by hand. Run `python scripts/release_pins.py --check` before tagging; no CI job runs it.
+   edit those by hand. (`--write` alone re-syncs the pins without changing the
+   version.) Run `python scripts/release_pins.py --check` before tagging; no CI job runs it.
 3. Commit the bump (`release: X.Y.Z -- <one-line summary>`).
 4. Once the bump is merged, start the full CI run on the merge commit before tagging.
    A run tests the head of the branch it starts on, so start it on a branch at the merge
@@ -112,8 +115,9 @@ PASS / DEGRADED / FAIL where each is due), and publishes via OIDC. The release a
 ## Semver
 
 CORE follows semantic versioning per ADR-086 D7; the semver policy was
-finalized in #541 (F-48.5). CORE is past 1.0, so
-minor bumps add backward-compatible surface and patches are fixes only.
+finalized in #541 (F-48.5). CORE is past 1.0. The bump level is set by
+"Which version" below, not by what the release contains: patch by default,
+minor or major only when the governor asks.
 
 **Major versions.** A major version is a stability promise, not just a
 count of breaking changes. 3.0.0 means every issue in the GitHub milestone
@@ -125,12 +129,14 @@ that event is the trigger to move to `5 - Production/Stable`.
 Versions are immutable. Mistakes ship as a new patch version, never as
 a re-tagged release.
 
-**When to release (governor 2026-12-04, from 3.3.0 on).** A release is
-cut only when the minor number changes: new capability collects on main
-until it is worth a minor version (3.4.0, 3.5.0, ...). A patch (3.3.1,
-...) is released only when an installed user needs a fix, and names that
-user. A change merged to main and promoted to `live` runs on CORE's own
-host without a release. Majors as above.
+**Which version (governor 2026-12-21).** A release is a patch bump by default:
+X.Y.Z becomes X.Y.Z+1, whatever the release contains, and
+`scripts/release_pins.py --bump` sets it. A minor (X.Y+1.0) or major (X+1.0.0)
+bump happens only when the governor explicitly asks for that level. This
+replaces the 2026-12-04 rule that releases came only at minor versions. Every
+release still names its consumer: a proof run, or a user who needs it. A change
+merged to main and promoted to `live` runs on CORE's own host without a release.
+Majors as above.
 
 ## Notes
 
