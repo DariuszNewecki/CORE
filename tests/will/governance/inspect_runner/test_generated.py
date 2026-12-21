@@ -643,3 +643,60 @@ def test_get_health() -> None:
     ]
     assert exec_mock.await_count == 6
     assert session.begin_nested.call_count == 6
+
+
+
+import pytest
+
+from will.governance.inspect_runner import get_role_models
+
+
+@pytest.mark.asyncio
+# ID: 0a5d0cef-eb85-4dea-b9c7-8c54ea57f57b
+async def test_get_role_models():
+    resource = SimpleNamespace(
+        name="gpt-4o-resource",
+        model_name="gpt-4o",
+        locality="cloud",
+        api_url="https://api.example.com/v1/chat",
+    )
+    role = SimpleNamespace(role="planner", is_active=True)
+    assignment = SimpleNamespace(
+        role="planner", resource="gpt-4o-resource", priority=1, is_active=True
+    )
+    system_config = SimpleNamespace(operating_mode="balanced")
+
+    mock_state = MagicMock()
+    mock_state.get_llm_resources = AsyncMock(return_value=[resource])
+    mock_state.get_cognitive_roles = AsyncMock(return_value=[role])
+    mock_state.get_role_resource_assignments = AsyncMock(return_value=[assignment])
+    mock_state.get_system_config = AsyncMock(return_value=system_config)
+
+    mock_selector = MagicMock()
+    mock_selector.select_resources_for_role = MagicMock(return_value=[resource])
+
+    session = MagicMock()
+
+    with (
+        patch(
+            "body.services.mind_state_service.MindStateService",
+            return_value=mock_state,
+        ),
+        patch(
+            "will.agents.resource_selector.ResourceSelector",
+            mock_selector,
+        ),
+    ):
+        result = await get_role_models(session)
+
+    assert result["operating_mode"] == "balanced"
+    assert len(result["roles"]) == 1
+    row = result["roles"][0]
+    assert row["role"] == "planner"
+    assert row["resource"] == "gpt-4o-resource"
+    assert row["model"] == "gpt-4o"
+    assert row["locality"] == "cloud"
+    assert row["endpoint"] == "https://api.example.com"
+    assert row["selected_by"] == "assignment"
+    assert row["assigned"] == "gpt-4o-resource"
+    assert row["fallbacks"] == []
