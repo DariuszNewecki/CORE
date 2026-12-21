@@ -4788,7 +4788,7 @@ version = "2.16"
 description = "Find dead code"
 optional = false
 python-versions = ">=3.9"
-groups = ["dev"]
+groups = ["main"]
 files = [
     {file = "vulture-2.16-py3-none-any.whl", hash = "sha256:6e0f1c312cef1c87856957e5c2ca9608834a7c794c2180477f30bf0e4cc58eee"},
     {file = "vulture-2.16.tar.gz", hash = "sha256:f8d9f6e2af03011664a3c6c240c9765b3f392917d3135fddca6d6a68d359f717"},
@@ -5050,4 +5050,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "2863cd934dc2f89a9ae06b58e7122a17ac3bf11b3e2761801dd8c36bf9c6973a"
+content-hash = "21248457b142c9da54dd3dd7e75199163a62fc59d9b642d4689ffc487dea6b8a"
