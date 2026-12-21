@@ -47,3 +47,24 @@ async def test_drain_loop_hold_samples():
         },
         status="abandoned",
     )
+
+
+
+from shared.workers.loop_hold_telemetry import make_sample_queue
+
+
+# ID: d08870f0-1e64-40b5-a6af-8704e13108fe
+def test_make_sample_queue():
+    async def _run() -> None:
+        queue = make_sample_queue()
+        assert isinstance(queue, asyncio.Queue)
+        assert queue.maxsize == 1024
+        assert queue.empty()
+
+        sample = {"event": "loop_hold", "duration_ms": 42}
+        queue.put_nowait(sample)
+        assert not queue.empty()
+        assert queue.qsize() == 1
+        assert queue.get_nowait() == sample
+
+    asyncio.run(_run())
