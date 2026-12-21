@@ -92,7 +92,6 @@ async def test_BlackboardPublisher_post_report():
     )
 
 
-
 import pytest
 
 
@@ -128,4 +127,35 @@ async def test_BlackboardPublisher_post_artifact_finding():
         subject="code::com.example.rules.extra::abc123",
         payload=payload,
         resolution_mechanism="reaudit",
+    )
+
+
+
+
+
+# ID: dd1a40c8-73fb-4039-8564-a24561adee7f
+async def test_BlackboardPublisher_post_finding():
+    publisher = BlackboardPublisher(
+        worker_uuid=uuid.uuid4(),
+        worker_name="test-worker",
+        phase="analysis",
+        declaration={},
+    )
+
+    mock_post_entry = AsyncMock(return_value=uuid.uuid4())
+    publisher._post_entry = mock_post_entry
+
+    result = await publisher.post_finding(
+        subject="test-subject",
+        payload={"key": "value"},
+        resolution_mechanism="human",
+    )
+
+    assert isinstance(result, uuid.UUID)
+    mock_post_entry.assert_awaited_once_with(
+        entry_type="finding",
+        subject="test-subject",
+        payload={"key": "value"},
+        status="open",
+        resolution_mechanism="human",
     )
