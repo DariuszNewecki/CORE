@@ -461,12 +461,24 @@ def test_PathResolver_grc_catalogs_dir(tmp_path: Path):
     assert result.parent == tmp_path.resolve()
 
 
-
-
-
 # ID: 4b80f2a7-31b1-4b1d-8e83-bd3ce6b3b7c2
 def test_PathResolver_var_dir(tmp_path: Path):
     resolver = PathResolver(repo_root=tmp_path)
     result = resolver.var_dir
     assert isinstance(result, Path)
     assert result == tmp_path.resolve() / "var"
+
+
+
+
+
+# ID: 5383e445-aab6-44df-9c36-6f6b1cdeaa44
+def test_PathResolver_registry_path(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path, meta={"key": "value"})
+    intent_root = tmp_path / "intent"
+    resolver._intent_root = intent_root
+
+    result = resolver.registry_path
+
+    assert result == intent_root / "schemas" / "META" / "intent_types.json"
+    assert isinstance(result, Path)
