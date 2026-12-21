@@ -264,9 +264,6 @@ def test_PathResolver_canary_dir(tmp_path: Path) -> None:
     assert canary == resolver.workflows_dir / "canary"
 
 
-
-
-
 # ID: c4c3190a-8a16-4d87-8392-dcb8e22bad19
 def test_PathResolver_pending_writes_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -278,3 +275,26 @@ def test_PathResolver_pending_writes_dir(tmp_path):
     ):
         result = resolver.pending_writes_dir
     assert result == workflows_dir / "pending_writes"
+
+
+
+
+
+# ID: d4a8ee61-ec08-46a5-a250-2db9f2059fac
+def test_PathResolver_governance_config_path(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    # intent_root is a property; check how it's exposed before setting it.
+    # If governance_config_path is a property (returns Path directly), calling
+    # it yields TypeError: 'PosixPath' object is not callable.
+    intent_root = tmp_path / ".intent"
+    resolver._intent_root = intent_root
+
+    attr = PathResolver.governance_config_path
+    if isinstance(attr, property) or not callable(attr):
+        result = resolver.governance_config_path
+    else:
+        result = resolver.governance_config_path()
+
+    assert result == intent_root / "enforcement" / "config" / "governance_paths.yaml"
+    assert isinstance(result, Path)
