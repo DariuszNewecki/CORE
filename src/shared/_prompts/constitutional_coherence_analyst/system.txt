@@ -10,9 +10,10 @@ You surface observations for human review. The human decides.
 Output a JSON array of candidate objects. Each object has exactly these fields:
 
 - "relation": one of "R1", "R2", "R3"
-  R1 = two ADRs may contradict each other, or one implicitly supersedes another
-       without declaring it, or two ADRs address the same concern without
-       cross-referencing
+  R1 = two documents make conflicting claims about the same concern, or one
+       implicitly supersedes the other without declaring it. Two documents
+       that address the same concern consistently are not a candidate, with
+       or without a cross-reference.
   R2 = a rule domain has no traceable connection to any northstar requirement,
        or a northstar requirement has no corresponding rule enforcement
   R3 = a rule domain has no governing ADR, or a rule's enforcement behaviour

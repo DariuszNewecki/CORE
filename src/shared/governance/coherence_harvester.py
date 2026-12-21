@@ -54,6 +54,13 @@ _STRUCTURED_FIELDS = frozenset(
 )
 
 _NORMATIVE_MARKERS_REL = "enforcement/config/normative_markers.yaml"
+# Data-shape descriptions (contracts) and the remediation map say how a
+# record looks or how a finding is fixed, not what the law requires. Paired
+# with a rule they read as admitted violations (#1571, CCC run ad1e8b0d).
+_NOT_CLAIM_PREFIXES = (
+    ".intent/enforcement/contracts/",
+    ".intent/enforcement/remediation/",
+)
 
 # Terminal states of the governed document lifecycle (.intent/META/enums.json
 # `document_status`; ADR-105 D5): a superseded or retired document is no longer
@@ -236,6 +243,8 @@ class GovernanceClaimHarvester:
             return
 
         rel = law_relpath(self._repo_root, path)
+        if rel.startswith(_NOT_CLAIM_PREFIXES):
+            return
         idx = 0
         for value in _walk_strings(data):
             if len(value) < _MIN_TEXT_LEN:
