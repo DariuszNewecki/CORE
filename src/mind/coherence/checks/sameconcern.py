@@ -84,8 +84,9 @@ class SameConcernCheck:
         if self._max_queries is not None and len(claims) > self._max_queries:
             import random
 
-            random.seed(42)
-            claims = random.sample(claims, self._max_queries)
+            # A fresh sample each run, so over runs every claim is queried;
+            # a fixed seed queried the same claims every time (#1571).
+            claims = random.Random().sample(claims, self._max_queries)
 
         embedder = CognitiveEmbedderAdapter(self._cognitive_service)
         seen: set[frozenset[tuple[str, str]]] = set()
