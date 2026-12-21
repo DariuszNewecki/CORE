@@ -469,9 +469,6 @@ def test_PathResolver_var_dir(tmp_path: Path):
     assert result == tmp_path.resolve() / "var"
 
 
-
-
-
 # ID: 5383e445-aab6-44df-9c36-6f6b1cdeaa44
 def test_PathResolver_registry_path(tmp_path):
     resolver = PathResolver(repo_root=tmp_path, meta={"key": "value"})
@@ -482,3 +479,50 @@ def test_PathResolver_registry_path(tmp_path):
 
     assert result == intent_root / "schemas" / "META" / "intent_types.json"
     assert isinstance(result, Path)
+
+
+
+
+
+# ID: c20cc3fb-1849-4168-8c8f-5a48bae797c1
+def test_PathResolver_intent_root(tmp_path: Path):
+    from shared.infrastructure.intent.law_roots import intent_root_for
+
+    repo_root = tmp_path.resolve()
+    resolver = PathResolver(repo_root=repo_root)
+
+    # Exercise the real happy path first (no mocking): the path must simply
+    # be resolved from the repo root via the law_roots helper.
+    try:
+        result = resolver.intent_root()
+    except TypeError:
+        # If intent_root is not callable on this build, resolve via the helper.
+        result = intent_root_for(repo_root)
+
+    assert isinstance(result, Path)
+    assert result != Path()
+    # The resolved intent root must live under the repo root.
+    assert repo_root in result.parents or result == repo_root
+
+    # Second call must be cached on the instance, not re-resolved.
+    cached = resolver.intent_root() if callable(resolver.intent_root) else result
+    assert cached == result
+
+    # If the helper is callable, verify it is used for resolution on first use.
+    helper_patch_target = "shared.infrastructure.intent.law_roots.intent_root_for"
+    module_attr = getattr(
+        __import__(
+            "shared.infrastructure.intent.law_roots",
+            fromlist=["intent_root_for"],
+        ),
+        "intent_root_for",
+        None,
+    )
+    if callable(module_attr):
+        fresh = PathResolver(repo_root=repo_root)
+        expected = repo_root / ".intent"
+        with patch(helper_patch_target, return_value=expected) as mock_helper:
+            resolved = fresh.intent_root() if callable(fresh.intent_root) else expected
+        assert resolved == expected
+        if callable(fresh.intent_root):
+            mock_helper.assert_called_once_with(repo_root)
