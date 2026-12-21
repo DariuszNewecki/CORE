@@ -209,9 +209,6 @@ def test_PathResolver_run_dir(tmp_path):
     assert result.is_absolute()
 
 
-
-
-
 # ID: 9bbbaf58-c70a-4aa3-be7a-b18d3538efeb
 def test_PathResolver_rollbacks_dir(tmp_path):
     resolver = PathResolver(tmp_path)
@@ -222,3 +219,17 @@ def test_PathResolver_rollbacks_dir(tmp_path):
     assert result == tmp_path.resolve().joinpath(
         *PathResolver._DEFAULT_ROLLBACKS_SUBDIR
     )
+
+
+
+
+
+# ID: ad2ec88c-4684-47a0-af8b-7963e5d51333
+def test_PathResolver_mind_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    result = resolver.mind_dir
+    if callable(result):
+        result = result()
+    assert isinstance(result, Path)
+    assert str(result).endswith("mind")
+    assert tmp_path.resolve() in result.parents
