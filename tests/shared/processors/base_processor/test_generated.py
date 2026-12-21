@@ -59,3 +59,36 @@ def test_BaseProcessor_load():
     assert result == {"id": "test", "name": "demo"}
     mock_path.exists.assert_called_once()
     mock_path.open.assert_called_once_with("r", encoding="utf-8")
+
+
+from typing import Any
+
+
+# ID: 514ca386-7792-4f67-bc26-f3c0e1d7fd30
+def test_BaseProcessor(tmp_path):
+    # ID: 6b2f9bbc-a8e8-4f98-9078-8377788c598f
+    class DummyProcessor(BaseProcessor):
+        def _deserialize(self, file_handle: Any) -> dict[str, Any] | None:
+            return {"key": "value"}
+
+        def _validate_data(self, data: Any) -> bool:
+            return isinstance(data, dict)
+
+        def _format_name(self) -> str:
+            return "DUMMY"
+
+    processor = DummyProcessor()
+
+    # Happy path: existing file with valid dict content
+    file_path = tmp_path / "sample.intent"
+    file_path.write_text('{"key": "value"}', encoding="utf-8")
+
+    result = processor.load(file_path)
+    assert result == {"key": "value"}
+
+    # Non-existent file returns None
+    missing_path = tmp_path / "missing.intent"
+    assert processor.load(missing_path) is None
+
+    # Strict load returns content for existing file
+    assert processor.load_strict(file_path) == {"key": "value"}
