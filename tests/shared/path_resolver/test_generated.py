@@ -221,9 +221,6 @@ def test_PathResolver_rollbacks_dir(tmp_path):
     )
 
 
-
-
-
 # ID: ad2ec88c-4684-47a0-af8b-7963e5d51333
 def test_PathResolver_mind_dir(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -233,3 +230,17 @@ def test_PathResolver_mind_dir(tmp_path):
     assert isinstance(result, Path)
     assert str(result).endswith("mind")
     assert tmp_path.resolve() in result.parents
+
+
+
+
+
+# ID: 56320541-e332-4d9c-9169-56746db963ed
+def test_PathResolver_tmp_dir(tmp_path: Path):
+    with patch("shared.path_resolver.logger"):
+        resolver = PathResolver(repo_root=tmp_path)
+
+    result = resolver.tmp_dir
+
+    assert isinstance(result, Path)
+    assert result == tmp_path.resolve().joinpath("var", "tmp")
