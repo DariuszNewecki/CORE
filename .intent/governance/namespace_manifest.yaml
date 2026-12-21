@@ -304,6 +304,8 @@ classifications:
     governance_namespace: project::core
   - path: .intent/rules/architecture/layer_separation.json
     governance_namespace: project::core
+  - path: .intent/rules/architecture/api_contract.json
+    governance_namespace: project::core
   - path: .intent/rules/architecture/mind_execution_semantic.json
     governance_namespace: project::core
   - path: .intent/rules/architecture/modernization.json

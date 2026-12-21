@@ -33,7 +33,7 @@ ROUTER_EXPOSURE = "user-facing"
 router = APIRouter(
     prefix="/integrate",
     # F-40.1: public — integrates the governed repository's working tree,
-    # a consumer operation (ADR-146 amendment 2026-10-03; CORE-OEM-API §3.9).
+    # a consumer operation (ADR-146 amendment 2026-10-03; CORE-OEM-API §3).
 )
 
 

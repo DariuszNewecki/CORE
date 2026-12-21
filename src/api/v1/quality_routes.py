@@ -62,7 +62,7 @@ router = APIRouter(
     # F-40.1: per route. /imports and /tests check the governed repository
     # and are public (ADR-146 amendment 2026-10-03); the gate-bundle routes
     # are CORE's CI surface and stay internal, marked include_in_schema=False
-    # per route (CORE-OEM-API §3.14).
+    # per route (CORE-OEM-API §3).
 )
 
 # ADR-132 D9 (#808): routes confirmed intentionally ungated, with rationale.

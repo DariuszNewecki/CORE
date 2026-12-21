@@ -1,0 +1,22 @@
+{
+    "$schema": "META/rule_document.schema.json",
+    "kind": "rule_document",
+    "metadata": {
+        "id": "rules.architecture.api_contract",
+        "title": "The committed OpenAPI document is CORE's public API contract (ADR-087 D9)",
+        "version": "1.0.0",
+        "authority": "policy",
+        "phase": "audit",
+        "status": "active"
+    },
+    "rules": [
+        {
+            "id": "architecture.api.contract_current",
+            "statement": "docs/reference/openapi.json MUST equal what the shared renderer (api.openapi_document.render_openapi_document) produces from the audited tree's routes. A route is in the public contract exactly when it is published in that document; a route marked include_in_schema=False is internal. Where the importable API is not the audited tree's, a finding says so; the rule never passes with the comparison skipped.",
+            "enforcement": "reporting",
+            "authority": "policy",
+            "phase": "audit",
+            "rationale": "ADR-087 D9 (amended 2026-10-03) makes the committed document the authoritative contract and the boundary core-cli builds against (ADR-146). FastAPI publishes a route unless told otherwise, so without this rule a new route joins the contract silently; with it, every change to the contract is a diff of this file in the pull request that makes it. The route tables formerly kept by hand in .specs/papers/CORE-OEM-API.md had fallen 28 published operations behind the code; this rule replaces them. Reporting and unmapped until CI's released-engine pin reaches 3.4.0, whose engine knows the openapi_current check: a mapping before that turns the released-engine audit red. #1575 adds the mapping and makes the rule blocking; until then tests/api/test_openapi_document.py enforces the comparison in CI. Remedy: core-admin docs generate --write."
+        }
+    ]
+}
