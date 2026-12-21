@@ -410,9 +410,6 @@ def test_PathResolver_logs_dir(tmp_path):
     assert isinstance(result, Path)
 
 
-
-
-
 # ID: 1f97d099-0fa7-4455-bc1c-1e7d146ceb1d
 def test_PathResolver_reports_dir(tmp_path):
     repo_root = tmp_path / "core"
@@ -422,3 +419,22 @@ def test_PathResolver_reports_dir(tmp_path):
     assert isinstance(result, Path)
     assert result.parent.parent == repo_root.resolve()
     assert result.name == "reports"
+
+
+
+
+
+# ID: ed0cf1b7-5b99-4ff3-9082-2e1b0d1ecbcf
+def test_PathResolver_build_dir(tmp_path):
+    resolver = PathResolver(tmp_path)
+    expected = Path(resolver._repo_root).joinpath(*resolver._DEFAULT_BUILD_SUBDIR)
+
+    build_dir = PathResolver.build_dir
+    if isinstance(getattr(PathResolver, "build_dir", None), property):
+        result = getattr(resolver, "build_dir")
+    else:
+        result = build_dir(resolver)
+
+    assert result == expected
+    assert isinstance(result, Path)
+    assert result == resolver._repo_root.joinpath(*resolver._DEFAULT_BUILD_SUBDIR)
