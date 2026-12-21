@@ -25,3 +25,34 @@ async def test_get_embed_model_revision():
     stub.get_embed_model_revision = AsyncMock(return_value=None)  # type: ignore[assignment]
     assert await stub.get_embed_model_revision() is None
     stub.get_embed_model_revision.assert_awaited_once()
+
+
+from unittest.mock import MagicMock
+
+import pytest
+
+from shared.protocols.cognitive import CognitiveProtocol
+
+
+@pytest.mark.asyncio
+# ID: fdd9c007-4612-40f1-98bd-7c24f5cd6772
+async def test_CognitiveProtocol_aget_vectorizer_client():
+    class _Dummy(CognitiveProtocol):
+        def __init__(self, client):
+            self._client = client
+
+        # ID: d43e3f58-26d7-433e-91c9-5ba67596c6ed
+        async def aget_vectorizer_client(self):
+            return await super().aget_vectorizer_client()
+
+    sentinel = MagicMock(name="vectorizer_client")
+    sentinel.served_model = "text-embedding-3-small"
+
+    dummy = _Dummy(sentinel)
+    dummy.aget_vectorizer_client = AsyncMock(return_value=sentinel)
+
+    result = await dummy.aget_vectorizer_client()
+
+    assert result is sentinel
+    assert result.served_model == "text-embedding-3-small"
+    dummy.aget_vectorizer_client.assert_awaited_once_with()
