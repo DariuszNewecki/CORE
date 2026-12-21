@@ -17,6 +17,17 @@ the governor so GitHub emails them:
   job opens that pull request; this says when it did not);
 - ``test-gen-check-failed``: that check itself could not run (any GitHub
   failure but a 404 from compare, which means there is no core/test-gen).
+- ``private-name-<issue|comment|review-comment>-<id>``: an issue or pull
+  request (title and body), an issue comment or a review comment on REPO,
+  changed in the last PRIVATE_LOOKBACK, holds a name from the private
+  library. The scan uses the private-names hook's configuration and
+  enforcer (infra/claude-hooks/core-private-names.py), here on this host,
+  so the list is never published; it covers every author and every route
+  (a cloud session, the GitHub App, the web), which the hook cannot. It
+  alerts, it does not block: the text is public until it is deleted. The
+  alert names the item, never the name; it closes when the item is
+  deleted or no longer holds the name. Review summaries are not scanned.
+- ``private-names-check-failed``: that scan could not run.
 
 An issue already open for a problem is left as it is (no new issue, no new
 comment); when the problem is gone it gets a "cleared" comment and is
@@ -32,8 +43,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -43,6 +56,16 @@ STATUS = Path("/var/lib/core-pipeline/status.json")
 STALL_AFTER = dt.timedelta(minutes=15)
 PREFIX = "[alert] "
 TEST_GEN_AFTER = dt.timedelta(hours=24)
+PRIVATE_LOOKBACK = dt.timedelta(days=2)
+PRIVATE_KEY = "private-name-"
+PRIVATE_CONF = "/opt/core/law/private-names/private-names.conf"
+PRIVATE_PYTHON = "/opt/core/current/venv/bin/python"
+# (alert key kind, list endpoint, single-item endpoint)
+_PUBLIC_TEXTS = (
+    ("issue", "issues?state=all&", "issues/{}"),
+    ("comment", "issues/comments?", "issues/comments/{}"),
+    ("review-comment", "pulls/comments?", "pulls/comments/{}"),
+)
 
 
 def problems(status: dict | None, now: dt.datetime) -> dict[str, str]:
@@ -145,6 +168,145 @@ def _check_failed(step: str, exc: Exception) -> dict[str, str]:
     }
 
 
+def _item(kind: str, raw: dict) -> tuple[str, str]:
+    """(alert key, plain-words text) for a GitHub issue, PR or comment."""
+    url = raw.get("html_url", "")
+    if kind == "issue":
+        what = "Pull request" if raw.get("pull_request") else "Issue"
+        key, label = f"{PRIVATE_KEY}issue-{raw['number']}", f"{what} #{raw['number']}"
+    else:
+        key, label = f"{PRIVATE_KEY}{kind}-{raw['id']}", f"A {kind.replace('-', ' ')}"
+    return key, (
+        f"{label} holds a name from the private library: {url} . Delete it and "
+        "post it again without the name (ADR-116: delete and repost, never edit)."
+    )
+
+
+def _text_of(raw: dict) -> str:
+    return f"{raw.get('title') or ''}\n{raw.get('body') or ''}"
+
+
+def private_name_problems(
+    open_alerts: dict[str, int], now: dt.datetime, gh=None, check=None
+) -> dict[str, str]:
+    """{key: text} for each public text on REPO that holds a private name:
+    what changed in PRIVATE_LOOKBACK, plus every item an open alert names
+    (so an alert closes only when its item is gone or clean, never because
+    it aged out). A failure is the problem ``private-names-check-failed``,
+    never "clean"; an alert whose item cannot be fetched stays open."""
+    gh = gh or _gh
+    check = check or _private_hits
+    since = (now - PRIVATE_LOOKBACK).strftime("%Y-%m-%dT%H:%M:%SZ")
+    texts: dict[str, str] = {}
+    alerts: dict[str, str] = {}
+    try:
+        for kind, listing, _single in _PUBLIC_TEXTS:
+            out = gh(
+                "api",
+                "--paginate",
+                f"repos/{REPO}/{listing}since={since}&per_page=100",
+                "--jq",
+                ".[]",
+            )
+            for line in filter(None, out.splitlines()):
+                raw = json.loads(line)
+                key, alerts[key] = _item(kind, raw)
+                texts[key] = _text_of(raw)
+    except (subprocess.CalledProcessError, ValueError, KeyError, TypeError) as exc:
+        return _private_failed("listing", exc) | _keep_open(open_alerts)
+    kept: dict[str, str] = {}
+    for key in open_alerts:
+        if not key.startswith(PRIVATE_KEY) or key in texts:
+            continue
+        kind, _, ident = key[len(PRIVATE_KEY) :].rpartition("-")
+        single = dict((k, one) for k, _l, one in _PUBLIC_TEXTS).get(kind)
+        if not single:
+            continue
+        try:
+            raw = json.loads(gh("api", f"repos/{REPO}/{single.format(ident)}"))
+        except subprocess.CalledProcessError as exc:
+            if not any(f"HTTP {c}" in str(exc.stderr or "") for c in (404, 410)):
+                kept[key] = "could not be fetched; kept open"
+            continue
+        except ValueError:
+            kept[key] = "could not be read; kept open"
+            continue
+        _key, alerts[key] = _item(kind, raw)
+        texts[key] = _text_of(raw)
+    try:
+        hit = check(texts)
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        return _private_failed("enforcer", exc) | _keep_open(open_alerts)
+    return kept | {key: alerts[key] for key in hit}
+
+
+def _keep_open(open_alerts: dict[str, int]) -> dict[str, str]:
+    """The open private-name alerts, kept as they are: a scan that failed
+    proves nothing was deleted."""
+    return {k: "kept open" for k in open_alerts if k.startswith(PRIVATE_KEY)}
+
+
+def _private_failed(step: str, exc: Exception) -> dict[str, str]:
+    detail = getattr(exc, "stderr", None) or str(exc)
+    return {
+        "private-names-check-failed": (
+            f"The scan of public issue and pull request text for private names "
+            f"could not run ({step}): {str(detail).strip()[:300]}"
+        )
+    }
+
+
+def _private_conf() -> dict[str, str]:
+    path = Path(os.environ.get("CORE_PRIVATE_NAMES_CONF") or PRIVATE_CONF)
+    out: dict[str, str] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if "=" in line and not line.lstrip().startswith("#"):
+            key, value = line.split("=", 1)
+            out[key.strip()] = os.path.expanduser(value.strip())
+    missing = [k for k in ("CHECKOUT", "LIBRARY") if not out.get(k)]
+    if missing:
+        raise RuntimeError(f"{path} lacks {', '.join(missing)}")
+    return out
+
+
+def _private_hits(texts: dict[str, str]) -> set[str]:
+    """The keys of *texts* that hold a private name, by the hook's enforcer
+    (scripts/private_names.py as merged on its repository's origin/main)."""
+    if not texts:
+        return set()
+    conf = _private_conf()
+    script = subprocess.run(
+        ["git", "-C", conf["CHECKOUT"], "show", "origin/main:scripts/private_names.py"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    env = {**os.environ, "PROCGOV_PRIVATE_LIBRARY": conf["LIBRARY"]}
+    if conf.get("NAMES"):
+        env["PROCGOV_PRIVATE_NAMES"] = conf["NAMES"]
+    with tempfile.TemporaryDirectory() as tmp:
+        enforcer = Path(tmp, "private_names.py")
+        enforcer.write_text(script, encoding="utf-8")
+        files = {}
+        for key, text in texts.items():
+            files[key] = Path(tmp, f"{key}.txt")
+            files[key].write_text(text, encoding="utf-8")
+        result = subprocess.run(
+            [
+                os.environ.get("CORE_PRIVATE_NAMES_PYTHON", PRIVATE_PYTHON),
+                "-I",
+                str(enforcer),
+                *map(str, files.values()),
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+    if result.returncode not in (0, 1) or "nothing to check" in result.stdout:
+        raise RuntimeError((result.stderr or result.stdout).strip()[-300:])
+    return {key for key, path in files.items() if f" in {path}\n" in result.stdout}
+
+
 def _gh(*args: str) -> str:
     return subprocess.run(
         ["gh", *args], check=True, capture_output=True, text=True
@@ -222,10 +384,15 @@ def main(argv: list[str]) -> int:
     if _gh("api", f"repos/{REPO}", "--jq", ".permissions.push").strip() != "true":
         print(f"{now:%FT%TZ} core-alert-check: the gh login cannot write to {REPO}")
         return 1
-    found = problems(_status(), now) | _test_gen(now)
+    open_alerts = _open_alerts()
+    found = (
+        problems(_status(), now)
+        | _test_gen(now)
+        | private_name_problems(open_alerts, now)
+    )
     if "--test" in argv:
         found["test"] = "Test alert: if this reached your inbox, alerts work."
-    for line in reconcile(found, _open_alerts()) or ["nothing to do"]:
+    for line in reconcile(found, open_alerts) or ["nothing to do"]:
         print(f"{now:%FT%TZ} core-alert-check: {line}")
     return 0
 

@@ -167,3 +167,86 @@ def test_the_check_failed_alert_dedupes_and_closes_like_the_others() -> None:
     assert ac.reconcile({}, {"test-gen-check-failed": 12}, gh) == [
         "closed test-gen-check-failed (#12)"
     ]
+
+
+# -- private names in public issue and pull request text -------------------------
+
+ISSUE = {"number": 1580, "title": "t", "body": "b", "html_url": "https://x/1580"}
+COMMENT = {"id": 77, "body": "c", "html_url": "https://x/1580#c77"}
+
+
+def _lists(issues=(), comments=(), reviews=(), single=None, single_err=None):
+    """A fake gh: the three listings, and one item fetched by its endpoint."""
+
+    def gh(*args: str) -> str:
+        path = args[2] if args[1] == "--paginate" else args[1]
+        if args[1] != "--paginate":
+            if single_err:
+                raise subprocess.CalledProcessError(1, "gh", stderr=single_err)
+            return json.dumps(single)
+        items = (
+            reviews
+            if "pulls/comments" in path
+            else comments
+            if "issues/comments" in path
+            else issues
+        )
+        return "".join(json.dumps(i) + "\n" for i in items)
+
+    return gh
+
+
+def _hits(*bad: str):
+    return lambda texts: {k for k in texts if any(b in texts[k] for b in bad)}
+
+
+def test_a_private_name_in_an_issue_or_comment_is_a_problem_naming_the_item() -> None:
+    gh = _lists(
+        issues=[ISSUE, {**ISSUE, "number": 2, "body": "ok"}], comments=[COMMENT]
+    )
+    found = ac.private_name_problems({}, NOW, gh, _hits("b", "c"))
+    assert set(found) == {"private-name-issue-1580", "private-name-comment-77"}
+    assert "Issue #1580" in found["private-name-issue-1580"]
+    assert "https://x/1580" in found["private-name-issue-1580"]
+
+
+def test_the_enforcer_sees_title_and_body() -> None:
+    seen = {}
+
+    def check(texts):
+        seen.update(texts)
+        return set()
+
+    ac.private_name_problems({}, NOW, _lists(issues=[ISSUE]), check)
+    assert seen == {"private-name-issue-1580": "t\nb"}
+
+
+def test_an_alert_whose_item_aged_out_is_rechecked_not_closed() -> None:
+    gh = _lists(single=ISSUE)
+    alerts = {"private-name-issue-1580": 9}
+    assert set(ac.private_name_problems(alerts, NOW, gh, _hits("b"))) == set(alerts)
+    assert ac.private_name_problems(alerts, NOW, gh, _hits("zzz")) == {}
+
+
+def test_a_deleted_item_clears_its_alert_and_a_fetch_error_keeps_it() -> None:
+    alerts = {"private-name-comment-77": 9}
+    gone = _lists(single_err="gh: Not Found (HTTP 404)")
+    assert ac.private_name_problems(alerts, NOW, gone, _hits("c")) == {}
+    flaky = _lists(single_err="gh: HTTP 502")
+    assert set(ac.private_name_problems(alerts, NOW, flaky, _hits("c"))) == set(alerts)
+
+
+def test_a_failed_scan_is_a_problem_and_keeps_open_alerts() -> None:
+    alerts = {"private-name-issue-1580": 9, "pipeline-error": 3}
+
+    def broken(texts):
+        raise RuntimeError("PROCGOV_PRIVATE_LIBRARY not set; nothing to check")
+
+    found = ac.private_name_problems(alerts, NOW, _lists(issues=[ISSUE]), broken)
+    assert set(found) == {"private-names-check-failed", "private-name-issue-1580"}
+
+    def no_listing(*args):
+        raise subprocess.CalledProcessError(1, "gh", stderr="HTTP 401")
+
+    found = ac.private_name_problems(alerts, NOW, no_listing, _hits("b"))
+    assert set(found) == {"private-names-check-failed", "private-name-issue-1580"}
