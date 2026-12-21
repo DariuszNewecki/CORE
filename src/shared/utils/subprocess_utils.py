@@ -12,6 +12,7 @@ import pwd
 import shutil
 import signal
 import subprocess
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -541,8 +542,19 @@ async def run_vulture(
     ``ignore_decorators`` / ``ignore_names`` pass through to vulture's own
     ``--ignore-decorators`` / ``--ignore-names`` (glob patterns): symbols
     registered by decorator or loaded by declared name are not dead.
+
+    vulture runs as ``<this interpreter> -m vulture``, not by name from PATH:
+    an engine started from an un-activated venv (pipx, uvx, CI calling
+    ``<venv>/bin/core-admin``) has vulture installed but not on PATH.
     """
-    cmd = ["vulture", target, "--min-confidence", str(confidence)]
+    cmd = [
+        sys.executable,
+        "-m",
+        "vulture",
+        target,
+        "--min-confidence",
+        str(confidence),
+    ]
     if ignore_decorators:
         cmd += ["--ignore-decorators", ",".join(ignore_decorators)]
     if ignore_names:
