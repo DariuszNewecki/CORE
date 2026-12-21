@@ -1,0 +1,322 @@
+{
+  "days": [
+    {
+      "ai_share": 0.978,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-14",
+      "detail": {
+        "authorship": {
+          "ai": 89,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 1,
+          "created": 26733,
+          "resolved": 26728,
+          "telemetry_excluded": 1505
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 7,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 4,
+            "CI rerun after branch update": 3,
+            "PR closed unmerged": 1,
+            "command run by the governor": 5,
+            "commit refused by a hook": 1,
+            "permission block": 4,
+            "question to the governor": 1,
+            "stop-hook rewrite": 10
+          },
+          "writes": 54
+        }
+      },
+      "line": "thesis 2026-12-14: unverified writes 0 ? AI authorship 98% ? waste 0.5 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.5
+    },
+    {
+      "ai_share": 0.972,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-15",
+      "detail": {
+        "authorship": {
+          "ai": 69,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 26224,
+          "resolved": 26228,
+          "telemetry_excluded": 1500
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 7,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 4,
+            "CI rerun after branch update": 7,
+            "PR closed unmerged": 1,
+            "command run by the governor": 5,
+            "commit refused by a hook": 1,
+            "permission block": 4,
+            "question to the governor": 1,
+            "stop-hook rewrite": 11
+          },
+          "writes": 55
+        }
+      },
+      "line": "thesis 2026-12-15: unverified writes 0 ? AI authorship 97% ? waste 0.6 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.6
+    },
+    {
+      "ai_share": 0.971,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-16",
+      "detail": {
+        "authorship": {
+          "ai": 68,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 25695,
+          "resolved": 25697,
+          "telemetry_excluded": 1500
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 6,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 4,
+            "CI rerun after branch update": 7,
+            "PR closed unmerged": 1,
+            "command run by the governor": 5,
+            "commit refused by a hook": 1,
+            "permission block": 4,
+            "question to the governor": 1,
+            "stop-hook rewrite": 11
+          },
+          "writes": 55
+        }
+      },
+      "line": "thesis 2026-12-16: unverified writes 0 ? AI authorship 97% ? waste 0.6 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.6
+    },
+    {
+      "ai_share": 0.971,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-17",
+      "detail": {
+        "authorship": {
+          "ai": 68,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 25263,
+          "resolved": 25264,
+          "telemetry_excluded": 1500
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 6,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 4,
+            "CI rerun after branch update": 7,
+            "PR closed unmerged": 1,
+            "command run by the governor": 5,
+            "commit refused by a hook": 1,
+            "permission block": 3,
+            "question to the governor": 1,
+            "stop-hook rewrite": 10
+          },
+          "writes": 54
+        }
+      },
+      "line": "thesis 2026-12-17: unverified writes 0 ? AI authorship 97% ? waste 0.6 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.6
+    },
+    {
+      "ai_share": 0.971,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-18",
+      "detail": {
+        "authorship": {
+          "ai": 67,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 24814,
+          "resolved": 24814,
+          "telemetry_excluded": 1500
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 6,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 3,
+            "CI rerun after branch update": 4,
+            "PR closed unmerged": 1,
+            "command run by the governor": 1,
+            "commit refused by a hook": 1,
+            "permission block": 2,
+            "stop-hook rewrite": 8
+          },
+          "writes": 50
+        }
+      },
+      "line": "thesis 2026-12-18: unverified writes 0 ? AI authorship 97% ? waste 0.4 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.4
+    },
+    {
+      "ai_share": 0.971,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-19",
+      "detail": {
+        "authorship": {
+          "ai": 67,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 24383,
+          "resolved": 24386,
+          "telemetry_excluded": 1502
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 6,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 3,
+            "CI rerun after branch update": 4,
+            "PR closed unmerged": 1,
+            "commit refused by a hook": 1,
+            "permission block": 2,
+            "stop-hook rewrite": 6
+          },
+          "writes": 45
+        }
+      },
+      "line": "thesis 2026-12-19: unverified writes 0 ? AI authorship 97% ? waste 0.4 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.4
+    },
+    {
+      "ai_share": 0.971,
+      "breaches": [],
+      "convergence": 1.0,
+      "day": "2026-12-20",
+      "detail": {
+        "authorship": {
+          "ai": 67,
+          "bot": 2
+        },
+        "convergence": {
+          "abandoned": 0,
+          "created": 23951,
+          "resolved": 23951,
+          "telemetry_excluded": 1501
+        },
+        "unverified": {
+          "ci_pending": [],
+          "corrected": 0,
+          "deploys_judged": 6,
+          "list": [],
+          "new": 0,
+          "promotion_cutover": "2026-10-18T13:06:12.064022+00:00",
+          "writes": 0
+        },
+        "waste": {
+          "trips": {
+            "CI red": 1,
+            "CI rerun after branch update": 4,
+            "PR closed unmerged": 1,
+            "commit refused by a hook": 1,
+            "permission block": 2,
+            "stop-hook rewrite": 3
+          },
+          "writes": 33
+        }
+      },
+      "line": "thesis 2026-12-20: unverified writes 0 ? AI authorship 97% ? waste 0.4 per change ? convergence 100%",
+      "unavailable": [],
+      "unverified_breaches": [],
+      "unverified_corrections": [],
+      "unverified_writes": 0,
+      "waste_per_change": 0.4
+    }
+  ],
+  "week": "2026-W51"
+}
