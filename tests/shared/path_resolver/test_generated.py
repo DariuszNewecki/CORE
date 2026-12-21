@@ -63,9 +63,6 @@ def test_PathResolver_workflow(tmp_path):
     assert found.exists()
 
 
-
-
-
 # ID: a4c1e4aa-12f5-4496-990c-5f9107c96a26
 def test_PathResolver_policy(tmp_path):
     resolver = PathResolver(repo_root=tmp_path)
@@ -83,3 +80,34 @@ def test_PathResolver_policy(tmp_path):
 
     assert result == policy_file
     assert result.is_file()
+
+
+from unittest.mock import MagicMock
+
+
+# ID: e78f39a3-c289-4643-a14d-0afa61f65301
+def test_PathResolver_validate_structure(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    intent_root = tmp_path / ".intent"
+    intent_root.mkdir()
+    gov_config = intent_root / "enforcement" / "config" / "governance_paths.yaml"
+    gov_config.parent.mkdir(parents=True)
+    gov_config.write_text("paths: []\n")
+
+    required = [
+        (intent_root, "intent_root"),
+        (gov_config.parent, "enforcement_config"),
+    ]
+
+    resolver.required_runtime_dirs = MagicMock(return_value=required)
+    resolver._intent_root = intent_root
+    resolver._prompts_dir = tmp_path
+    # Instead of patching the property, override the instance attribute directly
+    resolver.__dict__["governance_config_path"] = gov_config
+
+    result = resolver.validate_structure()
+
+    assert result.ok is True
+    assert result.errors == []
+    assert str(intent_root) in result.metadata["checked_paths"]
