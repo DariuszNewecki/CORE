@@ -393,9 +393,6 @@ def test_PathResolver_context_dir(tmp_path):
     assert result.is_absolute()
 
 
-
-
-
 # ID: 92500e21-95a6-4e3f-af0f-b84feeb8e5fe
 def test_PathResolver_exports_dir(tmp_path):
     resolver = PathResolver(tmp_path)
@@ -403,3 +400,14 @@ def test_PathResolver_exports_dir(tmp_path):
     assert isinstance(result, Path)
     assert result == resolver._repo_root.joinpath(*resolver._DEFAULT_EXPORTS_SUBDIR)
     assert result.name == resolver._DEFAULT_EXPORTS_SUBDIR[-1]
+
+
+
+
+
+# ID: 75a35a63-ef5a-43ea-8ca3-31aff113837e
+def test_PathResolver_logs_dir(tmp_path):
+    resolver = PathResolver(repo_root=tmp_path)
+    result = resolver.logs_dir
+    assert result == tmp_path.resolve().joinpath(*resolver._DEFAULT_LOGS_SUBDIR)
+    assert isinstance(result, Path)
