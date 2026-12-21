@@ -49,7 +49,6 @@ async def test_drain_loop_hold_samples():
     )
 
 
-
 from shared.workers.loop_hold_telemetry import make_sample_queue
 
 
@@ -68,3 +67,33 @@ def test_make_sample_queue():
         assert queue.get_nowait() == sample
 
     asyncio.run(_run())
+
+
+import logging
+
+from shared.workers.loop_hold_telemetry import SlowCallbackBlackboardHandler
+
+
+# ID: 7dcd174b-2735-4966-9e03-5d75364db506
+def test_SlowCallbackBlackboardHandler_emit():
+    queue: asyncio.Queue[dict[str, object]] = asyncio.Queue()
+    handler = SlowCallbackBlackboardHandler(queue)
+
+    handle = MagicMock()
+    handle.__str__.return_value = "<Task name='foo_worker'>"
+    record = logging.LogRecord(
+        name="asyncio",
+        level=logging.WARNING,
+        pathname=__file__,
+        lineno=1,
+        msg="Executing %s took %.3f seconds",
+        args=(handle, 1.5),
+        exc_info=None,
+    )
+
+    SlowCallbackBlackboardHandler.emit(handler, record)
+
+    assert not queue.empty()
+    sample = queue.get_nowait()
+    assert sample["stem"] == "foo"
+    assert sample["duration_sec"] == 1.5
