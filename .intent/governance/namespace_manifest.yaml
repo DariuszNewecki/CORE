@@ -565,6 +565,8 @@ classifications:
     governance_namespace: project::core
   - path: .intent/enforcement/mappings/architecture/intent_access.yaml
     governance_namespace: project::core
+  - path: .intent/enforcement/mappings/architecture/api_contract.yaml
+    governance_namespace: project::core
   - path: .intent/enforcement/mappings/architecture/layer_separation.yaml
     governance_namespace: project::core
   - path: .intent/enforcement/mappings/architecture/mind_execution_semantic.yaml
