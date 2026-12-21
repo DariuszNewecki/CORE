@@ -421,9 +421,6 @@ def test_PathResolver_reports_dir(tmp_path):
     assert result.name == "reports"
 
 
-
-
-
 # ID: ed0cf1b7-5b99-4ff3-9082-2e1b0d1ecbcf
 def test_PathResolver_build_dir(tmp_path):
     resolver = PathResolver(tmp_path)
@@ -438,3 +435,18 @@ def test_PathResolver_build_dir(tmp_path):
     assert result == expected
     assert isinstance(result, Path)
     assert result == resolver._repo_root.joinpath(*resolver._DEFAULT_BUILD_SUBDIR)
+
+
+
+
+
+# ID: 2cda31a1-f24e-4efd-80ba-8531b3c85b13
+def test_PathResolver_workflows_dir(tmp_path: Path):
+    resolver = PathResolver(repo_root=tmp_path)
+
+    result = resolver.workflows_dir
+
+    assert isinstance(result, Path)
+    assert result == tmp_path.resolve().joinpath(
+        *PathResolver._DEFAULT_WORKFLOWS_SUBDIR
+    )
