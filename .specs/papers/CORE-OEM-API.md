@@ -11,7 +11,7 @@ doctrine_tier: foundational
 **Status:** Draft (F-40.1 output, 2026-06-02)
 **Location:** `.specs/papers/CORE-OEM-API.md`
 **Audience:** Internal (governance) + external (third-party OEM integrators)
-**Authority:** Operational (this doc: the classification model and its criteria) + Constitutional (rule `architecture.api.contract_current`, `.intent/rules/architecture/api_contract.json`: route membership)
+**Authority:** Operational (this doc: the classification model and its criteria, not yet enforced by a rule) + Constitutional (rule `architecture.api.contract_current`: route membership)
 
 Which routes are in the contract is decided by one artifact: the committed `docs/reference/openapi.json`, which the code renders (§3). This document says what each class means and how a route is classified; it does not list routes. When a route's classification contradicts the criteria in §3, the route is wrong and lands as a bug.
 
@@ -33,7 +33,7 @@ Routes labeled `public` collectively form **CORE OEM API v1**. The `/v1/` URL pr
 
 The classification is constrained by:
 
-*Which routes are public is enforced by `.intent/rules/architecture/api_contract.json`. That a sidecar uses only those routes (ADR-084 D3, D6) is not yet enforced by a rule.*
+*Which routes are public is enforced by the rule `architecture.api.contract_current`. That a sidecar uses only those routes (ADR-084 D3, D6) is not yet enforced by a rule.*
 
 - **ADR-084 D3** — Commercial sidecars MUST consume the open repo's state EXCLUSIVELY through F-40. Any state that a sidecar needs MUST be reachable via a `public` route.
 - **ADR-084 D6** — No commercial-only API surface, ever. If a route is reachable by first-party commercial code, it MUST be `public`.
@@ -96,6 +96,8 @@ Rule `architecture.api.contract_current` and `tests/api/test_openapi_document.py
 ### 5.1 Deprecation candidates
 
 Per ADR-087 D4/D5: each route below carries `deprecated: true` in the spec and `Deprecation` / `Sunset` response headers, keeps working unchanged, and is removed no earlier than its sunset date and only at `/v2/`.
+
+*These obligations are not yet enforced by a rule; tests check the markers and headers of the routes listed here.*
 
 | Route | Deprecated | Sunset | Reason | Use instead |
 |---|---|---|---|---|
