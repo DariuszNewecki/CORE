@@ -17,3 +17,35 @@ def test_added_symbol_source():
     )
     result = added_symbol_source(patch, "src/app.py", "hello")
     assert result == "def hello(name):\n    return f'hi {name}'"
+
+
+from shared.utils.patch_facts import PatchFacts, verify_retires
+
+
+# ID: 8c8b81a1-b3b0-4b83-ad5b-a0e9f14fca34
+def test_verify_retires():
+    facts = PatchFacts(
+        deleted={"old.py"},
+        removed_symbols={"mod.py": ["deprecated_func"]},
+    )
+
+    rows = verify_retires(
+        ["old.py", "mod.py::deprecated_func", "missing.py", "mod.py::still_here"],
+        facts,
+    )
+
+    assert len(rows) == 4
+    assert rows[0] == {
+        "entry": "old.py",
+        "verified": True,
+        "reason": "deleted by the patch",
+    }
+    assert rows[1] == {
+        "entry": "mod.py::deprecated_func",
+        "verified": True,
+        "reason": "removed by the patch",
+    }
+    assert rows[2]["entry"] == "missing.py"
+    assert rows[2]["verified"] is False
+    assert rows[3]["entry"] == "mod.py::still_here"
+    assert rows[3]["verified"] is False
