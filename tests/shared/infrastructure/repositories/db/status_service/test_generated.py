@@ -56,3 +56,23 @@ async def test_status():
     assert report.ledger_present is True
     assert report.schema_present is True
     assert report.assets_origin == "package"
+
+
+from shared.infrastructure.repositories.db.status_service import StatusReport
+
+
+# ID: 2573ec7a-e51a-4ccf-9736-8af4fa71a59a
+def test_StatusReport_is_current() -> None:
+    report = StatusReport(
+        is_connected=True,
+        db_version="1",
+        applied_migrations=[],
+        pending_migrations=[],
+    )
+    object.__setattr__(report, "ledger_present", True)
+    object.__setattr__(report, "probe_failures", [])
+
+    result = report.is_current
+
+    assert isinstance(result, bool)
+    assert result is True
