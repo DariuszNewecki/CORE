@@ -117,3 +117,39 @@ def test_PromptModelValidationError():
     with pytest.raises(PromptModelValidationError) as exc_info:
         raise error
     assert str(exc_info.value) == "output failed validation"
+
+
+
+from shared.models.prompt_model import PromptModelManifest
+
+
+# ID: bea4f04a-8be4-44e0-826e-4f1eac24c222
+def test_PromptModelManifest_from_yaml():
+    data = {
+        "id": "my_model",
+        "role": "assistant",
+        "model": {"max_tokens": 2048},
+        "output": {
+            "max_length": 512,
+            "must_contain": ["foo"],
+            "must_not_contain": ["bar"],
+        },
+        "success_criteria": "  must be helpful  ",
+    }
+
+    mock_llm = MagicMock(default_max_tokens=1024, default_max_length=256)
+    mock_config = MagicMock(llm=mock_llm)
+
+    with patch(
+        "shared.models.prompt_model.load_operational_config",
+        return_value=mock_config,
+    ):
+        manifest = PromptModelManifest.from_yaml(data)
+
+    assert manifest.id == "my_model"
+    assert manifest.role == "assistant"
+    assert manifest.model_max_tokens == 2048
+    assert manifest.output_max_length == 512
+    assert manifest.output_must_contain == ["foo"]
+    assert manifest.output_must_not_contain == ["bar"]
+    assert manifest.success_criteria == "must be helpful"
