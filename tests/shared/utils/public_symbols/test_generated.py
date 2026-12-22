@@ -85,3 +85,29 @@ def test_symbol_is_tested():
 
     # Uncovered symbol returns False
     assert symbol_is_tested("other", set(), {"other": 1}) is False
+
+
+# ID: 3e42953d-ac61-47cd-854e-eecdfc5e2d0a
+def test_tested_names_in_source():
+    from shared.utils.public_symbols import tested_names_in_source
+
+    source = (
+        "def test_alpha():\n"
+        "    pass\n"
+        "\n"
+        "async def test_beta():\n"
+        "    pass\n"
+        "\n"
+        "class TestGamma:\n"
+        "    def test_delta(self):\n"
+        "        pass\n"
+        "    async def test_epsilon(self):\n"
+        "        pass\n"
+        "\n"
+        "def helper_not_a_test():\n"
+        "    pass\n"
+    )
+
+    result = tested_names_in_source(source, filename="test_sample.py")
+
+    assert result == {"alpha", "beta", "Gamma.delta", "Gamma.epsilon"}
