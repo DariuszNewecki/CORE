@@ -1,0 +1,117 @@
+"""#1609: what waits for or from the governor goes ahead of CORE's own work."""
+
+from __future__ import annotations
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from shared.exceptions import GovernanceInstrumentError
+from tests.will.workers.test_proposal_consumer_worker_lifecycle_gating import (
+    _make_worker_instance,
+    _result,
+)
+from will.workers import proposal_consumer_worker as module
+
+
+def _p(pid: str, authority: str = "risk_classification.safe_auto_approval", **kw):
+    fields = {
+        "proposal_id": pid,
+        "goal": pid,
+        "approval_authority": authority,
+        "actions": [],
+        "approval_required": True,
+        "validation_results": {},
+    }
+    return SimpleNamespace(**(fields | kw))
+
+
+GOV = "principal.governor"
+
+
+async def _run(batch: list[dict], waits: bool) -> list[str]:
+    worker = _make_worker_instance()
+    worker._load_approved_proposals = AsyncMock(return_value=batch)
+    worker._governor_work_waits = AsyncMock(return_value=waits)
+    executor = MagicMock(execute=AsyncMock(return_value=_result("completed")))
+    with (
+        patch(
+            "will.autonomy.proposal_executor.ProposalExecutor", return_value=executor
+        ),
+        patch.object(module, "apply_success_effects", AsyncMock()),
+        patch.object(module, "release_executing_proposals", AsyncMock(return_value=0)),
+    ):
+        await worker.run()
+    return [call.args[0] for call in executor.execute.await_args_list]
+
+
+@pytest.mark.parametrize(
+    ("waits", "ran"), [(True, ["g", "g2"]), (False, ["g", "g2", "a"])]
+)
+async def test_own_work_steps_aside_only_when_the_governors_waits(
+    waits: bool, ran: list[str]
+) -> None:
+    batch = [
+        {"proposal_id": "g", "goal": "g", "by_governor": True},
+        {"proposal_id": "g2", "goal": "g2", "by_governor": True},
+        {"proposal_id": "a", "goal": "a", "by_governor": False},
+    ]
+    assert await _run(batch, waits) == ran
+
+
+def _database(queue: list, pending: list | None = None):
+    repo = MagicMock()
+    repo.execution_queue = AsyncMock(
+        side_effect=lambda limit, without_flow=None: [
+            p for p in queue if not (without_flow and p.actions)
+        ]
+    )
+    repo.list_by_status = AsyncMock(return_value=pending or [])
+    session = MagicMock(__aenter__=AsyncMock(), __aexit__=AsyncMock(return_value=False))
+    return (
+        patch(
+            "will.autonomy.proposal_repository.ProposalRepository", return_value=repo
+        ),
+        patch(
+            "body.services.service_registry.service_registry.session",
+            return_value=session,
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    ("queue", "pending", "expected"),
+    [
+        ([_p("a")], [], False),
+        ([_p("done", GOV)], [], False),
+        ([_p("new", GOV)], [], True),
+        ([], [_p("fresh")], True),
+        ([], [_p("tried", validation_results={"pre_approval_run": True})], False),
+    ],
+)
+async def test_what_counts_as_the_governors_work(queue, pending, expected) -> None:
+    repo, session = _database(queue, pending)
+    with repo, session:
+        waits = await _make_worker_instance()._governor_work_waits({"done"})
+    assert waits is expected
+
+
+async def test_tests_stopped_by_the_daily_cap_do_not_block_other_work() -> None:
+    worker = _make_worker_instance()
+    worker.post_finding = AsyncMock()
+    test = _p("t", actions=[SimpleNamespace(ref_id="flow.build_test_for_symbol")])
+    repo, session = _database([test, _p("fix")])
+    refusal = GovernanceInstrumentError(instrument="daily_spend_cap", reason="cap")
+    with (
+        repo,
+        session,
+        patch.object(
+            module,
+            "refuse_when_daily_spend_cap_reached",
+            AsyncMock(side_effect=refusal),
+        ),
+    ):
+        loaded = await worker._load_approved_proposals()
+    assert [p["proposal_id"] for p in loaded] == ["fix"]
+    worker.post_finding.assert_awaited_once()

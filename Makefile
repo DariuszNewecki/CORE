@@ -22,8 +22,7 @@ CORE_ADMIN  := $(POETRY) run core-admin
 # deliberately, with a regenerated docs/reference/core.md.
 CORE_CLI_DOCS_VERSION := 2.1.0
 
-# Daemon PID file — lives in var/ (runtime, gitignored)
-DAEMON_PID  := var/run/core-daemon.pid
+# Daemon log — lives in var/ (runtime, gitignored)
 DAEMON_LOG  := var/log/core-daemon.log
 
 # ---- Phony targets -----------------------------------------------------------
@@ -77,77 +76,27 @@ stop: ## Kill any process listening on $(PORT)
 
 daemon: daemon-status ## Alias: show daemon status
 
-# The same entry point as the systemd unit (#1609). The daemon writes and removes
-# the PID file itself; this target only waits until the workers run or it exits.
-daemon-start: ## Start the CORE daemon in the background
-	@mkdir -p var/run var/log; \
-	if [ -f $(DAEMON_PID) ] && kill -0 "$$(cat $(DAEMON_PID))" 2>/dev/null; then \
-		echo "⚠️  Daemon already running (PID $$(cat $(DAEMON_PID)))"; \
-		exit 0; \
-	fi; \
-	echo "🟢 Starting CORE daemon..."; \
-	touch $(DAEMON_LOG); \
-	FROM=$$(( $$(wc -c < $(DAEMON_LOG)) + 1 )); \
-	nohup $(CORE_ADMIN) daemon start >> $(DAEMON_LOG) 2>&1 < /dev/null & \
-	PID=$$!; \
-	for i in $$(seq 1 180); do \
-		if ! kill -0 "$$PID" 2>/dev/null; then \
-			echo "❌ Daemon failed to start. The end of $(DAEMON_LOG):"; \
-			tail -c +"$$FROM" $(DAEMON_LOG) | tail -n 15; \
-			exit 1; \
-		fi; \
-		if tail -c +"$$FROM" $(DAEMON_LOG) | grep -c 'worker(s) started' >/dev/null; then \
-			echo "✅ Daemon started (PID $$(cat $(DAEMON_PID))) — logs: $(DAEMON_LOG)"; \
-			exit 0; \
-		fi; \
-		sleep 1; \
-	done; \
-	echo "⚠️  Daemon is running (PID $$PID) but has not started its workers yet — logs: $(DAEMON_LOG)"
+# The daemon and the worker that carries out proposals, each through the entry
+# point the systemd units use (#1609). start.sh and stop.sh use the same script.
+DAEMON_CONTROL := POETRY="$(POETRY)" infra/scripts/core-daemon.sh
 
-daemon-stop: ## Stop the CORE daemon gracefully
-	@{ \
-	  if [ ! -f $(DAEMON_PID) ]; then \
-	    echo "ℹ️  No PID file found — daemon may not be running"; \
-	    exit 0; \
-	  fi; \
-	  PID=$$(cat $(DAEMON_PID)); \
-	  if kill -0 "$$PID" 2>/dev/null; then \
-	    echo "🛑 Stopping CORE daemon (PID $$PID)..."; \
-	    kill -TERM "$$PID"; \
-	    for i in 1 2 3 4 5; do \
-	      sleep 1; \
-	      kill -0 "$$PID" 2>/dev/null || break; \
-	    done; \
-	    if kill -0 "$$PID" 2>/dev/null; then \
-	      echo "⚠️  Daemon did not stop gracefully — sending SIGKILL"; \
-	      kill -KILL "$$PID"; \
-	    fi; \
-	    echo "✅ Daemon stopped"; \
-	  else \
-	    echo "ℹ️  Daemon not running (stale PID $$PID)"; \
-	  fi; \
-	  rm -f $(DAEMON_PID); \
-	}
+daemon-start: ## Start the CORE daemon and the proposal worker in the background
+	@$(DAEMON_CONTROL) start
+
+daemon-stop: ## Stop the CORE daemon and the proposal worker gracefully
+	@$(DAEMON_CONTROL) stop
 
 daemon-restart: daemon-stop daemon-start ## Restart the CORE daemon
 
-daemon-status: ## Show daemon status
-	@if [ -f $(DAEMON_PID) ] && kill -0 "$$(cat $(DAEMON_PID))" 2>/dev/null; then \
-		echo "🟢 Daemon is RUNNING (PID $$(cat $(DAEMON_PID)))"; \
-		echo "   Logs: $(DAEMON_LOG)"; \
-	elif [ -f $(DAEMON_PID) ]; then \
-		echo "🔴 Daemon is STOPPED (stale PID file)"; \
-		rm -f $(DAEMON_PID); \
-	else \
-		echo "🔴 Daemon is STOPPED"; \
-	fi
+daemon-status: ## Show whether the daemon and the proposal worker run
+	@$(DAEMON_CONTROL) status
 
 daemon-logs: ## Tail daemon logs (Ctrl+C to exit)
 	@if [ ! -f $(DAEMON_LOG) ]; then \
 		echo "ℹ️  No daemon log found at $(DAEMON_LOG)"; \
 		exit 0; \
 	fi
-	@tail -f $(DAEMON_LOG)
+	@tail -f $(DAEMON_LOG:.log=*.log)
 
 # ==============================================================================
 #   QUALITY GATES & VALIDATION (Composing Atomic Resource Actions)

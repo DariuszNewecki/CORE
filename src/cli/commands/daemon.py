@@ -1206,6 +1206,11 @@ async def _run_daemon_locked(only: str | None = None) -> None:
             ", ".join(excluded_heavy),
         )
 
+    # A daemon that hosts nothing must not look like a running one (#1609).
+    if not tasks:
+        logger.critical("❌ CORE daemon refused to start: no worker could be loaded.")
+        raise typer.Exit(code=1)
+
     # ADR-081 Step 3a-telemetry — install slow-callback blackboard handler
     # alongside the loop.set_debug(True) instrumentation from Step 0. The
     # handler runs in lockstep with asyncio's slow-callback warnings (only

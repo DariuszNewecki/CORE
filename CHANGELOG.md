@@ -27,6 +27,13 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **`make daemon-start` starts working workers (#1609):** it bypassed the command systemd uses, so every worker only
   logged "Session factory not set". It now runs `core-admin daemon start`,
   reports success only once the workers run, and otherwise shows why. Starting it twice no longer loses the PID file.
+- **Approved changes are carried out on a normal install (#1609):** the worker that tries, applies and commits
+  proposals needs its own process, and only a server with systemd units started it. `make daemon-start` and `start.sh`
+  now start it too, `make daemon-stop` and `stop.sh` stop it, and starting fails, with the reason, when either process
+  does not start. After a `--bare` install, re-run the installer to get the new `start.sh` and `stop.sh`.
+- **Your approved changes go first (#1609):** the queue took the newest approved proposal first. Proposals the governor
+  approved now go ahead of automatically approved ones, the oldest first within each group. Tests that wait for the
+  next day's money limit no longer hold up other automatic work.
 - **A daemon without a database ends (#1609):** it used to keep running and only log errors. It now waits up to 60
   seconds for the database, then exits 1 and says so; systemd starts it again until the database is back.
 - **Quickstart installs on Ubuntu (#1609):** it used a bare `pip install`, which Ubuntu refuses. It now installs CORE

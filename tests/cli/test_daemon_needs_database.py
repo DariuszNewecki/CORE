@@ -60,10 +60,8 @@ async def test_a_database_that_comes_up_late_is_waited_for(
 
 
 def test_make_and_systemd_use_the_same_entry_point() -> None:
-    target = re.search(
-        r"^daemon-start:.*?(?=^\S)", (ROOT / "Makefile").read_text(), re.M | re.S
-    )
-    assert target and "$(CORE_ADMIN) daemon start" in target.group()
-    assert "_run_daemon" not in target.group()
+    assert "infra/scripts/core-daemon.sh" in (ROOT / "Makefile").read_text()
+    script = (ROOT / "infra/scripts/core-daemon.sh").read_text()
+    assert 'cmd=("$POETRY" run core-admin daemon start)' in script
     unit = (ROOT / "infra/systemd/core-daemon.service").read_text()
     assert re.search(r"^ExecStart=\S*core-admin daemon start$", unit, re.M)

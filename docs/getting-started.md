@@ -345,8 +345,26 @@ finding violations, proposing fixes, and (for risk-classified-safe changes)
 executing them, all coordinated on the blackboard:
 
 ```bash
-make daemon-start            # background daemon (works on a fresh clone)
+make daemon-start            # start (works on a fresh clone)
+make daemon-status
+make daemon-stop
 ```
+
+After a `--bare` install, `./start.sh` and `./stop.sh` do this together with the API.
+
+Two processes start: the daemon, and the worker that carries out proposals. You need
+both to approve anything: a proposal is listed only after that worker has tried it, and
+the same worker applies and commits what you approved. If either does not start, the
+command says so, shows why and fails. What you approved goes ahead of what CORE approved
+itself, the oldest first.
+
+**With a model connected, CORE also writes tests on its own.** It proposes tests for code
+that has none, approves those itself, and commits them to its own branch, `core/test-gen`,
+never to the branch you are on. This uses your model. It starts no new test once the
+day's model cost (UTC) reaches `daily_spend_usd_max` under `test_generation` in
+`.intent/enforcement/config/generation_budget.yaml`, now USD 0.05. When CORE has no price
+for your model, as for a local one, the first call of the day already counts as reaching
+the limit. To have no tests written, do not start the background work.
 
 (If you've installed CORE's systemd user units, `core-admin daemon up` starts the
 full set — `core-daemon`, `core-api`, and the worker instances — instead.)
@@ -358,7 +376,9 @@ install that allows only `core-*` units. `daemon-reload` is skipped in that mode
 `daemon status` skips the drift check or the stray scan, and says so, when the
 wrapper or file permissions don't allow them.)
 
-With the daemon running, routine maintenance is **automatic**: `DbSyncWorker`
+With the full set of systemd units running, routine maintenance is **automatic**
+(`make daemon-start` and `start.sh` do not start `DbSyncWorker` and the audit sensors, which
+each need a process of their own): `DbSyncWorker`
 keeps the symbol tables in PostgreSQL in sync, the embedder workers keep the vectors
 in sync, and the
 remediation loop proposes fixes for structural violations. You rarely need to

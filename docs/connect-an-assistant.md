@@ -133,7 +133,8 @@ With a running CORE, the assistant can take a change to the repository CORE runs
    and why (an issue, an ADR or your request).
 3. **Approve.** The background daemon first makes sure the change still applies, within
    about a minute; until then the proposal is not listed and cannot be approved. So
-   have the daemon running (`make daemon-start` in the CORE checkout). Then, from your own account, over CORE's Unix
+   have CORE's background work running (`make daemon-start` in the CORE checkout, or `./start.sh` after a bare
+   install). Then, from your own account, over CORE's Unix
    socket ([Turn on your approvals](getting-started.md#turn-on-your-approvals)):
 
     ```bash

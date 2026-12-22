@@ -18,6 +18,7 @@ from typing import Any
 from sqlalchemy import or_, select
 
 from shared.infrastructure.intent.operational_config import load_operational_config
+from shared.infrastructure.principal_binding import GOVERNOR
 from shared.logger import getLogger
 from shared.pagination import decode_cursor, encode_cursor
 from will.autonomy.proposal import Proposal, ProposalStatus
@@ -93,6 +94,45 @@ class ProposalRepository:
             select(AutonomousProposal)
             .where(AutonomousProposal.status == status.value)
             .order_by(AutonomousProposal.created_at.desc())
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        result = await self._session.execute(stmt)
+        return [ProposalMapper.from_db_model(p) for p in result.scalars().all()]
+
+    # ID: 6b0f4a52-93c7-4f1e-8d2b-75ce10a9d3f8
+    async def execution_queue(
+        self, limit: int, without_flow: str | None = None
+    ) -> list[Proposal]:
+        """Approved proposals in the order they are carried out: those the
+        governor approved first, then the automatically approved ones; the
+        oldest first within each group (governor 2026-12-22, #1609).
+
+        ``without_flow`` leaves out proposals that run that flow, so work that
+        is paused does not fill the front of the queue.
+        """
+        from sqlalchemy import case
+
+        from shared.infrastructure.database.models.autonomous_proposals import (
+            AutonomousProposal,
+        )
+
+        stmt = select(AutonomousProposal).where(
+            AutonomousProposal.status == ProposalStatus.APPROVED.value
+        )
+        if without_flow is not None:
+            stmt = stmt.where(
+                ~AutonomousProposal.actions.contains([{"flow_id": without_flow}])
+            )
+        stmt = (
+            stmt.order_by(
+                case(
+                    (AutonomousProposal.approval_authority == GOVERNOR, 0),
+                    else_=1,
+                ),
+                AutonomousProposal.created_at,
+                AutonomousProposal.proposal_id,
+            )
             .limit(limit)
             .with_for_update(skip_locked=True)
         )
