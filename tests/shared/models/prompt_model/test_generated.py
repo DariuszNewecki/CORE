@@ -79,9 +79,6 @@ def test_PromptModel_load(tmp_path):
     assert result._user_template == "Write a docstring for: {code}"
 
 
-
-
-
 # ID: 8e15db07-1199-4555-bb8d-99f16fbe996b
 def test_PromptModel():
     manifest = MagicMock()
@@ -105,3 +102,18 @@ def test_PromptModel():
 
     result = model._validate("short response")
     assert result == "short response"
+
+
+import pytest
+
+from shared.models.prompt_model import PromptModelValidationError
+
+
+# ID: 897644a0-227d-4925-84a4-7db7a317464c
+def test_PromptModelValidationError():
+    error = PromptModelValidationError("output failed validation")
+    assert isinstance(error, Exception)
+    assert str(error) == "output failed validation"
+    with pytest.raises(PromptModelValidationError) as exc_info:
+        raise error
+    assert str(exc_info.value) == "output failed validation"
