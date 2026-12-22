@@ -245,7 +245,6 @@ def test_run_direct_command():
     assert result.stderr == ""
 
 
-
 from shared.utils.subprocess_utils import run_poetry_command
 
 
@@ -278,4 +277,38 @@ def test_run_poetry_command():
     )
     assert result.stdout == "ok output\n"
     assert result.stderr == ""
+    assert result.returncode == 0
+
+
+
+from shared.utils.subprocess_utils import run_command
+
+
+# ID: 33485daa-1d5f-4867-88bd-c8803483a99b
+def test_run_command():
+    mock_process = MagicMock()
+    mock_process.communicate.return_value = ("  hello world  \n", "  some error  \n")
+    mock_process.returncode = 0
+    mock_process.__enter__.return_value = mock_process
+
+    with patch(
+        "shared.utils.subprocess_utils.subprocess.Popen", return_value=mock_process
+    ) as mock_popen:
+        result = run_command(
+            ["echo", "hello"], cwd="/tmp", env={"PATH": "/usr/bin"}, timeout=5.0
+        )
+
+    mock_popen.assert_called_once_with(
+        ["echo", "hello"],
+        stdout=__import__("subprocess").PIPE,
+        stderr=__import__("subprocess").PIPE,
+        text=True,
+        errors="replace",
+        cwd="/tmp",
+        env={"PATH": "/usr/bin"},
+        start_new_session=True,
+    )
+    mock_process.communicate.assert_called_once_with(timeout=5.0)
+    assert result.stdout == "hello world"
+    assert result.stderr == "some error"
     assert result.returncode == 0
