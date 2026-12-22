@@ -26,7 +26,8 @@ log_file() { [[ "$1" == daemon ]] && echo "${LOG_DIR}/core-daemon.log" || echo "
 # stale PID.
 alive() {
   local cmd
-  cmd="$(tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null)" || return 1
+  # The braces also silence the shell's own message when the process is gone.
+  cmd="$({ tr '\0' ' ' < "/proc/$1/cmdline"; } 2>/dev/null)" || return 1
   [[ "$cmd" == *"daemon start"* ]]
 }
 

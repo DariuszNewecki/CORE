@@ -155,7 +155,7 @@ one that runs as you is not, and the approval's record says so.
 separate accounts runs it in a sandbox service whose account holds nothing, and accepts no
 other result. A normal install has one account, yours, so the code runs as you. CORE
 accepts that only when `/etc/core/principals.yaml` says `mode: solo`, and says so where
-you decide: under *Risk factors* in `core proposals show` and `approve`.
+you decide: under *Risk Assessment* in `core proposals show` and `approve`.
 
 ## What the answers mean
 

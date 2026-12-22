@@ -124,6 +124,16 @@ def test_a_stale_pid_never_hits_another_program(ws: Path) -> None:
         other.wait()
 
 
+def test_a_process_that_is_gone_is_no_error_message(ws: Path) -> None:
+    gone = subprocess.Popen(["true"])
+    gone.wait()
+    (ws / "var/run").mkdir(parents=True)
+    (ws / MAIN).write_text(f"{gone.pid}\n")
+    code, out = _control(ws, "status")
+    assert code == 0 and out.count("STOPPED") == 2
+    assert "/proc/" not in out, out
+
+
 def test_make_and_the_bare_scripts_use_it() -> None:
     make = (ROOT / "Makefile").read_text()
     for verb in ("start", "stop", "status"):
