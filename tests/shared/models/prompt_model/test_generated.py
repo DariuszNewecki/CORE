@@ -119,7 +119,6 @@ def test_PromptModelValidationError():
     assert str(exc_info.value) == "output failed validation"
 
 
-
 from shared.models.prompt_model import PromptModelManifest
 
 
@@ -153,3 +152,42 @@ def test_PromptModelManifest_from_yaml():
     assert manifest.output_must_contain == ["foo"]
     assert manifest.output_must_not_contain == ["bar"]
     assert manifest.success_criteria == "must be helpful"
+
+
+
+
+
+# ID: 09d3f9d8-173d-4d75-9ffa-d2146160cf48
+def test_PromptModelManifest():
+    mock_llm_cfg = MagicMock()
+    mock_llm_cfg.default_max_tokens = 4096
+    mock_llm_cfg.default_max_length = 512
+
+    mock_operational_config = MagicMock()
+    mock_operational_config.llm = mock_llm_cfg
+
+    yaml_data = {
+        "id": "prompt-123",
+        "role": "assistant",
+        "model": {"max_tokens": 2048},
+        "output": {
+            "max_length": 256,
+            "must_contain": ["foo", "bar"],
+            "must_not_contain": ["baz"],
+        },
+        "success_criteria": "  must be polite  ",
+    }
+
+    with patch(
+        "shared.models.prompt_model.load_operational_config",
+        return_value=mock_operational_config,
+    ):
+        manifest = PromptModelManifest.from_yaml(yaml_data)
+
+    assert manifest.id == "prompt-123"
+    assert manifest.role == "assistant"
+    assert manifest.model_max_tokens == 2048
+    assert manifest.output_max_length == 256
+    assert manifest.output_must_contain == ["foo", "bar"]
+    assert manifest.output_must_not_contain == ["baz"]
+    assert manifest.success_criteria == "must be polite"
