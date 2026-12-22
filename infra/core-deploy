@@ -44,7 +44,7 @@ Order (ADR-132 D10 · D2):
     build, right before the first change to anything live;
  2. refuse if releases/<sha> exists;
  3. build (core-build) and install (root) into releases/<sha>/venv, with
-    the pinned core-cli wheel (``CORE_CLI``, hash-checked, no deps), then
+    the core-cli wheel the commit pins (``infra/core-cli.txt``, hash-checked, no deps), then
     write core-release.json {sha, wheel_sha256} (the C4 contract) and keep
     the hashed wheel and the commit's poetry.lock in releases/<sha>/dist/,
     from which core-law-setup installs the custodian's venv;
@@ -151,9 +151,9 @@ HOST_SCRIPTS = ("core-deploy", "core-law-setup", "core-pipeline", "core-sandbox-
 # ADR-167 D2: the core-cli release the docs correspond to (the Makefile's
 # CORE_CLI_DOCS_VERSION), installed into each release venv so the sandbox
 # audit can compare docs/reference/core.md. Wheel only, no dependencies,
-# checked against this hash; candidate code gets nothing it did not have.
-CORE_CLI = "core-cli==2.1.0"
-CORE_CLI_SHA256 = "d3d8665f755a3dd0016a0c759bd04300292056d42e2aa8c69159c5f2e30df158"
+# hash-checked; candidate code gets nothing it did not have. Read from the
+# commit being deployed: this script is still the previous release's then.
+CORE_CLI_PIN = "infra/core-cli.txt"
 # Host setup: sudoers, accounts and units. A merge that changes these paths
 # runs the setup script that applies them (the merge is the approval).
 HOST_SETUP_PATHS = (
@@ -502,6 +502,16 @@ def valid_ref(ref: str) -> bool:
     return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]*", ref)) and ".." not in ref
 
 
+def core_cli_requirement(pin: bytes) -> str:
+    """The commit's core-cli pin: exactly one version with one sha256."""
+    line = pin.decode("utf-8", "replace").strip()
+    if not re.fullmatch(
+        r"core-cli==[0-9]+\.[0-9]+\.[0-9]+ --hash=sha256:[0-9a-f]{64}", line
+    ):
+        raise Refused(f"{CORE_CLI_PIN} is not one core-cli version with its sha256")
+    return line + "\n"
+
+
 def requirements_from_lock(lock_bytes: bytes) -> str:
     """Every locked package, pinned with all its file hashes.
 
@@ -847,12 +857,11 @@ class Deployer:
         archive = self.git("archive", "--format=tar", sha)
         lock = self.git("show", f"{sha}:poetry.lock")
         pyproject = self.git("show", f"{sha}:pyproject.toml")
+        core_cli_pin = self.git("show", f"{sha}:{CORE_CLI_PIN}")
         requirements = build / "requirements.txt"
         requirements.write_text(requirements_from_lock(lock), encoding="utf-8")
         core_cli = build / "core-cli.txt"
-        core_cli.write_text(
-            f"{CORE_CLI} --hash=sha256:{CORE_CLI_SHA256}\n", encoding="utf-8"
-        )
+        core_cli.write_text(core_cli_requirement(core_cli_pin), encoding="utf-8")
         self.host.chown(build, BUILD_USER, recursive=True)
 
         self.say("building as core-build")

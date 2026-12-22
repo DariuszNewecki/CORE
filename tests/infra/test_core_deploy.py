@@ -152,6 +152,7 @@ class FakeHost(cd.Host):
         self.setup_rc = 0
         self.law_setup_rc = 0
         self.setup_runs: list[list[str]] = []
+        self.core_cli_pin = (REPO / cd.CORE_CLI_PIN).read_bytes()
         self.claude_source: dict[str, bytes] = {}  # infra/claude-hooks/<name>
         # The promotion the governor approved (ADR-171).
         self.promotion = {
@@ -197,6 +198,8 @@ class FakeHost(cd.Host):
                 "infra/claude-hooks/"
             ):
                 out = self.claude_source[cmd[-1].rsplit("/", 1)[-1]]
+            elif "show" in cmd and cmd[-1].endswith(f":{cd.CORE_CLI_PIN}"):
+                out = self.core_cli_pin
             elif "show" in cmd and cmd[-1].split(":", 1)[-1].startswith("infra/core-"):
                 out = b"#!/bin/sh\n# " + cmd[-1].encode() + b"\n"
             elif "show" in cmd and cmd[-1].split(":", 1)[-1].startswith(
@@ -531,11 +534,46 @@ def test_the_release_venv_gets_the_pinned_core_cli_wheel_only(root: Path) -> Non
 
 
 # ID: fcdd72b8-2f48-4ef5-ad49-879809b0d018
-def test_core_cli_pin_is_the_docs_version_with_a_sha256() -> None:
+def test_core_cli_pin_is_the_docs_version() -> None:
     makefile = (REPO / "Makefile").read_text()
     match = re.search(r"^CORE_CLI_DOCS_VERSION\s*:=\s*(\S+)", makefile, re.M)
-    assert match and cd.CORE_CLI == f"core-cli=={match.group(1)}"
-    assert re.fullmatch(r"[0-9a-f]{64}", cd.CORE_CLI_SHA256)
+    pin = cd.core_cli_requirement((REPO / cd.CORE_CLI_PIN).read_bytes())
+    assert match and pin.startswith(f"core-cli=={match.group(1)} --hash=sha256:")
+
+
+# ID: 6c072cf2-6452-4cef-b399-00fcbe2fcb73
+def test_the_core_cli_release_is_the_deployed_commits(
+    root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Not the running script's: that one is the previous release's copy."""
+    host = FakeHost(root)
+    host.core_cli_pin = b"core-cli==9.9.9 --hash=sha256:" + b"a" * 64 + b"\n"
+    written: list[str] = []
+    real = cd.core_cli_requirement
+    monkeypatch.setattr(
+        cd, "core_cli_requirement", lambda pin: written.append(real(pin)) or written[-1]
+    )
+    assert _deploy(root, host) == 0
+    assert written == [host.core_cli_pin.decode()]
+
+
+# ID: 9010a8ff-97e6-4d5e-9574-a32d4a6798ce
+@pytest.mark.parametrize(
+    "pin",
+    [
+        b"",
+        b"core-cli==2.1.1\n",
+        b"core-cli @ https://example.org/x.whl --hash=sha256:" + b"a" * 64,
+        b"core-cli==2.1.1 --hash=sha256:" + b"a" * 64 + b"\n--index-url https://x\n",
+    ],
+)
+def test_a_core_cli_pin_that_is_not_one_hashed_version_refuses(
+    root: Path, pin: bytes
+) -> None:
+    host = FakeHost(root)
+    host.core_cli_pin = pin
+    assert _deploy(root, host) == 1
+    assert not any("download" in c for _, c in host.calls)
 
 
 # ID: 9d035205-09eb-4efa-9137-437d94d6afe8
