@@ -49,3 +49,29 @@ def test_verify_retires():
     assert rows[2]["verified"] is False
     assert rows[3]["entry"] == "mod.py::still_here"
     assert rows[3]["verified"] is False
+
+
+from shared.utils.patch_facts import read_patch
+
+
+# ID: 1ddafe3b-bc57-459e-ba6c-df494ebfe84b
+def test_read_patch():
+    diff = (
+        "diff --git a/src/mod.py b/src/mod.py\n"
+        "index 123..456 100644\n"
+        "--- a/src/mod.py\n"
+        "+++ b/src/mod.py\n"
+        "@@ -1,2 +1,2 @@\n"
+        "-def old_func():\n"
+        "     pass\n"
+        "+def new_func():\n"
+        "     return 1\n"
+    )
+
+    facts = read_patch(diff)
+
+    assert facts.modified == ["src/mod.py"]
+    assert facts.added == []
+    assert facts.deleted == []
+    assert facts.removed_symbols == {"src/mod.py": ["old_func"]}
+    assert facts.new_public_symbols == {"src/mod.py": ["new_func"]}
