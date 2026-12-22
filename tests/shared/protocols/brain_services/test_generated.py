@@ -19,3 +19,37 @@ async def test_BrainServicesProvider_get_cognitive_service():
         result = await provider.get_cognitive_service()
 
     assert result is sentinel
+
+
+
+
+from shared.protocols.brain_services import BrainServicesProvider
+
+
+# ID: cf825b9f-63e8-4609-b706-13f4d942a7cc
+def test_BrainServicesProvider():
+    # ID: 0b0dcc96-6c11-4d46-b03d-d5c73ae5d917
+    class FakeBrainServicesProvider:
+        def __init__(self, cognitive_service, qdrant_service):
+            self._cognitive_service = cognitive_service
+            self._qdrant_service = qdrant_service
+
+        # ID: 95c55761-80b2-4f72-80d5-8325ac9a5120
+        async def get_cognitive_service(self):
+            return self._cognitive_service
+
+        # ID: 96fdcc55-853a-4a76-b924-b1fcbfb70a03
+        async def get_qdrant_service(self):
+            return self._qdrant_service
+
+    cognitive_service = AsyncMock()
+    qdrant_service = AsyncMock()
+
+    provider = FakeBrainServicesProvider(cognitive_service, qdrant_service)
+
+    assert isinstance(provider, BrainServicesProvider)
+
+    import asyncio
+
+    assert asyncio.run(provider.get_cognitive_service()) is cognitive_service
+    assert asyncio.run(provider.get_qdrant_service()) is qdrant_service
