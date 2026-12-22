@@ -97,7 +97,6 @@ def test_compose_down_command():
     assert all(isinstance(part, str) for part in result)
 
 
-
 from shared.utils.subprocess_utils import compose_up_command
 
 
@@ -116,3 +115,34 @@ def test_compose_up_command():
         "-d",
         "--wait",
     ]
+
+
+import pytest
+
+from shared.utils.subprocess_utils import run_child_process
+
+
+@pytest.mark.asyncio
+# ID: 61f8d2f9-ebea-4586-a4f4-9b5c50cc926e
+async def test_run_child_process():
+    mock_process = AsyncMock()
+    mock_process.wait = AsyncMock(return_value=0)
+
+    with patch(
+        "shared.utils.subprocess_utils.asyncio.create_subprocess_exec",
+        new=AsyncMock(return_value=mock_process),
+    ) as mock_exec:
+        exit_code = await run_child_process(
+            ["python", "scenario.py"],
+            cwd="/tmp/demo",
+            env={"PATH": "/usr/bin", "DEMO_DB_URL": "sqlite:///:memory:"},
+        )
+
+    assert exit_code == 0
+    mock_exec.assert_awaited_once_with(
+        "python",
+        "scenario.py",
+        cwd="/tmp/demo",
+        env={"PATH": "/usr/bin", "DEMO_DB_URL": "sqlite:///:memory:"},
+    )
+    mock_process.wait.assert_awaited_once()
