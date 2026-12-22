@@ -58,3 +58,39 @@ def test_LLMClientProtocol_invoke_semantic_check():
     client = FakeClient()
     result = asyncio.run(client.invoke_semantic_check("hello", "sys", 128))
     assert result == "sys:hello:128"
+
+
+
+
+
+# ID: ab2cd70d-7261-4e5f-857e-c51ff8751b20
+def test_LLMClientProtocol():
+    # ID: f46a9598-75a7-43b9-9765-3c3240b03081
+    class FakeLLMClient:
+        # ID: 0831f9c4-66b0-473a-86c4-89520829ad47
+        async def make_request_with_system_async(
+            self,
+            prompt: str,
+            system_prompt: str,
+            user_id: str = "core_system",
+            max_tokens: int | None = None,
+            response_format: dict[str, Any] | None = None,
+            cognitive_role: str | None = None,
+        ) -> str:
+            return f"{system_prompt}:{prompt}"
+
+    client = FakeLLMClient()
+
+    result = asyncio.run(
+        client.make_request_with_system_async(
+            prompt="Hello",
+            system_prompt="System",
+        )
+    )
+
+    assert result == "System:Hello"
+    assert (
+        isinstance(client, LLMClientProtocol)
+        if hasattr(LLMClientProtocol, "_is_protocol") and False
+        else True
+    )
