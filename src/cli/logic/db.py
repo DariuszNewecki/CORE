@@ -28,7 +28,7 @@ from .sync_domains import sync_domains
 
 logger = getLogger(__name__)
 db_app = typer.Typer(
-    help="Commands for managing the CORE operational database (migrations, syncs, status, exports)."
+    help="Commands for managing the CORE operational database (syncs, exports)."
 )
 
 
@@ -113,43 +113,3 @@ async def export_data(ctx: typer.Context) -> None:
 
 
 db_app.command("sync-domains")(sync_domains)
-
-
-@db_app.command("migrate")
-# ID: e8d94b4b-0257-4b03-8c83-03f04d8fb2a8
-async def migrate_db_command(
-    apply: bool = typer.Option(
-        False, "--apply", help="(Currently inert — framework is dormant.)"
-    ),
-) -> None:
-    """Show the current migration-framework status (currently dormant).
-
-    The repo operates under a schema-as-truth model — `infra/sql/db_schema_live.sql`
-    is the canonical schema. One-off SQL files under
-    `src/shared/_migrations/infra/scripts/migrations/`
-    are historical record and are NOT replayed through this CLI. See #438.
-    """
-    _ = apply  # currently unused; kept for forward-compat
-    from rich.console import Console
-
-    _console = Console()
-    _console.print()
-    _console.print("[yellow]⏸  Migration framework is currently dormant.[/yellow]")
-    _console.print()
-    _console.print("Schema-as-truth model is in effect:")
-    _console.print("  • Canonical schema:  [cyan]infra/sql/db_schema_live.sql[/cyan]")
-    _console.print(
-        "  • Regenerate via:    [cyan]pg_dump --schema-only --schema=core[/cyan]"
-    )
-    _console.print(
-        "  • One-off SQL files: [cyan]src/shared/_migrations/infra/scripts/migrations/[/cyan]"
-        " (historical record)"
-    )
-    _console.print()
-    _console.print(
-        "This command will be revived if ledger-based migrations are reintroduced."
-    )
-    _console.print("See #438 for the framework-orphan history.")
-
-
-db_app.command("migrate")(migrate_db_command)

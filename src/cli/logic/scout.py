@@ -3,7 +3,7 @@
 """
 BYOR Scout — Phase B rule induction (ADR-119 D2/D3/D5/D7).
 
-`core-admin project scout <target> [--write]` samples the target repo's source
+`core project scout <target> [--write]` samples the target repo's source
 code, calls ScoutInducer (Mind) to produce governance observations, matches each
 observation to an enforcement mechanism via the catalog, walks the operator
 through per-rule ratification (D5 — no --accept-all), and writes the confirmed

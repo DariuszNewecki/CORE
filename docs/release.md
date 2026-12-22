@@ -56,7 +56,8 @@ Once the one-time setup is complete:
    explicitly asks for a minor or a major release, run `--bump minor` or
    `--bump major` instead (see "Which version" below).
 2. The same command brings every release pin to the new version: the `Dockerfile` default, the README badge, the
-   cold-reviewer Action tag, the GitLab template, the pre-commit example, the
+   cold-reviewer Action tag, the GitLab template, both pre-commit examples, the
+   Action tag in `examples/starter-intent/`, the
    committed OpenAPI contract's `info.version`, both versions in `server.json`
    (the MCP registry listing), and the CHANGELOG comparison
    links. It lists any pin it cannot rewrite safely
@@ -79,6 +80,10 @@ Once the one-time setup is complete:
    their own machine, in a checkout at the tag: `mcp-publisher login github`, then
    `mcp-publisher publish`. The registry checks that the PyPI README of X.Y.Z
    carries the `mcp-name` line, so only a release with it can be listed.
+9. Update the public texts that live outside this repository, each by a pull request there:
+   run `examples/starter-intent/sync-to-demo.sh <clone of core-audit-demo>`, and read the
+   `core-cli` README and its client's help against `docs/reference/api.md`. A new `core-cli`
+   version also gets a GitHub release entry.
 
 ### Schema and upgrade-path checklist (ADR-162 D4/D5/D9)
 

@@ -118,8 +118,7 @@ The image is the same binary as the GitHub Action; the only difference is the ou
 
 ## Known limits
 
-As of v3.3.0, checked against the source at `main` `0e0c31c0`; the law
-bullet below against `main` `50bcdcc4`, live since 2026-12-06. Real findings
+As of v3.4.1, checked against the source at `main` `93cbdebc` on 2026-12-22. Real findings
 that show several of these: [Violation gallery](demo/violation-gallery.md).
 
 **The action**
@@ -150,8 +149,9 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   exclusion, a symbol added to the dead-code baseline, a source file that
   newly declares `CORE_ROLE`); it says "none" when there are none. On that
   route the law gate is still the human reading the promotion, but the
-  weakening is now in front of them. Exemptions that existed before this
-  check carry no reason or end date yet (#1392).
+  weakening is now in front of them. Every dead-code exemption now carries a
+  reason, and an end date while its question is open; other exemptions that
+  existed before this check may still lack both (#1392).
 - **Modularity is a heuristic.** `modularity.needs_refactor` counts import
   "concern areas" by substring match on import names and flags more than 3;
   `modularity.needs_split` counts lines and matches regular expressions over the
