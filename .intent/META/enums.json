@@ -305,23 +305,13 @@
       ]
     },
     "risk_tier": {
-      "description": "Risk classification used by the constitutional validator's input layer (ADR-056 #366). Mirrors src/body/services/constitutional_validator.py:34 RiskTier enum names, stored as lowercase strings. Governor decision (2026-05-18): intentionally separate from 'proposal_risk' (safe/moderate/high). risk_tier is the validator's pre-decision input classification; proposal_risk is the proposal's own self-assessment. Different lifecycle points, different concerns. Note: Python defines RiskTier with integer values (ROUTINE=1, STANDARD=3, ELEVATED=7, CRITICAL=10); the enums.json vocabulary uses the name (lowercased) as the canonical string form.",
+      "description": "Risk classification of an operation, chosen before it is validated (ADR-056 #366). Used, in upper case, by src/will/strategists/validation_strategist.py and src/will/deciders/governance_decider.py. Governor decision (2026-05-18): intentionally separate from 'proposal_risk' (safe/moderate/high), which is the proposal's own self-assessment. Different lifecycle points, different concerns.",
       "type": "string",
       "enum": [
         "routine",
         "standard",
         "elevated",
         "critical"
-      ]
-    },
-    "approval_type": {
-      "description": "Gating mechanism for governance approvals (ADR-056 #366). Mirrors src/body/services/constitutional_validator.py:44 ApprovalType enum value strings. Governor decision (2026-05-18): intentionally separate from 'proposal_approval_authority'. approval_type is the gating mechanism (what kind of approval is required, evaluated pre-decision); proposal_approval_authority is the post-fact record (who/what authority actually approved). Both are necessary at different points in the lifecycle.",
-      "type": "string",
-      "enum": [
-        "autonomous",
-        "validation_only",
-        "human_confirmation",
-        "human_review"
       ]
     },
     "fs_audit_op_class": {

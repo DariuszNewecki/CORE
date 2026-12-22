@@ -213,15 +213,6 @@ mappings:
       applies_to:
         - "src/shared/models/embedding_payload.py"
 
-  data.contracts.governance_decision_conforms:
-    engine: ast_gate
-    params:
-      check_type: schema_conformance
-      schema_ref: GovernanceDecision
-    scope:
-      applies_to:
-        - "src/body/services/constitutional_validator.py"
-
   data.contracts.action_definition_conforms:
     engine: ast_gate
     params:
