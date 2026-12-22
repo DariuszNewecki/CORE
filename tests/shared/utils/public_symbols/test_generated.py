@@ -111,3 +111,27 @@ def test_tested_names_in_source():
     result = tested_names_in_source(source, filename="test_sample.py")
 
     assert result == {"alpha", "beta", "Gamma.delta", "Gamma.epsilon"}
+
+
+from unittest.mock import MagicMock
+
+
+# ID: a8eafcdd-1181-4143-af9d-5ffc70b9cb72
+def test_tested_symbol_names():
+    from shared.utils.public_symbols import tested_symbol_names
+
+    test_path = MagicMock(spec=Path)
+    test_path.read_text = MagicMock(return_value="def test_alpha():\n    pass\n")
+    test_path.__str__ = MagicMock(return_value="/tmp/test_example.py")
+
+    with patch(
+        "shared.utils.public_symbols.tested_names_in_source",
+        return_value={"alpha"},
+    ) as mock_parse:
+        result = tested_symbol_names(test_path)
+
+    assert result == {"alpha"}
+    test_path.read_text.assert_called_once_with(encoding="utf-8")
+    mock_parse.assert_called_once_with(
+        "def test_alpha():\n    pass\n", "/tmp/test_example.py"
+    )
