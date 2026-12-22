@@ -59,3 +59,28 @@ def test_load_worker_schedule_state():
     assert state.on_demand_uuids == frozenset()
     assert repo.list_workers.call_count == 1
     assert repo.load_worker.call_count == 2
+
+
+from shared.workers.schedule import WorkerScheduleState
+
+
+# ID: f17f84c2-9304-4f22-b59b-75933fc8474c
+def test_WorkerScheduleState():
+    state = WorkerScheduleState(
+        thresholds={"uuid-1": 300},
+        active_uuids=frozenset(["uuid-1", "uuid-2"]),
+        fallback_sec=120,
+        on_demand_uuids=frozenset(["uuid-3"]),
+    )
+
+    assert state.thresholds == {"uuid-1": 300}
+    assert state.active_uuids == frozenset(["uuid-1", "uuid-2"])
+    assert state.fallback_sec == 120
+    assert state.on_demand_uuids == frozenset(["uuid-3"])
+
+    default_state = WorkerScheduleState(
+        thresholds={},
+        active_uuids=frozenset(),
+        fallback_sec=60,
+    )
+    assert default_state.on_demand_uuids == frozenset()
