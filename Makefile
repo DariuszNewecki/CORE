@@ -77,22 +77,32 @@ stop: ## Kill any process listening on $(PORT)
 
 daemon: daemon-status ## Alias: show daemon status
 
+# The same entry point as the systemd unit (#1609). The daemon writes and removes
+# the PID file itself; this target only waits until the workers run or it exits.
 daemon-start: ## Start the CORE daemon in the background
-	@mkdir -p var/run var/log
-	@if [ -f $(DAEMON_PID) ] && kill -0 "$$(cat $(DAEMON_PID))" 2>/dev/null; then \
+	@mkdir -p var/run var/log; \
+	if [ -f $(DAEMON_PID) ] && kill -0 "$$(cat $(DAEMON_PID))" 2>/dev/null; then \
 		echo "⚠️  Daemon already running (PID $$(cat $(DAEMON_PID)))"; \
 		exit 0; \
-	fi
-	@echo "🟢 Starting CORE daemon..."
-	@nohup $(POETRY) run python -c "import asyncio; from cli.commands.daemon import _run_daemon; asyncio.run(_run_daemon())" >> $(DAEMON_LOG) 2>&1 & echo $$! > $(DAEMON_PID)
-	@sleep 2
-	@if kill -0 "$$(cat $(DAEMON_PID))" 2>/dev/null; then \
-		echo "✅ Daemon started (PID $$(cat $(DAEMON_PID))) — logs: $(DAEMON_LOG)"; \
-	else \
-		echo "❌ Daemon failed to start. Check logs: $(DAEMON_LOG)"; \
-		rm -f $(DAEMON_PID); \
-		exit 1; \
-	fi
+	fi; \
+	echo "🟢 Starting CORE daemon..."; \
+	touch $(DAEMON_LOG); \
+	FROM=$$(( $$(wc -c < $(DAEMON_LOG)) + 1 )); \
+	nohup $(CORE_ADMIN) daemon start >> $(DAEMON_LOG) 2>&1 < /dev/null & \
+	PID=$$!; \
+	for i in $$(seq 1 180); do \
+		if ! kill -0 "$$PID" 2>/dev/null; then \
+			echo "❌ Daemon failed to start. The end of $(DAEMON_LOG):"; \
+			tail -c +"$$FROM" $(DAEMON_LOG) | tail -n 15; \
+			exit 1; \
+		fi; \
+		if tail -c +"$$FROM" $(DAEMON_LOG) | grep -c 'worker(s) started' >/dev/null; then \
+			echo "✅ Daemon started (PID $$(cat $(DAEMON_PID))) — logs: $(DAEMON_LOG)"; \
+			exit 0; \
+		fi; \
+		sleep 1; \
+	done; \
+	echo "⚠️  Daemon is running (PID $$PID) but has not started its workers yet — logs: $(DAEMON_LOG)"
 
 daemon-stop: ## Stop the CORE daemon gracefully
 	@{ \

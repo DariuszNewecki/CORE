@@ -24,6 +24,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   applies, and writes nothing.
 - **One `.mcp.json` for every host (#1609):** the committed file named the server's socket, so its tools failed on a
   normal install. `core-admin mcp run` now finds CORE's socket itself; `CORE_API_URL` still wins.
+- **`make daemon-start` starts working workers (#1609):** it bypassed the command systemd uses, so every worker only
+  logged "Session factory not set". It now runs `core-admin daemon start`,
+  reports success only once the workers run, and otherwise shows why. Starting it twice no longer loses the PID file.
+- **A daemon without a database ends (#1609):** it used to keep running and only log errors. It now waits up to 60
+  seconds for the database, then exits 1 and says so; systemd starts it again until the database is back.
 - **Quickstart installs on Ubuntu (#1609):** it used a bare `pip install`, which Ubuntu refuses. It now installs CORE
   from its checkout, as getting-started does.
 - **Texts that no longer matched CORE (#1610):** messages after onboarding name `core project scout` (there is no

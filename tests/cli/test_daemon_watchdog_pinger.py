@@ -52,7 +52,7 @@ def test_pinger_is_started_before_the_startup_work() -> None:
     body = source[source.index("async def _run_daemon_locked(") :]
     pinger_at = body.index("_watchdog_pinger(), name=")
     for startup_step in (
-        "run_startup_schema_gate(",
+        "_require_database()",
         "get_qdrant_service()",
         "get_auditor_context()",
     ):

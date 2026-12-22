@@ -64,6 +64,12 @@ daemon_app = typer.Typer(help="Background worker daemon management.")
 # Default interval for one-shot workers that lack run_loop (seconds).
 _CFG = load_operational_config().daemon
 
+# How long a starting daemon waits for a database that does not answer yet
+# (_require_database). With RestartSec=10 this stays under the units' limit of
+# 5 starts in 300 s, so systemd keeps trying until the database is back.
+_DATABASE_WAIT_SEC = 60
+_DATABASE_RETRY_SEC = 5
+
 # Singleton-instance machinery.
 # var/run/core-daemon.pid holds the PID of the running daemon; an exclusive
 # fcntl lock on the same fd is the actual mutex (the file's contents are
@@ -756,6 +762,41 @@ async def _watchdog_pinger() -> None:
         await asyncio.sleep(interval_sec)
 
 
+async def _require_database() -> None:
+    """Run the schema gate through the workers' own session factory (#1609).
+
+    A daemon whose workers cannot reach the database must not run on: they
+    would only log errors. The database gets ``_DATABASE_WAIT_SEC`` to answer,
+    because after a power loss it can come up later than the daemon; then the
+    process exits 1, which systemd restarts (78 it does not). Asking through
+    ``service_registry`` also refuses an entry point that never primed it.
+    """
+    from body.services.service_registry import service_registry
+    from shared.infrastructure.repositories.db.schema_gate import (
+        SchemaGateState,
+        run_startup_schema_gate,
+    )
+
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + _DATABASE_WAIT_SEC
+    while True:
+        verdict = await run_startup_schema_gate(
+            "CORE daemon", session_factory=service_registry.session
+        )
+        if verdict.state is not SchemaGateState.DB_UNAVAILABLE:
+            return
+        if loop.time() >= deadline:
+            logger.critical(
+                "❌ CORE daemon refused to start: no working database after %d s "
+                "(%s: %s). Check DATABASE_URL and that PostgreSQL is running.",
+                _DATABASE_WAIT_SEC,
+                verdict.message,
+                verdict.details.get("error"),
+            )
+            raise typer.Exit(code=1)
+        await asyncio.sleep(_DATABASE_RETRY_SEC)
+
+
 # ID: ea1f2f3a-280e-4d88-a120-4b310a2ef31f
 async def _run_daemon(only: str | None = None) -> None:
     """
@@ -837,15 +878,12 @@ async def _run_daemon_locked(only: str | None = None) -> None:
 
     # Schema gate (ADR-162 D2): read-only; the daemon must not start workers
     # against a schema the code does not match. Refusal exits 78 (EX_CONFIG)
-    # with the remedy named; CORE_STRICT_MODE does not relax it, and an
-    # unreachable database keeps today's behaviour (workers report it).
-    from shared.infrastructure.repositories.db.schema_gate import (
-        SchemaGateRefusal,
-        run_startup_schema_gate,
-    )
+    # with the remedy named; CORE_STRICT_MODE does not relax it. A database
+    # that does not answer ends the start with 1 (_require_database).
+    from shared.infrastructure.repositories.db.schema_gate import SchemaGateRefusal
 
     try:
-        await run_startup_schema_gate("CORE daemon")
+        await _require_database()
     except SchemaGateRefusal as exc:
         raise typer.Exit(code=exc.exit_code) from exc
 
