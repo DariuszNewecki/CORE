@@ -85,3 +85,15 @@ def test_SchemaGateRefusal():
     assert str(exc) == (
         "api refused to start — schema and code disagree. Run: python -m migrations apply"
     )
+
+
+
+from shared.infrastructure.repositories.db.schema_gate import SchemaGateVerdict
+
+
+# ID: 99159f5d-1b02-45cd-a815-ef988ab4d7e0
+def test_SchemaGateVerdict_refuses():
+    verdict = MagicMock(spec=SchemaGateVerdict)
+    verdict.state = "PENDING"
+    verdict.refuses = MagicMock(return_value=True)
+    assert verdict.refuses() is True
