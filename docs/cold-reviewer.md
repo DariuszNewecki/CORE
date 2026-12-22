@@ -174,7 +174,7 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
 - Recording findings, proposing fixes, CORE's own loop and changes submitted
   for approval need the full runtime: PostgreSQL, Qdrant, Docker with Compose v2
   and a clone ([Run the full runtime](getting-started.md)).
-- CORE's scope is code auditing (ADR-175). The GRC catalogs, the record and
+- The modules that come with CORE check code; anything else plugs in (ADR-175). The GRC catalogs, the record and
   gap-analysis commands and the pharma example still ship; the four engines that
   do not audit code leave CORE at 4.0 (ADR-178).
 
