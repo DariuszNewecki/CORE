@@ -28,3 +28,47 @@ from shared.utils.test_gen_utils import derive_module_path
 # ID: 93def498-728d-4442-80e7-f6623d69907a
 def test_derive_module_path():
     assert derive_module_path("src/will/workers/foo.py") == "will.workers.foo"
+
+
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from shared.utils.test_gen_utils import extract_referenced_module_constants
+
+
+# ID: 1947ca57-c099-4396-817a-fb01103831e5
+def test_extract_referenced_module_constants():
+    source = (
+        "_ARTIFACT_TYPE = 'python'\n"
+        "_UNUSED = 42\n"
+        "\n"
+        "def run():\n"
+        "    return _ARTIFACT_TYPE\n"
+    )
+
+    mock_path = MagicMock(spec=Path)
+    mock_path.read_text = MagicMock(return_value=source)
+    mock_path.__str__ = MagicMock(return_value="fake_module.py")
+
+    with (
+        patch("shared.utils.test_gen_utils._find_node_for_symbol") as mock_find,
+        patch(
+            "shared.utils.test_gen_utils._referenced_names",
+            return_value={"_ARTIFACT_TYPE"},
+        ),
+        patch("shared.utils.test_gen_utils._locally_bound_names", return_value=set()),
+    ):
+        import ast
+
+        tree = ast.parse(source)
+        run_node = next(
+            n
+            for n in tree.body
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and n.name == "run"
+        )
+        mock_find.return_value = run_node
+
+        result = extract_referenced_module_constants(mock_path, "run")
+
+    assert result == "_ARTIFACT_TYPE = 'python'"
