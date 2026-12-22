@@ -68,3 +68,37 @@ def test_SpecsRepository_load_text():
     mock_resolve.assert_called_once_with("artifact.md")
     expected_file.exists.assert_called_once_with()
     expected_file.read_text.assert_called_once_with(encoding="utf-8", errors="ignore")
+
+
+
+
+
+# ID: d306718f-c955-4497-9d0b-3df5b6800d92
+def test_SpecsRepository(tmp_path: Path) -> None:
+    # Prepare a fake specs root with a couple of markdown artifacts
+    specs_root = tmp_path / "specs"
+    specs_root.mkdir()
+    (specs_root / "readme.md").write_text("# Specs\n", encoding="utf-8")
+    nested = specs_root / "sub"
+    nested.mkdir()
+    (nested / "artifact.md").write_text("nested content", encoding="utf-8")
+    (nested / "ignore.txt").write_text("not markdown", encoding="utf-8")
+
+    # Patch settings.SPECS so the repo resolves against our temp root
+    fake_settings = type("FakeSettings", (), {"SPECS": specs_root})
+    with patch(
+        "shared.infrastructure.specs.specs_repository.settings",
+        fake_settings,
+    ):
+        repo = SpecsRepository()
+
+        # load_text reads a markdown artifact within the root
+        assert repo.load_text("readme.md") == "# Specs\n"
+        assert repo.load_text("sub/artifact.md") == "nested content"
+
+        # list_files returns sorted absolute .md paths under the given subdir
+        listed_root = repo.list_files()
+        assert listed_root == sorted([specs_root / "readme.md", nested / "artifact.md"])
+
+        listed_sub = repo.list_files(subdir="sub", suffix=".md")
+        assert listed_sub == [nested / "artifact.md"]
