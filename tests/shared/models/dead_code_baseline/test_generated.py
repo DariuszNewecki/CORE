@@ -56,3 +56,23 @@ def test_parse_baseline():
     assert result["baz.qux"].symbol == "baz.qux"
     assert result["baz.qux"].reason == "pending"
     assert result["baz.qux"].until is None
+
+
+import datetime as dt
+
+from shared.models.dead_code_baseline import BaselineEntry
+
+
+# ID: 8e2b8aa4-3006-42c1-b397-a3b392b785ae
+def test_BaselineEntry():
+    entry = BaselineEntry(
+        symbol="pkg.mod.func", reason="keep for API compat", until=dt.date(2030, 1, 1)
+    )
+
+    assert entry.symbol == "pkg.mod.func"
+    assert entry.reason == "keep for API compat"
+    assert entry.until == dt.date(2030, 1, 1)
+
+    # `until` may be omitted / None (indefinite tolerance).
+    entry_no_date = BaselineEntry(symbol="pkg.mod.other", reason="legacy", until=None)
+    assert entry_no_date.until is None
