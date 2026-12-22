@@ -135,3 +135,19 @@ def test_tested_symbol_names():
     mock_parse.assert_called_once_with(
         "def test_alpha():\n    pass\n", "/tmp/test_example.py"
     )
+
+
+
+from shared.utils.public_symbols import has_public_testable_symbols
+
+
+# ID: bedfd249-c4fa-4030-885e-faa398d12598
+def test_has_public_testable_symbols(tmp_path):
+    source_path = tmp_path / "module.py"
+
+    with patch(
+        "shared.utils.public_symbols.extract_public_symbols",
+        return_value=[("foo", "function")],
+    ) as mock_extract:
+        assert has_public_testable_symbols(source_path) is True
+        mock_extract.assert_called_once_with(source_path)
