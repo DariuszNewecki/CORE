@@ -59,8 +59,10 @@ jobs:
           restore-keys: |
             poetry-${{ runner.os }}-3.12-
 
+      # sync, not install: the cache restores an older virtualenv, and install
+      # leaves packages in it that the lock no longer has (#1597).
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry sync --no-interaction
 
       # ADR-167 D2: the core-cli release CORE declares (Makefile
       # CORE_CLI_DOCS_VERSION), so the offline audit's cli.reference_current
@@ -288,7 +290,7 @@ jobs:
             poetry-${{ runner.os }}-3.12-
 
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry sync --no-interaction
 
       - name: Law apply data checks
         run: poetry run core-admin law check-tree
@@ -318,7 +320,7 @@ jobs:
           restore-keys: |
             poetry-${{ runner.os }}-3.12-
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry sync --no-interaction
       - name: Verify unit/integration node-ID sets are disjoint and exhaustive
         run: python scripts/verify_test_partition.py
 
@@ -355,7 +357,7 @@ jobs:
           restore-keys: |
             poetry-${{ runner.os }}-3.12-
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry sync --no-interaction
       # test_offline_audit_regression_544.py looks for dist/core_runtime-*.whl
       # and skips if absent -- build it before pytest runs, not after, so the
       # test's own logic (not a workaround) picks it up.
@@ -436,7 +438,7 @@ jobs:
             poetry-${{ runner.os }}-3.12-
 
       - name: Install dependencies
-        run: poetry install --no-interaction
+        run: poetry sync --no-interaction
 
       # ADR-115 D1: point the test config at the ephemeral localhost services.
       # The committed .env.test targets the dev host's local Docker PG
