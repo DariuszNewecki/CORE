@@ -153,6 +153,54 @@ async def test_ceremony_rejection_revival_lands_indeterminate_human(
         await db_session.commit()
 
 
+async def test_finding_wrong_suppresses_until_the_governor_undoes_it(
+    db_session: AsyncSession,
+) -> None:
+    """#920: a rejected finding stays in the sensors' dedup set, so it is not
+    posted again; resolving the suppressed entry takes it out."""
+    await _ensure_blackboard_table(db_session)
+
+    finding_id = uuid.uuid4()
+    worker_uuid = uuid.uuid4()
+    proposal_id = f"test-finding-wrong-{uuid.uuid4().hex[:8]}"
+    authority = {
+        "reason": "intended",
+        "resolved_by": "governor",
+        "resolution_authority": "principal.governor",
+    }
+    subject = "modularity.class_too_large::src/x.py"
+    await _ensure_worker_registry_row(db_session, worker_uuid)
+    await db_session.commit()
+    await _seed_deferred_ceremony_finding(
+        db_session, finding_id, worker_uuid, proposal_id
+    )
+
+    try:
+        service = BlackboardService()
+        ids = await service.suppress_findings_for_rejected_proposal(
+            proposal_id=proposal_id, **authority
+        )
+
+        assert ids == [str(finding_id)]
+        frow = await _finding_row(db_session, finding_id)
+        assert frow is not None
+        assert frow[0] == "suppressed"
+        assert subject in await service.fetch_active_finding_subjects_by_prefix(subject)
+
+        await db_session.rollback()
+        assert await service.resolve_indeterminate_entry(str(finding_id), **authority)
+        frow = await _finding_row(db_session, finding_id)
+        assert frow is not None
+        assert frow[0] == "resolved"
+    finally:
+        await db_session.rollback()
+        await db_session.execute(
+            text("DELETE FROM core.blackboard_entries WHERE id = :id"),
+            {"id": finding_id},
+        )
+        await db_session.commit()
+
+
 async def test_assisted_lane_rejection_helper_does_not_match_ceremony_finding(
     db_session: AsyncSession,
 ) -> None:

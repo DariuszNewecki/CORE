@@ -346,7 +346,7 @@
           "Proposals"
         ],
         "summary": "Reject a proposal",
-        "description": "Reject a proposal with a reason. Per ADR-010 §7a, rejection is symmetric with `mark_failed`: any findings parked at `deferred_to_proposal` are revived (flipped to `awaiting_reaudit` per ADR-045) so the audit sensor re-adjudicates them. Response includes `revived_count` for the operator. Returns 404 if the proposal doesn't exist.",
+        "description": "Reject a proposal with a reason; CORE does not propose the same fix again. `disposition` says what was wrong. `fix_wrong` (default): the findings behind it go to the governor inbox with the reason, counted in `revived_count`. `finding_wrong`: they are suppressed, so the same rule on the same file is not reported to the daemon again; their ids are in `suppressed_finding_ids`, and POST /v1/findings/{id}/resolve undoes it. Returns 404 if the proposal doesn't exist.",
         "operationId": "reject_proposal_v1_proposals__proposal_id__reject_post",
         "parameters": [
           {
@@ -499,7 +499,7 @@
           "Findings"
         ],
         "summary": "Close a finding delegated to the governor",
-        "description": "Close a finding the audit sensor delegated to a human ('indeterminate', or 'open' with resolution_mechanism 'human'). Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `resolved_by` (the governor's OS account) and `resolution_authority` (`principal.governor`); the body carries only the reason. Returns 404 if the entry does not exist or is not delegated to a human.",
+        "description": "Close a finding the audit sensor delegated to a human ('indeterminate', or 'open' with resolution_mechanism 'human'), or undo a suppression (a sensor may then post the finding again). Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `resolved_by` (the governor's OS account) and `resolution_authority` (`principal.governor`); the body carries only the reason. Returns 404 if the entry does not exist or is not delegated to a human.",
         "operationId": "resolve_finding_v1_findings__entry_id__resolve_post",
         "parameters": [
           {
@@ -5481,6 +5481,15 @@
           "reason": {
             "type": "string",
             "title": "Reason"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "fix_wrong",
+              "finding_wrong"
+            ],
+            "title": "Disposition",
+            "default": "fix_wrong"
           }
         },
         "type": "object",
@@ -5488,7 +5497,7 @@
           "reason"
         ],
         "title": "RejectRequest",
-        "description": "Body for POST /proposals/{id}/reject."
+        "description": "Body for POST /proposals/{id}/reject.\n\n`fix_wrong`: the finding is real, this fix is not wanted.\n`finding_wrong`: the finding is not a problem; do not report it again."
       },
       "RemediationRunResponse": {
         "properties": {

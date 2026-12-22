@@ -85,7 +85,8 @@ async def get_finding_chain(
     dependencies=[require_governor],
     description=(
         "Close a finding the audit sensor delegated to a human ('indeterminate', "
-        "or 'open' with resolution_mechanism 'human'). Only the governor, on "
+        "or 'open' with resolution_mechanism 'human'), or undo a suppression "
+        "(a sensor may then post the finding again). Only the governor, on "
         "CORE's Unix socket, may call it (403 otherwise). The server stamps "
         "`resolved_by` (the governor's OS account) and `resolution_authority` "
         "(`principal.governor`); the body carries only the reason. Returns 404 "

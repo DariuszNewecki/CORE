@@ -31,7 +31,7 @@ proposals is open.
 
 from __future__ import annotations
 
-from typing import Final
+from typing import Final, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -102,9 +102,14 @@ class ApproveRequest(BaseModel):
 
 # ID: 3a74ddce-87c2-4528-a2f4-5ec68d171ea0
 class RejectRequest(BaseModel):
-    """Body for POST /proposals/{id}/reject."""
+    """Body for POST /proposals/{id}/reject.
+
+    `fix_wrong`: the finding is real, this fix is not wanted.
+    `finding_wrong`: the finding is not a problem; do not report it again.
+    """
 
     reason: str
+    disposition: Literal["fix_wrong", "finding_wrong"] = "fix_wrong"
 
 
 # ID: 57020012-ad90-461f-98d3-50f565b65294
@@ -430,31 +435,37 @@ async def approve_proposal(
     summary="Reject a proposal",
     dependencies=[require_governor],
     description=(
-        "Reject a proposal with a reason. Per ADR-010 §7a, rejection is "
-        "symmetric with `mark_failed`: any findings parked at "
-        "`deferred_to_proposal` are revived (flipped to `awaiting_reaudit` "
-        "per ADR-045) so the audit sensor re-adjudicates them. Response "
-        "includes `revived_count` for the operator. Returns 404 if the "
-        "proposal doesn't exist."
+        "Reject a proposal with a reason; CORE does not propose the same fix "
+        "again. `disposition` says what was wrong. `fix_wrong` (default): the "
+        "findings behind it go to the governor inbox with the reason, counted "
+        "in `revived_count`. `finding_wrong`: they are suppressed, so the same "
+        "rule on the same file is not reported to the daemon again; their ids "
+        "are in `suppressed_finding_ids`, and POST /v1/findings/{id}/resolve "
+        "undoes it. Returns 404 if the proposal doesn't exist."
     ),
 )
 # ID: 5c3091dd-b88f-4ebf-8de5-285f24f90ef8
 async def reject_proposal(
     proposal_id: str,
     payload: RejectRequest,
+    user: dict = require_governor,
     session: AsyncSession = Depends(get_api_session),
 ) -> dict:
-    """Reject a proposal with a reason.
-
-    Per ADR-010 §7a, rejection is symmetric with mark_failed: findings
-    parked at deferred_to_proposal must be revived so they reach the
-    audit sensor for re-adjudication, otherwise they strand. Revival
-    flips them to awaiting_reaudit per ADR-045; the AuditViolationSensor
-    decides on the next cycle whether to release to 'open' or resolve.
-    """
+    """Reject a proposal: the fix is wrong, or the finding is (#920)."""
     service = ProposalService(session)
+    revived_count = 0
+    suppressed: list[str] = []
     try:
-        revived_count = await service.reject(proposal_id, reason=payload.reason)
+        if payload.disposition == "finding_wrong":
+            suppressed = await service.reject_finding_wrong(
+                proposal_id,
+                reason=payload.reason,
+                resolved_by=GOVERNOR_PRINCIPAL,
+                resolved_by_original=user["sub"],
+                resolution_authority=user["principal"],
+            )
+        else:
+            revived_count = await service.reject(proposal_id, reason=payload.reason)
     except ProposalNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -463,7 +474,9 @@ async def reject_proposal(
         "proposal_id": proposal_id,
         "status": ProposalStatus.REJECTED.value,
         "reason": payload.reason,
+        "disposition": payload.disposition,
         "revived_count": revived_count,
+        "suppressed_finding_ids": suppressed,
     }
 
 

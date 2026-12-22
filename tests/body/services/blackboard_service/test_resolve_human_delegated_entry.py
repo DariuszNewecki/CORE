@@ -45,11 +45,12 @@ async def _resolve_sql() -> str:
 
 
 @pytest.mark.asyncio
-async def test_matches_indeterminate_and_open_human_only() -> None:
+async def test_matches_human_delegated_and_suppressed_only() -> None:
     sql = await _resolve_sql()
     assert (
         "AND ( status = 'indeterminate' "
-        "OR (status = 'open' AND resolution_mechanism = 'human') )" in sql
+        "OR (status = 'open' AND resolution_mechanism = 'human') "
+        "OR status = 'suppressed' )" in sql
     )
 
 

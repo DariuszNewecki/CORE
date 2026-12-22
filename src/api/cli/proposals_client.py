@@ -83,12 +83,14 @@ class ProposalsClient:
         )
 
     # ID: 0d896778-608e-4ae5-93e2-449c9d2421a7
-    async def reject_proposal(self, proposal_id: str, reason: str) -> dict:
-        """POST /v1/proposals/{id}/reject — reject a proposal with a reason."""
+    async def reject_proposal(
+        self, proposal_id: str, reason: str, disposition: str = "fix_wrong"
+    ) -> dict:
+        """POST /v1/proposals/{id}/reject — `fix_wrong` or `finding_wrong`."""
         return await self._facade._request(
             "POST",
             f"/v1/proposals/{proposal_id}/reject",
-            json={"reason": reason},
+            json={"reason": reason, "disposition": disposition},
         )
 
     # ID: 181068f0-dc97-4d46-95b3-b8bb9c2f3d86

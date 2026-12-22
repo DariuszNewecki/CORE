@@ -10,12 +10,10 @@ match, stranding the finding. A ceremony proposal carries
 ``constitutional_constraints['proposal_origin'] == 'ceremony'`` and its deferred
 finding is ``resolution_mechanism='reaudit'`` — the OPPOSITE mismatch: the
 assisted-lane helper's predicate (``='human'``) would never match it either.
-reject() must therefore route each lineage to its own revival operation, all
-three landing a rejected proposal's findings at indeterminate+human (the
-ceremony and assisted-lane destinations are the same STATE, reached via
-different Body operations because their source resolution_mechanism differs)
-except the plain autonomous lineage, which goes to the generic
-awaiting_reaudit path.
+reject() therefore uses one operation per mechanism. All lineages land a
+rejected proposal's findings at indeterminate+human; the plain autonomous
+lineage used to go back to awaiting_reaudit, and so to the same proposal again
+(#920).
 """
 
 from __future__ import annotations
@@ -90,7 +88,7 @@ async def test_reject_ceremony_routes_to_ceremony_revival_not_assisted_or_generi
     bb.revive_findings_for_failed_proposal.assert_not_called()
 
 
-async def test_reject_autonomous_routes_to_generic_revival():
+async def test_reject_autonomous_goes_to_the_governor_not_back_to_the_loop():
     proposal = Proposal(constitutional_constraints={})  # no assisted_lane marker
     svc, bb = _service_with(proposal)
 
@@ -100,16 +98,17 @@ async def test_reject_autonomous_routes_to_generic_revival():
     ):
         out = await svc.reject("p-2", "stale")
 
-    assert out == 3
-    bb.revive_findings_for_failed_proposal.assert_awaited_once_with(
-        proposal_id="p-2", failure_reason="rejected: stale"
+    assert out == 2
+    bb.revive_ceremony_findings_for_rejected_proposal.assert_awaited_once_with(
+        proposal_id="p-2", reason="stale"
     )
+    bb.revive_findings_for_failed_proposal.assert_not_called()
     bb.revive_delegated_findings_for_rejected_proposal.assert_not_called()
 
 
-async def test_reject_missing_proposal_falls_back_to_generic():
-    """If the proposal row cannot be loaded, default to the generic path
-    rather than assuming assisted-lane lineage."""
+async def test_reject_missing_proposal_goes_to_the_governor():
+    """If the proposal row cannot be loaded, the governor still gets the
+    finding; assisted-lane lineage is not assumed."""
     svc, bb = _service_with(None)
 
     with patch(
@@ -118,6 +117,38 @@ async def test_reject_missing_proposal_falls_back_to_generic():
     ):
         out = await svc.reject("p-3", "gone")
 
-    assert out == 3
-    bb.revive_findings_for_failed_proposal.assert_awaited_once()
+    assert out == 2
+    bb.revive_ceremony_findings_for_rejected_proposal.assert_awaited_once()
+    bb.revive_findings_for_failed_proposal.assert_not_called()
     bb.revive_delegated_findings_for_rejected_proposal.assert_not_called()
+
+
+async def test_reject_finding_wrong_suppresses_and_never_revives():
+    """The finding is not a problem: it is suppressed, on the caller's authority."""
+    svc, bb = _service_with(Proposal(constitutional_constraints={}))
+    bb.suppress_findings_for_rejected_proposal.return_value = ["f-1"]
+
+    with patch(
+        "will.autonomy.proposal_service.service_registry.get_blackboard_service",
+        AsyncMock(return_value=bb),
+    ):
+        out = await svc.reject_finding_wrong(
+            "p-4",
+            "this is how it should be",
+            resolved_by="governor",
+            resolution_authority="principal.governor",
+        )
+
+    assert out == ["f-1"]
+    svc._state_manager.reject.assert_awaited_once_with(
+        "p-4", "this is how it should be"
+    )
+    bb.suppress_findings_for_rejected_proposal.assert_awaited_once_with(
+        proposal_id="p-4",
+        reason="this is how it should be",
+        resolved_by="governor",
+        resolution_authority="principal.governor",
+        resolved_by_original=None,
+    )
+    bb.revive_ceremony_findings_for_rejected_proposal.assert_not_called()
+    bb.revive_findings_for_failed_proposal.assert_not_called()
