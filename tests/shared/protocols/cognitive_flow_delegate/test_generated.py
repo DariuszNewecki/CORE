@@ -54,3 +54,27 @@ def test_CognitiveFlowDelegate():
     mock_delegate.execute_cognitive_step.assert_awaited_once_with(
         "generate.test_snippet", {}
     )
+
+
+from shared.protocols.cognitive_flow_delegate import CognitiveStepError
+
+
+# ID: a61d21a3-b20b-4b4a-9bba-cd4dca3ad98c
+def test_CognitiveStepError():
+    err = CognitiveStepError(
+        step_ref="step-1",
+        reason="generation failed",
+        details=["violation a", "violation b"],
+    )
+
+    assert isinstance(err, Exception)
+    assert err.step_ref == "step-1"
+    assert err.reason == "generation failed"
+    assert err.details == ["violation a", "violation b"]
+    assert str(err) == "Cognitive step 'step-1' failed: generation failed"
+
+    # details defaults to an empty list when omitted
+    err_no_details = CognitiveStepError(step_ref="step-2", reason="no details")
+    assert err_no_details.details == []
+    assert err_no_details.step_ref == "step-2"
+    assert err_no_details.reason == "no details"
