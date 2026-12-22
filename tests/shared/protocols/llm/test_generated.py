@@ -38,3 +38,23 @@ async def test_make_request_with_system_async():
         prompt="hello",
         system_prompt="you are helpful",
     )
+
+
+import asyncio
+
+
+# ID: 592588ba-b73d-45ea-87c1-1ee64fe21c3c
+def test_LLMClientProtocol_invoke_semantic_check():
+    # ID: a48a2ccf-3d5a-4082-ba65-b47a6c94dbd6
+    class FakeClient(LLMClientProtocol):
+        # ID: a41351ac-51ec-4f33-8dd2-bf8dcf75f01b
+        async def invoke_semantic_check(self, prompt, system_prompt, max_tokens):
+            return f"{system_prompt}:{prompt}:{max_tokens}"
+
+        # ID: eefe01de-ff42-4c65-8ce7-b71bb1196783
+        async def make_request(self, *args, **kwargs):
+            return "ok"
+
+    client = FakeClient()
+    result = asyncio.run(client.invoke_semantic_check("hello", "sys", 128))
+    assert result == "sys:hello:128"
