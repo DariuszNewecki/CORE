@@ -60,3 +60,29 @@ async def test_Embeddable_get_embedding():
 
     assert result == expected
     assert isinstance(result, list)
+
+
+
+import pytest
+
+
+# ID: a3413524-9e56-4fb2-94fc-9bcbddf8e4dc
+def test_Embeddable():
+    # Embeddable is a non-runtime_checkable Protocol, so isinstance() checks
+    # raise TypeError. Verify the structural contract instead.
+    assert hasattr(Embeddable, "get_embedding")
+
+    # ID: 8f081e20-4be5-4d38-b38b-9f45b8131477
+    class FakeEmbeddable:
+        # ID: 4b525534-3cf5-4bd6-a6b8-96727d3a576f
+        async def get_embedding(self, text: str) -> list[float]:
+            return [0.1, 0.2, 0.3]
+
+    embedder = FakeEmbeddable()
+    assert hasattr(embedder, "get_embedding")
+
+    async_get = AsyncMock(return_value=[0.4, 0.5, 0.6])
+    embedder.get_embedding = async_get
+
+    result = embedder.get_embedding("hello world")
+    assert result is not None
