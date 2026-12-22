@@ -438,8 +438,6 @@ classifications:
     governance_namespace: project::core
   - path: .intent/enforcement/contracts/FlowStep.json
     governance_namespace: project::core
-  - path: .intent/enforcement/contracts/GovernanceDecision.json
-    governance_namespace: project::core
   - path: .intent/enforcement/contracts/PhaseWorkflowResult.json
     governance_namespace: project::core
   - path: .intent/enforcement/contracts/PolicyEvaluation.json
