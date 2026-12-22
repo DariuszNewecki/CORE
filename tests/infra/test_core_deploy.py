@@ -619,6 +619,15 @@ def test_every_required_check_green_deploys(root: Path) -> None:
     assert _deploy(root, host) == 0
 
 
+# ID: 972f23ac-5312-4a15-b1d6-6c76254f441d
+def test_a_failed_dependabot_update_attempt_does_not_refuse(root: Path) -> None:
+    # Same rule as the promotion that proposed the commit (2026-12-22).
+    host = FakeHost(root)
+    host.required = MAIN_CHECKS[:1]
+    host.check_runs = [_check("Static checks"), _check("Dependabot", "failure")]
+    assert _deploy(root, host) == 0
+
+
 # ID: db40fc27-9444-4273-8745-47eebdc4ee6a
 @pytest.mark.parametrize(
     "runs, required",
@@ -633,6 +642,14 @@ def test_every_required_check_green_deploys(root: Path) -> None:
         # review finding F1: a skipped required job tested nothing
         ([_check("Static checks", "skipped")], MAIN_CHECKS[:1]),
         ([_check("Static checks", "neutral")], MAIN_CHECKS[:1]),
+        (  # only GitHub Actions' own Dependabot job is left out
+            [_check("Static checks"), _check("Dependabot", "failure", app=99)],
+            MAIN_CHECKS[:1],
+        ),
+        (  # a name the rules require is never left out
+            [_check("Static checks"), _check("Dependabot", "failure")],
+            [*MAIN_CHECKS[:1], {"context": "Dependabot", "integration_id": 15368}],
+        ),
     ],
     ids=[
         "other-app",
@@ -641,6 +658,8 @@ def test_every_required_check_green_deploys(root: Path) -> None:
         "other-red",
         "skipped",
         "neutral",
+        "other-app-dependabot",
+        "required-dependabot",
     ],
 )
 def test_required_checks_not_met_are_refused(

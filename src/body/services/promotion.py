@@ -44,6 +44,11 @@ PROMOTE_PREFIX = "promote/"
 LIVE_BRANCH = "live"
 MAIN_BRANCH = "main"
 GREEN = {"success", "skipped", "neutral"}
+# GitHub's own job that tries a dependency update, not a check of the code; its
+# failure on a main commit hid that commit from the 2026-12-22 promotion. Known
+# by app and name; a check GitHub's rules require is still required by name.
+# The same rule stands in infra/core-deploy and infra/core-pipeline.
+DEPENDABOT_UPDATE = (15368, "Dependabot")  # (GitHub Actions app id, check name)
 # How far back from main's head a green commit is looked for.
 CANDIDATE_DEPTH = 5
 MERGE_TITLE = re.compile(r"^Merge pull request #(\d+) ")
@@ -195,6 +200,8 @@ async def _ci(gh: GitHub, sha: str) -> str:
     latest: dict[Any, dict] = {}
     for i, run in enumerate(data.get("check_runs", [])):
         key = ((run.get("app") or {}).get("id"), run.get("name"))
+        if key == DEPENDABOT_UPDATE:
+            continue
         if run.get("name") is None or not isinstance(run.get("id"), int):
             key = ("unnamed", i)
         if key not in latest or run["id"] > latest[key]["id"]:

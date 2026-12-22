@@ -79,6 +79,11 @@ from pathlib import Path
 
 
 GREEN = {"success", "skipped", "neutral"}
+# GitHub's own job that tries a dependency update, not a check of the code; its
+# failure on a main commit hid that commit from the 2026-12-22 promotion. Known
+# by app and name; a check GitHub's rules require is still required by name.
+# The same rule stands in body/services/promotion.py and infra/core-deploy.
+DEPENDABOT_UPDATE = (15368, "Dependabot")  # (GitHub Actions app id, check name)
 # A required check passes only when it ran and succeeded: a skipped job
 # tested nothing, and a hand-started run skipped one and stood in for
 # a red run of it (review finding F1, 2026-10-23).
@@ -179,13 +184,16 @@ def latest_runs(runs: list[dict]) -> list[dict]:
 
     GitHub keeps every run of a check on a commit (a PR description edit
     re-runs its checks), and run ids increase. A check is its name
-    within one app; runs without a name or an id are each kept.
+    within one app; runs without a name or an id are each kept. Dependabot's
+    update attempts are left out (DEPENDABOT_UPDATE).
     """
     latest: dict[object, dict] = {}
     for i, run in enumerate(runs):
         name, run_id = run.get("name"), run.get("id")
         app = (run.get("app") or {}).get("id")
         key: object = (app, name)
+        if key == DEPENDABOT_UPDATE:
+            continue
         if name is None or not isinstance(run_id, int):
             key = ("unnamed", i)
         if key not in latest or run_id > latest[key]["id"]:
