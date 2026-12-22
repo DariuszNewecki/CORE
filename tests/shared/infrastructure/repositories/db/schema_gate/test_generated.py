@@ -62,3 +62,26 @@ async def test_evaluate_schema_gate():
     assert verdict.state.name == "CURRENT"
     assert "2 migrations recorded" in verdict.message
     assert "infra/migrations" in verdict.message
+
+
+# ID: d4a243ed-0489-4010-8ace-f9ddf3fa06b2
+def test_SchemaGateRefusal():
+    from unittest.mock import MagicMock
+
+    from shared.infrastructure.repositories.db.schema_gate import (
+        EX_CONFIG,
+        SchemaGateRefusal,
+    )
+
+    verdict = MagicMock()
+    verdict.message = "schema and code disagree"
+    verdict.remedy = "python -m migrations apply"
+
+    exc = SchemaGateRefusal(verdict, "api")
+
+    assert exc.exit_code == EX_CONFIG
+    assert exc.verdict is verdict
+    assert exc.component == "api"
+    assert str(exc) == (
+        "api refused to start — schema and code disagree. Run: python -m migrations apply"
+    )
