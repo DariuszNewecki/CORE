@@ -194,3 +194,25 @@ def test_PhaseResult():
     assert other.data == {}
     assert other.error == "boom"
     assert result.data != other.data
+
+
+
+
+
+# ID: ad1c64c9-fb76-47f4-b8e5-1c4dccab429b
+def test_PhaseWorkflowResult_failed_actions():
+    failed = MagicMock()
+    failed.ok = False
+    succeeded = MagicMock()
+    succeeded.ok = True
+    another_failed = MagicMock()
+    another_failed.ok = False
+
+    result = MagicMock(spec=PhaseWorkflowResult)
+    result.phase_results = [failed, succeeded, another_failed]
+    type(result).failed_actions = PhaseWorkflowResult.failed_actions
+
+    actions = result.failed_actions
+
+    assert actions == [failed, another_failed]
+    assert all(not p.ok for p in actions)
