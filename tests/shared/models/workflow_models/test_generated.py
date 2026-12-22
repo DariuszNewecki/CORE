@@ -64,3 +64,22 @@ def test_DetailedPlan_step_count():
     plan = object.__new__(DetailedPlan)
     plan.steps = ["step1", "step2", "step3"]
     assert plan.step_count == 3
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 853b06c4-3878-4d92-b983-bcc53bb94535
+def test_DetailedPlan():
+    step_one = MagicMock()
+    step_two = MagicMock()
+
+    plan = DetailedPlan(goal="Ship the feature", steps=[step_one, step_two])
+
+    assert plan.goal == "Ship the feature"
+    assert plan.steps == [step_one, step_two]
+    assert plan.step_count == 2
+    assert plan.metadata == {}
+
+    empty_plan = DetailedPlan(goal="Nothing yet", steps=[])
+    assert empty_plan.step_count == 0
