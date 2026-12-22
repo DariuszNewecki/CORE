@@ -535,3 +535,26 @@ def test_ProposalProvenance() -> None:
     )
     assert default_retires.retires == []
     assert default_retires.problems() == []
+
+
+from will.autonomy.proposal import ProposalScope
+
+
+# ID: 9d1145f0-2416-49ab-bbe4-475d7657131a
+def test_ProposalScope():
+    scope = ProposalScope(
+        files=["src/will/autonomy/proposal.py"],
+        modules=["will.autonomy.proposal"],
+        symbols=["ProposalScope"],
+    )
+
+    assert scope.files == ["src/will/autonomy/proposal.py"]
+    assert scope.modules == ["will.autonomy.proposal"]
+    assert scope.symbols == ["ProposalScope"]
+    assert scope.policies == []
+
+    empty_scope = ProposalScope()
+    assert empty_scope.files == []
+    assert empty_scope.modules == []
+    assert empty_scope.symbols == []
+    assert empty_scope.policies == []
