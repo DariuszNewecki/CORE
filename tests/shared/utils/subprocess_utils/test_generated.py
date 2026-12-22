@@ -148,7 +148,6 @@ async def test_run_child_process():
     mock_process.wait.assert_awaited_once()
 
 
-
 from shared.utils.subprocess_utils import list_all_processes
 
 
@@ -168,3 +167,29 @@ def test_list_all_processes():
         text=True,
     )
     assert output == fake_result.stdout
+
+
+
+
+# ID: afd8bd71-6534-44e4-ba7b-5b214a5700e4
+def test_run_systemctl():
+    from shared.utils.subprocess_utils import run_systemctl
+
+    with (
+        patch(
+            "shared.utils.subprocess_utils.systemctl_service_user", return_value=None
+        ),
+        patch("shared.utils.subprocess_utils.subprocess.run") as mock_run,
+    ):
+        mock_run.return_value = MagicMock(stdout=" active\n", stderr="", returncode=0)
+
+        result = run_systemctl("is-active", "core.service")
+
+        mock_run.assert_called_once_with(
+            ["systemctl", "--user", "is-active", "core.service"],
+            capture_output=True,
+            text=True,
+        )
+        assert result.stdout == "active"
+        assert result.stderr == ""
+        assert result.returncode == 0
