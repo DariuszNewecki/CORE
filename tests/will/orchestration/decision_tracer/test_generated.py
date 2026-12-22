@@ -128,3 +128,75 @@ def test_Decision():
     assert decision.chosen_action == "do_the_thing"
     assert decision.alternatives_considered == ["do_nothing", "do_other_thing"]
     assert decision.confidence == 0.87
+
+
+
+
+# ID: 18c80255-7de7-469c-9d6d-e2ddcb140e01
+def test_DecisionTracer():
+    from will.orchestration.decision_tracer import DecisionTracer
+
+    mock_file_service = MagicMock()
+    mock_paths = MagicMock()
+    mock_paths.repo_root = MagicMock()
+
+    with (
+        patch("will.orchestration.decision_tracer.PathResolver") as mock_resolver_cls,
+        patch(
+            "will.orchestration.decision_tracer.FileService"
+        ) as mock_file_service_cls,
+        patch(
+            "will.orchestration.decision_tracer.configured_repo_root"
+        ) as mock_configured_root,
+        patch("will.orchestration.decision_tracer.Path") as mock_path_cls,
+    ):
+        mock_resolver_instance = MagicMock()
+        mock_resolver_instance.reports_dir = MagicMock()
+        mock_resolver_cls.return_value = mock_resolver_instance
+
+        mock_relative = MagicMock()
+        mock_resolver_instance.reports_dir.__truediv__ = MagicMock(
+            return_value=mock_relative
+        )
+        mock_relative.relative_to = MagicMock(return_value=MagicMock())
+        mock_relative.__str__ = MagicMock(return_value="trace_rel_path")
+
+        mock_path_cls.return_value.resolve.return_value = MagicMock()
+
+        mock_configured_root.return_value = MagicMock()
+        mock_file_service_cls.return_value = mock_file_service
+
+        tracer = DecisionTracer(
+            path_resolver=mock_paths,
+            session_id="test_session",
+            file_service=mock_file_service,
+            agent_name="TestAgent",
+            goal="Test goal",
+        )
+
+        assert tracer.session_id == "test_session"
+        assert tracer.agent_name == "TestAgent"
+        assert tracer.goal == "Test goal"
+
+        tracer.record(
+            agent="TestAgent",
+            decision_type="selection",
+            rationale="Because it was the best option",
+            chosen_action="do_action",
+            alternatives=["other_action"],
+            context={"key": "value"},
+            confidence=0.9,
+        )
+
+        assert len(tracer.decisions) == 1
+        assert tracer.decisions[0].agent == "TestAgent"
+        assert tracer.decisions[0].decision_type == "selection"
+        assert tracer.decisions[0].chosen_action == "do_action"
+        assert tracer.decisions[0].confidence == 0.9
+
+        stats = tracer._calculate_pattern_stats()
+        assert stats == {"selection": 1}
+
+        has_violations, count = tracer._check_violations()
+        assert has_violations is False
+        assert count == 0
