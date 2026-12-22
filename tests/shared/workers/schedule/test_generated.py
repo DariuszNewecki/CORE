@@ -34,3 +34,28 @@ def test_worker_liveness():
     assert (
         worker_liveness("overdue-worker", 1000.0, state, recent_sec=60.0) == "overdue"
     )
+
+
+from unittest.mock import patch
+
+from shared.workers.schedule import load_worker_schedule_state
+
+
+# ID: 407f65a6-db91-46d7-829a-1001d98fe5fa
+def test_load_worker_schedule_state():
+    repo = MagicMock()
+    repo.list_workers.return_value = ["worker-a", "worker-b"]
+    repo.load_worker.side_effect = lambda worker_id: {
+        "metadata": {"status": "active"},
+        "identity": {"uuid": f"uuid-{worker_id}"},
+        "mandate": {"schedule": {"max_interval": 30, "glide_off": 10}},
+    }
+
+    with patch("shared.workers.schedule.resolve_launch", return_value="continuous"):
+        state = load_worker_schedule_state(intent_repo=repo)
+
+    assert state.thresholds == {"uuid-worker-a": 40, "uuid-worker-b": 40}
+    assert state.active_uuids == frozenset({"uuid-worker-a", "uuid-worker-b"})
+    assert state.on_demand_uuids == frozenset()
+    assert repo.list_workers.call_count == 1
+    assert repo.load_worker.call_count == 2
