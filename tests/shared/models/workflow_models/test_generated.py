@@ -162,3 +162,15 @@ def test_PhaseWorkflowResult():
 
     assert len(failed) == 2
     assert all(p.ok is False for p in failed)
+
+
+from shared.models.workflow_models import PhaseWorkflowResult
+
+
+# ID: 3acea033-ae0a-42ad-a86d-faaee4f9d033
+def test_PhaseWorkflowResult_total_actions():
+    instance = PhaseWorkflowResult(ok=True, phase_results=["a", "b", "c"])
+    assert instance.total_actions == 3
+
+    empty_instance = PhaseWorkflowResult(ok=True, phase_results=[])
+    assert empty_instance.total_actions == 0
