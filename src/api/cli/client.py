@@ -80,7 +80,8 @@ def parse_base_url(base_url: str) -> tuple[str, str | None]:
 class CoreApiClient:
     """Async HTTP client targeting the loopback-bound CORE API.
 
-    OSS CORE runs in trusted-localhost mode — no authentication required.
+    Over TCP the API does not know who is calling and refuses governor acts;
+    over CORE's Unix socket the kernel names the caller (ADR-132 D10).
     Internally a facade over namespace sub-clients (see module docstring).
     Existing flat methods are preserved as delegating shims for
     backwards-compatible call sites.

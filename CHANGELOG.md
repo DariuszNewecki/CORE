@@ -15,6 +15,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   socket and asks once, with one sudo step, to name you as the owner in root-owned `/etc/core/principals.yaml`
   (`mode: solo`). Say no and the rest still installs, with approvals off. Existing installations: stop the API
   (`make stop`, or `./stop.sh`) and re-run the installer. No database migration.
+- **Texts that no longer matched CORE (#1610):** messages after onboarding name `core project scout` (there is no
+  `core-admin project scout`); the pre-commit page and the starter example pin the current release, and the release
+  script keeps them there.
 
 ### Added
 

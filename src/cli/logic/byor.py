@@ -360,7 +360,7 @@ async def initialize_repository(
         target_root / ".intent",
     )
     logger.info(
-        "Next: run `core-admin project scout <target> [--write]` to induce and ratify "
+        "Next: run `core project scout <target> [--write]` to induce and ratify "
         "rules for this repo, then `core-admin code audit --offline --target <target>` "
         "to enforce them."
     )
@@ -464,7 +464,7 @@ async def promote_staged(context: CoreContext, path: Path) -> None:
         target_intent,
     )
     logger.info(
-        "Next: run `core-admin project scout <target> [--write]` to induce and ratify "
+        "Next: run `core project scout <target> [--write]` to induce and ratify "
         "rules for this repo, then `core-admin code audit --offline --target <target>` "
         "to enforce them."
     )

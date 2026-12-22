@@ -58,6 +58,13 @@ PINS: tuple[Pin, ...] = (
     Pin("docs/cold-reviewer.md", rf"\(`@v{V}` above\)"),
     Pin(".gitlab-ci/CORE.gitlab-ci.yml", rf'CORE_RUNTIME_VERSION: "{V}"'),
     Pin(".pre-commit-hooks.yaml", rf"rev: v{V}\b"),
+    Pin("docs/other-ci.md", rf"rev: v{V}\b"),
+    # Mirrored to the public core-audit-demo repository after each release.
+    Pin(
+        "examples/starter-intent/.github/workflows/audit.yml",
+        rf"DariuszNewecki/CORE@v{V}$",
+    ),
+    Pin("examples/starter-intent/DEMO-README.md", rf"DariuszNewecki/CORE@v{V}$"),
     # info.version of the committed OpenAPI contract (ADR-087 D9); the app
     # renders it from the package version, and a test compares the two.
     Pin("docs/reference/openapi.json", rf'^    "version": "{V}",$'),

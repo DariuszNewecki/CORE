@@ -111,15 +111,15 @@ Two orthogonal axes define the security posture:
      groups (secrets, database, constitution, intent, vectors, mind, workers,
      admin) are intentionally withheld from the API — not an omission.
 
-     API = governed subset of CLI, ADR-132's shape — but in this OSS repo,
-     `require_governor`/`require_operator` (src/api/dependencies.py) are
-     explicit no-op pass-throughs: "CORE runs in trusted-localhost mode — no
-     authentication. Multi-tenant UAC (users, orgs, API keys) lives in
-     core-platform [a separate, non-public repo]; core-platform mounts real
-     role guards on top when running in Console mode." There is no JWT, no
-     platform_admin/org_admin role check, anywhere in this codebase — that
-     was intentionally extracted (ADR-124/132 successor, commit 8a97e54e,
-     CHANGELOG [2.9.0]). Do not go looking for it; it isn't here by design.
+     API = governed subset of CLI, ADR-132's shape. `require_governor`
+     (src/api/dependencies.py) is a real gate (ADR-132 D10): it passes only a
+     caller on the API's Unix socket whose kernel-reported uid the root-owned
+     /etc/core/principals.yaml names as governor. TCP carries no identity and
+     always gets 403; a missing or untrustworthy file binds nobody. On a
+     single-account installation that file says `mode: solo`, and the owner's
+     assistant can act as the owner: detected, not prevented (ADR-068 D4).
+     Multi-tenant UAC (users, orgs, API keys, JWT) is not in this repo by
+     design; core-platform adds it.
 
   2. Write-safety (how mutations are made safe)
      Independent of trust tier. Governor trust does not imply correct AI
@@ -132,9 +132,9 @@ the value proposition — there is no capability gating by license tier. The
 operator runs CORE on their infrastructure at whatever cost they choose.
 
 What IS worth raising:
-  • `Depends(require_governor)` present at the wrong routes, or absent where
-    ADR-132's D3/D7 shape says it should be — even though it's a no-op here,
-    its *placement* is the contract core-platform's real guards attach to
+  • `require_governor` absent from a route that performs a governor act, or
+    any way past it: over TCP, by a claim in the request, by an environment
+    variable, or through a file that root does not control
   • Mutation paths that bypass the proposal/sandbox rails
   • Data leakage from governor-only state into user-facing responses
   • Any place a JWT/role check appears to have been re-added locally rather
@@ -142,8 +142,8 @@ What IS worth raising:
 
 What is NOT a finding:
   • "The CLI has no authentication" — correct; it is the operator surface
-  • "`require_governor` doesn't actually check anything" — correct by design;
-    it's a placement-only hook in OSS mode, see above
+  • "TCP callers are not identified" — correct by design; they are refused
+    every governor act, see above
   • "Full functionality is available in an open-source package" — correct by
     design; the operator IS the governor
   • "The runtime makes no licensing checks" — intentional
@@ -301,9 +301,8 @@ STANDING QUESTIONS — answer all of these
 
 6a. Is `Depends(require_governor)` applied consistently across the routes
     that should carry it (per ROUTER_EXPOSURE and ADR-132's D3/D7 shape)?
-    Remember it is a no-op pass-through in this OSS repo by design — the
-    finding to look for is missing/misplaced *placement*, not "it doesn't
-    enforce anything" (it isn't supposed to here). A mutation-verb route on
+    It is enforced here (ADR-132 D10): look for a governor act without it,
+    and for any way past it. A mutation-verb route on
     a user-facing router may legitimately carry no gate if the module
     declares it in a module-level `INTENTIONALLY_UNGATED: dict[str, str]`
     constant with a non-empty rationale (ADR-132 D9) — check the rationale
@@ -385,10 +384,10 @@ In addition to the standing questions, spend extra depth on:
     there silent-failure modes that would let a violation slip through
     without a finding?"
    or
-   "the API's require_governor placement (ADR-132's D3/D7 shape, a no-op
-    hook in this OSS repo) — is it present on every router that should
-    carry it, including secondary APIRouter instances that are not named
-    'router', so core-platform's real guards attach correctly everywhere?"
+   "the API's require_governor placement (ADR-132 D3/D7/D10) — is it
+    present on every route that performs a governor act, including secondary
+    APIRouter instances that are not named 'router', and can anything but the
+    bound account on the Unix socket pass it?"
    or
    "the proposal lifecycle from DRAFT to COMPLETE — is every state
     transition atomic and correctly guarded, and are there execution paths
