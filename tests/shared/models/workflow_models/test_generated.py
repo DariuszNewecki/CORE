@@ -54,3 +54,13 @@ def test_DetailedPlan_get_steps_requiring_code():
     result = plan.get_steps_requiring_code()
 
     assert result == [step_one, step_three]
+
+
+from shared.models.workflow_models import DetailedPlan
+
+
+# ID: cdd62d52-4545-4f86-acfe-3c71ec6b1be7
+def test_DetailedPlan_step_count():
+    plan = object.__new__(DetailedPlan)
+    plan.steps = ["step1", "step2", "step3"]
+    assert plan.step_count == 3
