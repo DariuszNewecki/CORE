@@ -29,3 +29,31 @@ def test_DataclassDict_to_dict():
         "inner": {"x": 1, "y": "a"},
         "values": [1, 2, 3],
     }
+
+
+from dataclasses import field
+
+
+# ID: 173d60a0-1f22-4e5e-aa17-08d52d55534c
+def test_DataclassDict():
+    @dataclass
+    # ID: 9d0b8f17-e9be-4a4a-9674-68d73aa91135
+    class Inner(DataclassDict):
+        value: int
+
+    @dataclass
+    # ID: 81861795-ee33-441c-90b1-10728dded1fb
+    class Outer(DataclassDict):
+        name: str
+        inner: Inner
+        items: list[int] = field(default_factory=list)
+
+    obj = Outer(name="example", inner=Inner(value=42), items=[1, 2, 3])
+    result = obj.to_dict()
+
+    assert result == {
+        "name": "example",
+        "inner": {"value": 42},
+        "items": [1, 2, 3],
+    }
+    assert isinstance(result, dict)
