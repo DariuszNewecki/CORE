@@ -46,15 +46,19 @@ It makes AI output **safe to use** by ensuring that every generated change must
 pass constitutional governance, audit, and authorization before it executes —
 and that every violation is detected, recorded, and resolved.
 
-What CORE governs is **code** against an **intent**. The intent is the
-prescriptive law: the rules in a repository's `.intent/`. The code is the thing
-that must conform. **CORE audits code, and only code** ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md),
-2026-11-12). An engine that judges anything else, such as documents, procedures
-or compliance records, is not part of CORE: it is an external plug-in. The four
-built-in engines that judge documents or records (`grc_judge`,
-`attestation_gate`, `schema_gate`, `publication_gate`) and the commands that use
-them (`core-admin grc gap-analysis`, `core-admin record check`) stay as shipped,
-get no new work, and leave CORE at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+**CORE runs modules.** Modules judge things against written rules, and CORE
+returns the verdict with its reasons. The modules that check code are free and
+come with CORE, because the project was built on them. Any other module plugs in
+the same way ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+
+For code, the written rules are the ones in a repository's `.intent/`, and the
+code is the thing that must conform. A module that judges something else, such
+as documents, procedures or compliance records, brings its own rules and lives
+outside CORE as a [plug-in](write-a-plugin.md). Four engines of that kind still
+ship inside CORE (`grc_judge`, `attestation_gate`, `schema_gate`,
+`publication_gate`). They and the commands that use them (`core-admin grc
+gap-analysis`, `core-admin record check`) stay as shipped, get no new work, and
+leave CORE at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 The constitutional principle at the core of everything:
 
@@ -147,8 +151,8 @@ not a human. Every fix is proposed by the governance system, not generated ad
 hoc. Every execution is authorized by rule, not by convention. Every consequence
 is logged: what changed, from which proposal, authorized by which rule, resolving
 which finding. This is the kind of evidence trail a GxP-class auditor expects
-for the code under governance. Documents and records are outside CORE's scope
-(ADR-175).
+for the code under governance. Judging documents and records is the work of
+plug-ins, not of the modules that come with CORE (ADR-175).
 
 ---
 
@@ -168,9 +172,9 @@ for the code under governance. Documents and records are outside CORE's scope
 phases CORE has reached; this page will name the phase only with evidence a
 reader can open.
 
-**Reach**: code only. CORE does not grow into other artifact types; other
-domains are served by external plug-ins built on CORE's engine contract
-([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md), [ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+**Reach**: the modules that come with CORE check code, and that is what CORE
+governs end-to-end today. Other subjects are reached by plugging in a module,
+not by growing CORE ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md), [ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 The destination is a governor who wakes up, checks the dashboard, and either goes
 about their day, or writes new constitutional law because the system has earned

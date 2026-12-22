@@ -1738,22 +1738,31 @@ catalogs and `inventory.yaml` give none (`tests/body/services/grc/test_catalog_c
 Amended: 2026-12-22, governor (CCC run 14af4a8e) — D8 stays a warning in 4.0, as ADR-178 D4
 says: a partial result that names what is missing, not a refused catalog.
 
-## ADR-175 — CORE's scope is code auditing; other engines are external plug-ins
+## ADR-175 — CORE runs modules; the modules that check code come with it
 
 2026-11-12 · accepted: maintainer decision 2026-11-11  
 **Why.** ADR-173 D15 gave the publication engine's catalog a home inside CORE, next to the
 engine's module. That made CORE the home of an engine that judges records rather than code.  
 **Decision.**
-- **D1 — Scope.** CORE, released under MIT, audits code. An engine that judges anything else
-  is not part of CORE: it is an external plug-in, connected to CORE through the extension
-  manifest (#1339, phase 3).
+- **D1 — CORE runs modules.** Modules judge things against written rules, and CORE returns the
+  verdict with its reasons. The modules that check code are free (MIT) and come with CORE,
+  because the project was built on them. Any other module plugs in the same way (ADR-177):
+  it lives outside CORE, and what it judges is not limited. In this record a module is an
+  engine, with the rules or content it brings.
 - **D2 — What shipped stays as shipped.** The publication engine and its catalog, released in
   3.2.0, stay as they are. CORE gets no further work on them. They move out of CORE at 4.0,
   with the other engines that do not audit code (ADR-178).
 - **D3 — Supersedes ADR-173 D15.**
 
+- **D4 — Open: asking for a judgement from outside.** A plug-in that judges files runs in CORE's
+  normal audit. A plug-in that judges records can be written (ADR-173 D1, ADR-177 D6), but
+  `core-admin record check` leaves at 4.0 and nothing replaces it yet. Nothing is decided or
+  built here; it needs its own decision before 4.0.
+
 Enforced by: not enforced (the move happens at 4.0, ADR-178).  
-Amended: ADR-178 (2026-11-14) — D2: the move happens at 4.0.
+Amended: ADR-178 (2026-11-14) — D2: the move happens at 4.0; 2026-12-22, governor — title, D1
+and D4. D1 said "CORE audits code", which turned the decision about where engines live into a
+limit on what CORE is for. Where engines live is unchanged.
 
 ## ADR-176 — Engine contract: what an engine declares, what CORE guarantees; one registration point
 
@@ -1804,7 +1813,7 @@ for. An engine outside CORE (ADR-175) needs a stated contract before it can be c
   engine-missing finding.
 - **D8 — Catalogs.** ADR-174 D8 reads the known ids from the registry. The ids registered under D4,
   plus the passive aliases, are the ids a catalog may name; there is no second list. A catalog
-  that names an engine that is not installed gets the D8 warning at load (a refusal in 4.0) and
+  that names an engine that is not installed gets the D8 warning at load (in 4.0 too, ADR-174) and
   the engine-missing finding at evaluation.
 - **D9 — Extension manifest (#1339 phase 3).** The manifest becomes a second source for D4 and
   replaces ADR-173 D11 when it lands. Not designed here. Phase 3 must decide on purpose:
@@ -1879,7 +1888,7 @@ engines), `src/body/services/grc/catalog_resolver.py` and `pack_loader.py` (D3, 
 ## ADR-178 — The engines that do not audit code leave CORE at 4.0
 
 2026-11-14 · accepted: maintainer decision 2026-11-14  
-**Why.** ADR-175 D1 limits CORE to code auditing. An inventory of the 18 built-in engines on
+**Why.** ADR-175 D1 keeps only the engines that check code inside CORE. An inventory of the 18 built-in engines on
 main 77ce39e8 found 14 that audit code and 4 that judge documents or records. No rule in
 CORE's own law uses those 4; two commands use them.  
 **Decision.**
@@ -1904,7 +1913,7 @@ Enforced by: not enforced (the move happens at 4.0).
 ## ADR-179 — Positioning: the rulebook an AI agent has to pass before its changes merge
 
 2026-12-05 · accepted: maintainer decision 2026-12-05  
-**Why.** ADR-175 limits CORE to code auditing, but the README still opened on what CORE does
+**Why.** The modules that come with CORE check code (ADR-175), but the README still opened on what CORE does
 inside, not on who it is for and what they get. One positioning, stated once, keeps the
 README, the repository's About text and the research directories saying the same thing.  
 **Decision.**

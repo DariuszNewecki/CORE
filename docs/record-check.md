@@ -1,6 +1,6 @@
 # Check a Record Against a Catalog
 
-> **Leaves CORE at 4.0.** CORE audits code ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)). This command and its engine
+> **Leaves CORE at 4.0.** Only the modules that check code come with CORE ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)). This command and its engine
 > stay as shipped, get no new work, and move to an external plug-in at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 CORE can judge one structured record (a snapshot of a document library, already
