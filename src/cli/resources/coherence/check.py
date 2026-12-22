@@ -16,6 +16,7 @@ from rich.markup import escape
 from body.services.coherence_service import CoherenceService
 from body.services.governance_claims_service import GovernanceClaimsService
 from cli.logic.coherence_coverage import check_class_coverage, coverage_lines
+from cli.logic.coherence_second_look import second_look_summary
 from cli.utils import core_command
 from mind.coherence.checker import CoherenceChecker
 from shared.config import settings
@@ -103,6 +104,11 @@ async def check_command(
         f"[green]Inputs:[/green] {checked} checked, {skipped} skipped "
         f"· [bold]Candidates:[/bold] {candidates} produced"
     )
+
+    summary = second_look_summary(manifest)
+    if summary:
+        console.print(f"[bold]{escape(summary)}[/bold]")
+        console.print("Both lists, with reasons: `core-admin coherence report`")
 
     coverage = check_class_coverage(manifest)
     style = "yellow" if coverage.partial else "green"

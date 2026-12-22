@@ -1,0 +1,36 @@
+# src/shared/_prompts/coherence_second_look/model.yaml
+# PromptModel manifest for the second look of the Constitutional Coherence Checker.
+# Governing ADR: .specs/DECISIONS.md (ADR-067, governor decision 2026-12-22)
+
+id: prompt.coherence_second_look
+version: "1.0.0"
+role: ConstitutionalCoherenceAnalyst
+description: >
+  Settles one suspicion of the Constitutional Coherence Checker against the
+  full texts: false alarm, real or unsure, with quoted evidence. The quotes are
+  checked against the texts without an LLM (mind.coherence.second_look).
+
+model:
+  preference: local
+  temperature: 0.1
+  max_tokens: 1500
+
+input:
+  required:
+    - check
+    - claim
+    - rationale
+    - documents_text
+    - reading
+
+output:
+  format: json
+  max_length: 8000
+  must_contain:
+    - "verdict"
+
+adr_anchor: "ADR-067"
+
+success_criteria: >
+  Output is one JSON object with verdict (false_alarm, real or unsure), reason,
+  quotes (copied word for word), suggested_fix and needs_decision.

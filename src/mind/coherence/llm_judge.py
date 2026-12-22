@@ -205,4 +205,5 @@ async def judge_contradiction_pair(
         documents=[source_a, source_b],
         claim=claim,
         rationale=rationale,
+        excerpts=(text_a, text_b),
     )

@@ -20,8 +20,12 @@ governed_prompts:
     rationale: Reflexive repair strategy constrained by the constitutional envelope; CoderAgent context wiring per ADR-025.
 
   - name: constitutional_coherence_analyst
-    anchors: ["ADR-027"]
+    anchors: ["ADR-067"]
     rationale: CCC coherence checking; must reflect live coherence ruleset. No verdicts, candidates only.
+
+  - name: coherence_second_look
+    anchors: ["ADR-067"]
+    rationale: CCC second look; settles each candidate against the full texts. Advice for the governor's triage, with quotes that are verified without an LLM; it dismisses nothing.
 
   - name: violation_remediator
     anchors: ["ADR-134:D8"]

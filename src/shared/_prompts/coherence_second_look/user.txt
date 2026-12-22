@@ -1,0 +1,13 @@
+Check that raised the suspicion: {check}
+
+Suspicion: {claim}
+
+Why it was suspected: {rationale}
+
+Full texts:
+
+{documents_text}
+
+{reading}
+
+Is the suspicion true? Answer with one JSON object per your instructions.
