@@ -76,3 +76,21 @@ def test_StatusReport_is_current() -> None:
 
     assert isinstance(result, bool)
     assert result is True
+
+
+
+
+# ID: 70ef422b-8582-4188-a334-a6695a50f6c0
+def test_StatusReport():
+    report = StatusReport(
+        is_connected=True,
+        db_version="15.3",
+        applied_migrations={"0001", "0002"},
+        pending_migrations=[],
+    )
+    assert report.is_current is True
+    assert report.is_connected is True
+    assert report.ledger_present is True
+    assert report.schema_present is True
+    assert report.probe_failures == []
+    assert report.pending_migrations == []
