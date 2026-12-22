@@ -206,7 +206,6 @@ def test_systemctl_service_user():
                 assert result == "coresvc"
 
 
-
 from shared.utils.subprocess_utils import run_direct_command
 
 
@@ -244,3 +243,39 @@ def test_run_direct_command():
     assert result.returncode == 0
     assert result.stdout == "ok\n"
     assert result.stderr == ""
+
+
+
+from shared.utils.subprocess_utils import run_poetry_command
+
+
+# ID: d5237e95-5fe6-4742-afb7-25f313eac06d
+def test_run_poetry_command():
+    fake_result = MagicMock()
+    fake_result.stdout = "ok output\n"
+    fake_result.stderr = ""
+    fake_result.returncode = 0
+
+    with (
+        patch(
+            "shared.utils.subprocess_utils.shutil.which", return_value="/usr/bin/poetry"
+        ),
+        patch(
+            "shared.utils.subprocess_utils.subprocess.run", return_value=fake_result
+        ) as mock_run,
+    ):
+        result = run_poetry_command(
+            description="Running a test command",
+            command=["ruff", "check", "."],
+        )
+
+    mock_run.assert_called_once_with(
+        ["/usr/bin/poetry", "run", "ruff", "check", "."],
+        check=False,
+        text=True,
+        capture_output=True,
+        cwd=None,
+    )
+    assert result.stdout == "ok output\n"
+    assert result.stderr == ""
+    assert result.returncode == 0
