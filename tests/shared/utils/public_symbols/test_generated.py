@@ -64,3 +64,24 @@ from shared.utils.public_symbols import leaf_name_counts
 def test_leaf_name_counts():
     names = ["pkg.module.Foo", "pkg.other.Foo", "pkg.module.Bar"]
     assert leaf_name_counts(names) == {"foo": 2, "bar": 1}
+
+
+from shared.utils.public_symbols import symbol_is_tested
+
+
+# ID: 0ea8d664-5abe-4c8b-a8de-af6e9f2ce6d4
+def test_symbol_is_tested():
+    # Direct match on a simple function name
+    assert symbol_is_tested("my_func", {"myfunc"}, {"myfunc": 1}) is True
+
+    # Method covered by fully-qualified normalized key
+    assert symbol_is_tested("Class.method", {"classmethod"}, {"method": 1}) is True
+
+    # Method covered by unique bare method name (leaf count == 1)
+    assert symbol_is_tested("Class.method", {"method"}, {"method": 1}) is True
+
+    # Ambiguous bare method name (leaf count > 1) is not credited
+    assert symbol_is_tested("Class.method", {"method"}, {"method": 2}) is False
+
+    # Uncovered symbol returns False
+    assert symbol_is_tested("other", set(), {"other": 1}) is False
