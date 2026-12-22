@@ -41,6 +41,7 @@ class _GitHub:
             _merge(M3, 13),
         ]
         self.ci = {M1: "success", M2: "success", M3: "success"}
+        self.more_runs: dict[str, list[dict]] = {}
         # A path, or GitHub's own entry (a rename carries previous_filename).
         self.files: dict[int, list] = {
             11: ["infra/core-deploy", "tests/infra/test_core_deploy.py"],
@@ -68,7 +69,9 @@ class _GitHub:
             conclusion = self.ci[sha]
             status = "in_progress" if conclusion is None else "completed"
             run = {"id": 1, "name": "ci", "status": status, "conclusion": conclusion}
-            return httpx.Response(200, json={"check_runs": [run]})
+            return httpx.Response(
+                200, json={"check_runs": [run, *self.more_runs.get(sha, [])]}
+            )
         if path.startswith("pulls/") and path.endswith("/files?per_page=100"):
             number = int(path.split("/")[1])
             return httpx.Response(
@@ -159,6 +162,31 @@ async def test_a_newer_merge_without_green_ci_is_skipped_and_named() -> None:
     assert [c.number for c in proposal.changes] == [11]
     assert proposal.skipped == [M3, M2]
     assert f"`{M3[:12]}`" in proposal.body()
+
+
+def _extra(name: str, app: int = 15368) -> dict:
+    return {
+        "id": 2,
+        "name": name,
+        "app": {"id": app},
+        "status": "completed",
+        "conclusion": "failure",
+    }
+
+
+async def test_a_failed_dependabot_update_attempt_does_not_hide_a_commit() -> None:
+    # 2026-12-22: Dependabot's own update job failed on main's newest commit,
+    # and the 06:00 run said there was nothing to promote.
+    fake = _GitHub()
+    fake.more_runs[M3] = [_extra("Dependabot")]
+    assert (await _build(fake)).candidate == M3
+
+
+async def test_other_failed_checks_and_another_apps_dependabot_still_count() -> None:
+    for run in (_extra("Analyze (python)"), _extra("Dependabot", app=99)):
+        fake = _GitHub()
+        fake.more_runs[M3] = [run]
+        assert (await _build(fake)).candidate == M2
 
 
 async def test_nothing_new_or_nothing_green_proposes_nothing() -> None:

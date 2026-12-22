@@ -332,6 +332,13 @@ def test_a_failed_check_rerun_green_counts_as_green(world) -> None:
     assert _tick(world)["last"]["result"] == "live"
 
 
+def test_a_failed_dependabot_update_attempt_is_not_red(world) -> None:
+    # Same rule as the promotion that proposed the commit (2026-12-22).
+    host, _ = world
+    host.runs = [_run(1, "tests", "success"), _run(2, "Dependabot", "failure")]
+    assert _tick(world)["last"]["result"] == "live"
+
+
 def test_a_check_rerun_red_after_green_is_red(world) -> None:
     host, _ = world
     host.runs = [_run(1, "tests", "success"), _run(2, "tests", "failure")]
