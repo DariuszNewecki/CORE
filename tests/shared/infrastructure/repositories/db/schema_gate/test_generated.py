@@ -87,7 +87,6 @@ def test_SchemaGateRefusal():
     )
 
 
-
 from shared.infrastructure.repositories.db.schema_gate import SchemaGateVerdict
 
 
@@ -97,3 +96,32 @@ def test_SchemaGateVerdict_refuses():
     verdict.state = "PENDING"
     verdict.refuses = MagicMock(return_value=True)
     assert verdict.refuses() is True
+
+
+from shared.infrastructure.repositories.db.schema_gate import (
+    SchemaGateState,
+)
+
+
+# ID: 13d5bf6f-78ce-4c9b-8c5e-da509aee1444
+def test_SchemaGateVerdict():
+    ready = SchemaGateVerdict(
+        state=SchemaGateState.CURRENT,
+        message="schema is current",
+    )
+
+    assert ready.refuses is False
+    assert ready.message == "schema is current"
+    assert ready.remedy is None
+    assert ready.details == {}
+
+    pending = SchemaGateVerdict(
+        state=SchemaGateState.PENDING,
+        message="migrations pending",
+        remedy="run migrations",
+        details={"count": 3},
+    )
+
+    assert pending.refuses is True
+    assert pending.remedy == "run migrations"
+    assert pending.details == {"count": 3}
