@@ -49,3 +49,19 @@ def test_copy_tree(tmp_path: Path):
     assert (src / "file.txt") in copied_sources
     assert (nested / "nested.txt") in copied_sources
     assert len(copied_sources) == 2
+
+
+
+from shared.path_utils import copy_file
+
+
+# ID: 36af61ae-b8b6-42e3-b20d-d5cc8c656ac3
+def test_copy_file(tmp_path):
+    src = tmp_path / "src.txt"
+    src.write_bytes(b"hello world")
+    dst = tmp_path / "nested" / "dir" / "dst.txt"
+
+    copy_file(src, dst)
+
+    assert dst.exists()
+    assert dst.read_bytes() == b"hello world"
