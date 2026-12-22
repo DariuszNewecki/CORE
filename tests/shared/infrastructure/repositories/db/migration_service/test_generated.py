@@ -256,3 +256,29 @@ def test_LedgerInspection_empty_ledger_on_populated_schema() -> None:
     result = inspection.empty_ledger_on_populated_schema
 
     assert result is True
+
+
+
+
+# ID: 45372e2f-40f3-4c4c-a68d-866a61d51b13
+def test_LedgerInspection():
+    inspection = LedgerInspection(
+        ledger_present=True,
+        schema_present=True,
+        applied=set(),
+        pending=["001_init"],
+        probe_failures=[],
+        baseline_suggestion=None,
+    )
+
+    assert inspection.empty_ledger_on_populated_schema is True
+
+    populated = LedgerInspection(
+        ledger_present=True,
+        schema_present=True,
+        applied={"001_init"},
+        pending=[],
+        probe_failures=[],
+        baseline_suggestion=None,
+    )
+    assert populated.empty_ledger_on_populated_schema is False
