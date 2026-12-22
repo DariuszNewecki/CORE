@@ -203,12 +203,6 @@ class PathResolver:
         return self.workflows_dir / "canary"
 
     @property
-    # ID: a665cb45-3f2d-42d2-ac93-4156468d007f
-    def morgue_dir(self) -> Path:
-        """Directory for quarantined/failed artifacts."""
-        return self.workflows_dir / "morgue"
-
-    @property
     # ID: 5c680e81-7027-4d4b-b6b2-57b1769c53c2
     def prompts_dir(self) -> Path:
         """This repository's prompt root.
