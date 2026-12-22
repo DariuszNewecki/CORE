@@ -117,3 +117,52 @@ def test_TestGenArtifactStore_write_prompt():
     expected_path = "/sessions/s1/sym_prompt.txt"
     assert result == expected_path
     mock_fh.write.assert_called_once_with(expected_path, "hello prompt")
+
+
+
+
+
+# ID: c3fbf985-a26d-4e3d-afb1-1f133e6e8165
+def test_TestGenArtifactStore():
+    file_handler = MagicMock()
+    store = TestGenArtifactStore(file_handler)
+
+    prompt_path = store.write_prompt("/tmp/session", "my_symbol", "hello prompt")
+    assert prompt_path == "/tmp/session/my_symbol_prompt.txt"
+    file_handler.write.assert_called_with(
+        "/tmp/session/my_symbol_prompt.txt", "hello prompt"
+    )
+
+    response_path = store.write_response("/tmp/session", "my_symbol", "hello response")
+    assert response_path == "/tmp/session/my_symbol_response.txt"
+    file_handler.write.assert_called_with(
+        "/tmp/session/my_symbol_response.txt", "hello response"
+    )
+
+    normalized_path = store.write_normalized(
+        "/tmp/session", "my_symbol", "x = 1", "ruff"
+    )
+    assert normalized_path == "/tmp/session/my_symbol_normalized.py"
+    file_handler.write.assert_called_with(
+        "/tmp/session/my_symbol_normalized.py", "# Normalization: ruff\nx = 1"
+    )
+
+    generated_path = store.write_generated("/tmp/session", "my_symbol", "def f(): pass")
+    assert generated_path == "/tmp/session/my_symbol_generated.py"
+    file_handler.write.assert_called_with(
+        "/tmp/session/my_symbol_generated.py", "def f(): pass"
+    )
+
+    validation_path = store.write_validation(
+        "/tmp/session", "my_symbol", True, "", "ruff"
+    )
+    assert validation_path == "/tmp/session/my_symbol_validation.json"
+    assert (
+        file_handler.write.call_args[0][0] == "/tmp/session/my_symbol_validation.json"
+    )
+    assert '"validation_passed": true' in file_handler.write.call_args[0][1]
+
+    sandbox_path = store.write_sandbox("/tmp/session", "my_symbol", False, "boom")
+    assert sandbox_path == "/tmp/session/my_symbol_sandbox.json"
+    assert file_handler.write.call_args[0][0] == "/tmp/session/my_symbol_sandbox.json"
+    assert '"passed": false' in file_handler.write.call_args[0][1]
