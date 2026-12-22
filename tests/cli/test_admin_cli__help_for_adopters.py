@@ -6,7 +6,11 @@ ones that need PostgreSQL, Qdrant or the API.
 
 Proof run 12 (#1517, gap 4): the fix covered only the top-level group help;
 `core-admin code audit --help` still showed "F-10.1b", "ADR-085" and "#688".
-Every command's help and every option's help is checked now."""
+Every command's help and every option's help is checked now.
+
+Proof run 13 (#1595): the walk skipped the help of nested groups, so
+`core-admin coherence seed --help` still cited an ADR. Groups at every level
+are checked now."""
 
 from __future__ import annotations
 
@@ -24,21 +28,21 @@ OFFLINE_GROUPS = {"project", "code", "law", "decisions", "mcp"}
 
 
 def _command_help_texts() -> dict[str, str]:
-    """Each command's help and each of its options' help, keyed by
-    'group command [option]'."""
+    """Each group's and command's help and each command's options' help,
+    keyed by 'group command [option]'."""
     root = typer.main.get_command(admin_cli.app)
     ctx = click.Context(root)
     texts: dict[str, str] = {}
 
     def walk(cmd: Any, path: list[str]) -> None:
+        key = " ".join(path)
+        texts[key] = cmd.help or ""
         if hasattr(cmd, "list_commands"):  # Typer's groups are not click.Group
             for name in cmd.list_commands(ctx):
                 sub = cmd.get_command(ctx, name)
                 if sub is not None:
                     walk(sub, [*path, name])
             return
-        key = " ".join(path)
-        texts[key] = cmd.help or ""
         for param in cmd.params:
             texts[f"{key} [{param.name}]"] = getattr(param, "help", None) or ""
 
