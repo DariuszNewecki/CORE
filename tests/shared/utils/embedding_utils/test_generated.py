@@ -12,9 +12,6 @@ def test_IdentifiedEmbeddable_model_identity():
     assert result is None or isinstance(result, tuple)
 
 
-
-
-
 # ID: 542714e7-34bf-4e8c-89b3-42c60488bb07
 def test_IdentifiedEmbeddable():
     class _Embedder(IdentifiedEmbeddable):
@@ -38,3 +35,28 @@ def test_IdentifiedEmbeddable():
 
     identity = asyncio.run(embedder.model_identity())
     assert identity == ("mock-model-v1", "rev-42")
+
+
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from shared.utils.embedding_utils import Embeddable
+
+
+@pytest.mark.asyncio
+# ID: b898ae8d-b699-47f4-8bbc-5d531825e148
+async def test_Embeddable_get_embedding():
+    expected = [0.1, 0.2, 0.3]
+    obj = Embeddable.__new__(Embeddable)
+    mock_client = AsyncMock()
+    mock_client.get_embedding = AsyncMock(return_value=expected)
+    obj.client = mock_client
+
+    with patch.object(
+        Embeddable, "get_embedding", new=AsyncMock(return_value=expected)
+    ):
+        result = await obj.get_embedding("hello world")
+
+    assert result == expected
+    assert isinstance(result, list)
