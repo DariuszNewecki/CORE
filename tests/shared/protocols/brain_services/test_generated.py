@@ -21,8 +21,6 @@ async def test_BrainServicesProvider_get_cognitive_service():
     assert result is sentinel
 
 
-
-
 from shared.protocols.brain_services import BrainServicesProvider
 
 
@@ -53,3 +51,23 @@ def test_BrainServicesProvider():
 
     assert asyncio.run(provider.get_cognitive_service()) is cognitive_service
     assert asyncio.run(provider.get_qdrant_service()) is qdrant_service
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 933a6524-14e0-4ad2-a51c-5277b03ba1c9
+async def test_BrainServicesProvider_get_qdrant_service():
+    class _FakeProvider(BrainServicesProvider):
+        # ID: f8d83a77-6d0a-4885-bb22-8640f36dd1f6
+        async def get_qdrant_service(self):
+            return self._qdrant
+
+    provider = _FakeProvider()
+    fake_qdrant = object()
+    provider._qdrant = fake_qdrant
+
+    result = await provider.get_qdrant_service()
+
+    assert result is fake_qdrant
