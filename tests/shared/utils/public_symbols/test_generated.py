@@ -55,3 +55,12 @@ def test_has_untested_public_symbols(tmp_path: Path):
     mock_extract.assert_called_once_with(source_path)
     mock_tested.assert_called_once_with(test_path)
     mock_is_tested.assert_called_once()
+
+
+from shared.utils.public_symbols import leaf_name_counts
+
+
+# ID: 06b07d25-8d0f-42b5-8f9f-9514d9b1512c
+def test_leaf_name_counts():
+    names = ["pkg.module.Foo", "pkg.other.Foo", "pkg.module.Bar"]
+    assert leaf_name_counts(names) == {"foo": 2, "bar": 1}
