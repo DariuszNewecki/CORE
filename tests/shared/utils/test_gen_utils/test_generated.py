@@ -74,7 +74,6 @@ def test_extract_referenced_module_constants():
     assert result == "_ARTIFACT_TYPE = 'python'"
 
 
-
 from shared.utils.test_gen_utils import extract_constructor_signature
 
 
@@ -97,3 +96,20 @@ def test_extract_constructor_signature(tmp_path: Path):
     assert "def __init__(self, core_context):" in result
     assert "self.core_context = core_context" in result
     assert "def run" not in result
+
+
+
+from shared.utils.test_gen_utils import extract_symbol_code
+
+
+# ID: b6e5fb2c-5073-4944-8a53-af2ff97b2d68
+def test_extract_symbol_code(tmp_path: Path):
+    src = "def foo():\n    return 42\n"
+    source_file = tmp_path / "sample.py"
+    source_file.write_text(src, encoding="utf-8")
+
+    result = extract_symbol_code(source_file, "foo")
+
+    assert result is not None
+    assert "def foo():" in result
+    assert "return 42" in result
