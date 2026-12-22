@@ -127,3 +127,39 @@ def test_adopt_baseline():
     assert report.write is False
     assert report.to_record == ["m0", "m1"]
     assert report.recorded == []
+
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.migration_service import migrate_db
+
+
+@pytest.mark.asyncio
+# ID: c683ccae-4068-41e0-945b-20fe301290b1
+async def test_migrate_db() -> None:
+    assets = MagicMock()
+    assets.root = "/tmp/migrations"
+    manifest = MagicMock()
+
+    inspection = MagicMock()
+    inspection.pending = []
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.migration_service._resolve_assets_or_raise",
+            return_value=assets,
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service._load_manifest_or_raise",
+            return_value=manifest,
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.inspect_ledger",
+            new=AsyncMock(return_value=inspection),
+        ),
+    ):
+        result = await migrate_db(write=False, session_factory=AsyncMock())
+
+    assert result.pending_before == []
+    assert result.write is False
