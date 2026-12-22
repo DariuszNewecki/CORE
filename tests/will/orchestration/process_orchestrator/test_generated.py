@@ -57,3 +57,42 @@ async def test_ProcessOrchestrator_run_adaptive():
 
 
 import pytest
+
+
+# ID: a6f34bd0-ccc4-47ab-8309-7228edf4d6f8
+def test_ProcessOrchestrator():
+    import asyncio
+
+    orchestrator = ProcessOrchestrator()
+    assert orchestrator.session_state == {}
+    assert orchestrator.execution_history == []
+    assert orchestrator.repo_root is None
+
+    result_obj = MagicMock()
+    result_obj.ok = True
+    result_obj.confidence = 0.9
+    result_obj.data = {"files": ["a.py"]}
+    result_obj.metadata = {"analyst": "stable"}
+    result_obj.next_suggested = None
+
+    component = MagicMock()
+    component.component_id = "file_analyzer"
+    component.execute = AsyncMock(return_value=result_obj)
+
+    result = asyncio.run(
+        orchestrator.run_adaptive(
+            initial_component=component,
+            initial_inputs={"file_path": "a.py"},
+            max_steps=3,
+            confidence_threshold=0.5,
+        )
+    )
+
+    assert result is result_obj
+    assert orchestrator.execution_history == [result_obj]
+    assert orchestrator.session_state == {"analyst": "stable"}
+    component.execute.assert_awaited_once()
+
+    orchestrator.reset()
+    assert orchestrator.session_state == {}
+    assert orchestrator.execution_history == []
