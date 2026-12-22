@@ -9,11 +9,16 @@ against. Its contract is published as an OpenAPI document.
 | Served live by a running CORE | `GET /v1/openapi.json`, browsable at `/docs` |
 | Base URL | `http://127.0.0.1:8000` by default; clients read `CORE_API_URL` |
 
-!!! danger "No authentication"
-    The open-source API runs in trusted-localhost mode: it binds to loopback and accepts
-    every request. Routes marked governor-only are not protected by any credential.
-    Anyone who can reach the API can approve and execute proposals. Keep it on
-    `127.0.0.1`.
+!!! danger "No identity over TCP"
+    The API binds to loopback. A TCP caller is not identified: it can read CORE's state and
+    use the open routes, and gets 403 on every governor act (approving, rejecting or running
+    a proposal, onboarding a repository). Keep the port on `127.0.0.1`.
+
+    Governor acts are accepted only on CORE's Unix socket, where the kernel says which
+    account is calling, and only from the account named in root-owned
+    `/etc/core/principals.yaml`. Set
+    `CORE_API_URL=unix://<absolute path of the socket>`; see
+    [Turn on your approvals](../getting-started.md#turn-on-your-approvals).
 
 ## What is in the contract
 

@@ -194,7 +194,7 @@ def _never_mutates(calls: list[str]) -> bool:
 
 def _no_service_started(out: str, calls: list[str]) -> bool:
     started = (
-        any(("uvicorn" in c) or ("daemon start" in c) for c in calls)
+        any(("api.serve" in c) or ("daemon start" in c) for c in calls)
         or "CORE is installed and running" in out
         or "CORE is ready" in out
     )

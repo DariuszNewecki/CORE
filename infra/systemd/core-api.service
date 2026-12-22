@@ -10,7 +10,11 @@ Type=simple
 WorkingDirectory=/opt/dev/CORE
 Environment="PATH=/opt/dev/CORE/.venv/bin:/usr/local/bin:/usr/bin:/bin"
 Environment="VIRTUAL_ENV=/opt/dev/CORE/.venv"
-ExecStart=/opt/dev/CORE/.venv/bin/uvicorn api.main:app \
+# A socket left by a crash would make api.serve refuse to start.
+ExecStartPre=/bin/mkdir -p /opt/dev/CORE/var/run
+ExecStartPre=/bin/rm -f /opt/dev/CORE/var/run/core-api.sock
+ExecStart=/opt/dev/CORE/.venv/bin/python -m api.serve \
+    --uds /opt/dev/CORE/var/run/core-api.sock \
     --host 127.0.0.1 \
     --port 8000 \
     --log-level info
