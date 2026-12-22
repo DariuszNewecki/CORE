@@ -29,3 +29,28 @@ def test_extract_python_code_from_response():
     assert "def test_example():" in result
     assert result.startswith("def test_example():")
     mock_normalize.assert_called_once()
+
+
+from shared.utils.parsing import parse_write_blocks
+
+
+# ID: 10e6696c-1e51-4a73-b925-13137ba8398b
+def test_parse_write_blocks():
+    text = (
+        "some preamble\n"
+        "[[write:src/app.py]]\n"
+        "print('hello')\n"
+        "[[/write]]\n"
+        "more text\n"
+        "[[write:README.md]]\n"
+        "# Title\n"
+        "Body text\n"
+        "[[/write]]\n"
+    )
+
+    result = parse_write_blocks(text)
+
+    assert result == {
+        "src/app.py": "print('hello')",
+        "README.md": "# Title\nBody text",
+    }
