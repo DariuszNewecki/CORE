@@ -22,6 +22,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from body.services.validated_candidate_service import build_validated_candidate
+from shared.infrastructure.principal_binding import SOLO, PrincipalBinding
 from shared.models.validated_remediation_candidate import (
     CandidateConstructionError,
     ValidatedRemediationCandidate,
@@ -61,6 +62,7 @@ def _row(
     validation_results: dict[str, bool] | None = None,
     finding_rules: list[str] | None = None,
     subject_files: list[str] | None = None,
+    **extra: str,
 ) -> dict:
     return {
         "fix_id": fix_id,
@@ -68,6 +70,7 @@ def _row(
         "result": {
             "ok": ok,
             "data": {
+                **extra,
                 "patch_sha256": patch_sha256,
                 "production_set": (
                     production_set if production_set is not None else ["src/x.py"]
@@ -90,6 +93,32 @@ def _row(
             },
         },
     }
+
+
+@pytest.mark.parametrize("solo", [True, False])
+async def test_a_run_checked_under_the_owners_account_counts_only_in_solo_mode(
+    solo: bool,
+):
+    """#1609: re-read from the host at submission, never trusted from the run."""
+    binding = PrincipalBinding(mode=SOLO) if solo else PrincipalBinding()
+    row = _row(isolation="local", isolation_note="ran as the owner")
+    build = {
+        "finding_ids": ["f-1"],
+        "rule_ids": ["r"],
+        "patch": _PATCH,
+        "validation_run_id": "run-1",
+    }
+    with (
+        _patch_session(row),
+        patch("body.sandbox.evidence.load_principal_binding", lambda: binding),
+    ):
+        if solo:
+            candidate = await build_validated_candidate(**build)
+            assert candidate.isolation == "local"
+            assert candidate.isolation_note == "ran as the owner"
+        else:
+            with pytest.raises(CandidateConstructionError, match="isolation 'local'"):
+                await build_validated_candidate(**build)
 
 
 async def test_raises_on_unknown_run():

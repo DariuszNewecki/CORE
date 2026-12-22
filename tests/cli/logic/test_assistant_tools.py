@@ -208,6 +208,54 @@ def _fake_api(run_status: str = "completed", ok: bool = True):
     return calls, _request
 
 
+@pytest.fixture
+def two_hosts(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """Real sockets where a server's producers and a normal install find CORE."""
+    import socket
+
+    from cli.logic import assistant_tools as tools
+
+    monkeypatch.delenv("CORE_API_URL", raising=False)
+    monkeypatch.chdir(tmp_path)  # a short path to bind (AF_UNIX limit)
+    producer = tmp_path / "producer.sock"
+    monkeypatch.setattr(tools, "_PRODUCER_SOCKET", producer)
+    (tmp_path / "checkout" / "var" / "run").mkdir(parents=True)
+    checkout = tmp_path / "checkout" / "var" / "run" / "core-api.sock"
+    open_socks = []
+
+    def listen(path: Path) -> None:
+        sock = socket.socket(socket.AF_UNIX)
+        sock.bind(str(path.relative_to(tmp_path)))
+        open_socks.append(sock)
+
+    yield tmp_path / "checkout", producer, checkout, listen
+    for sock in open_socks:
+        sock.close()
+
+
+def test_one_connection_file_finds_core_on_either_host(
+    two_hosts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """#1609: the committed .mcp.json named the server's socket, so on a normal
+    install every call that needs CORE failed."""
+    from cli.logic.assistant_tools import _client
+
+    root, producer, checkout, listen = two_hosts
+    assert _client(root).socket_path is None
+    listen(checkout)
+    assert _client(root).socket_path == str(checkout.resolve())
+    listen(producer)
+    assert _client(root).socket_path == str(producer)
+    monkeypatch.setenv("CORE_API_URL", "unix:///elsewhere.sock")
+    assert _client(root).socket_path == "/elsewhere.sock"
+
+
+def test_the_committed_connection_names_no_host() -> None:
+    root = Path(__file__).resolve().parents[3]
+    server = json.loads((root / ".mcp.json").read_text())["mcpServers"]["core"]
+    assert server["args"] == ["mcp", "run"] and not server.get("env")
+
+
 _SUBMIT_ARGS = {
     "patch": "diff",
     "validation_run_id": "r1",

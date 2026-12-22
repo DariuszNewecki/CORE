@@ -77,6 +77,9 @@ class ValidatedRemediationCandidate:
             backs.
         rule_ids: The rule ID(s) those findings fired on.
         created_at: When this candidate was constructed.
+        isolation: How the audit ran the candidate's own code (``service`` or
+            ``local``), or None when it ran none.
+        isolation_note: What the approver must be told about that, or None.
     """
 
     candidate_id: str
@@ -90,6 +93,8 @@ class ValidatedRemediationCandidate:
     rule_ids: list[str]
     created_at: datetime
     _construction_token: object = field(repr=False, compare=False)
+    isolation: str | None = None
+    isolation_note: str | None = None
 
     def __post_init__(self) -> None:
         if self._construction_token is not _CONSTRUCTOR_TOKEN:

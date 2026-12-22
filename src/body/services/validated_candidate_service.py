@@ -25,6 +25,7 @@ from uuid import uuid4
 
 from sqlalchemy import text
 
+from body.sandbox.evidence import evidence_problem
 from body.services.service_registry import service_registry
 from shared.logger import getLogger
 from shared.models.validated_remediation_candidate import (
@@ -133,6 +134,13 @@ async def build_validated_candidate(
             "validated_base_sha; cannot bind approval to a base commit."
         )
 
+    # Checked again here, not trusted from the run: the host may have left
+    # solo mode since (#1609).
+    isolation = data.get("isolation")
+    problem = evidence_problem(isolation) if isolation else None
+    if problem is not None:
+        raise CandidateConstructionError(f"Run {validation_run_id}: {problem}.")
+
     run_is_general = data.get("validation_mode") == "general"
     if general and not run_is_general:
         raise CandidateConstructionError(
@@ -187,4 +195,6 @@ async def build_validated_candidate(
         rule_ids=list(rule_ids),
         created_at=datetime.now(UTC),
         _construction_token=_CONSTRUCTOR_TOKEN,
+        isolation=isolation,
+        isolation_note=data.get("isolation_note"),
     )

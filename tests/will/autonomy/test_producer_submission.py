@@ -17,6 +17,7 @@ import pytest
 # body.atomic must finish loading before will.autonomy.proposal (registry
 # import order; see test_proposal_check_submission).
 import body.atomic  # noqa: F401
+from shared.infrastructure.principal_binding import SOLO, PrincipalBinding
 from shared.models.validated_remediation_candidate import CandidateConstructionError
 from will.autonomy.producer_submission import (
     ProducerSubmissionError,
@@ -126,3 +127,30 @@ async def test_malformed_provenance_is_refused_before_anything_is_read() -> None
 async def test_a_finding_scoped_validation_run_does_not_qualify() -> None:
     with pytest.raises(CandidateConstructionError, match="finding-scoped"):
         await _submit(_run_row(mode="finding"))
+
+
+async def test_the_approver_sees_that_the_code_ran_as_the_owner() -> None:
+    """#1609: on the submission's answer, the proposal, and the risk factors
+    that `core proposals show` and `approve` print."""
+    row = _run_row()
+    row["result"]["data"] |= {"isolation": "local", "isolation_note": "ran as owner"}
+    with patch(
+        "body.sandbox.evidence.load_principal_binding",
+        lambda: PrincipalBinding(mode=SOLO),
+    ):
+        result, created, _ = await _submit(row)
+    proposal = created.await_args.args[0]
+    assert result["isolation_note"] == "ran as owner"
+    assert proposal.constitutional_constraints["isolation"] == "local"
+    assert "ran as owner" in proposal.to_dict()["risk"]["risk_factors"]
+    assert proposal.approval_required is True
+
+
+async def test_a_run_inside_the_sandbox_service_adds_no_remark() -> None:
+    row = _run_row()
+    row["result"]["data"] |= {"isolation": "service", "isolation_note": None}
+    result, created, _ = await _submit(row)
+    constraints = created.await_args.args[0].constitutional_constraints
+    assert result["isolation_note"] is None
+    assert constraints["isolation"] == "service"
+    assert "isolation_note" not in constraints

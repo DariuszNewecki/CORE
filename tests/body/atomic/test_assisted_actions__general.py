@@ -93,7 +93,7 @@ async def _validate(
 ) -> tuple[Any, AsyncMock, MagicMock]:
     fn = action_assisted_validate_diff.__wrapped__
     run_tests = AsyncMock(return_value=MagicMock(ok=tests_ok))
-    full_audit = AsyncMock(return_value=audit)
+    full_audit = AsyncMock(return_value=(*audit, "service"))
     with (
         patch("body.atomic.assisted_actions._run_full_audit", full_audit),
         patch("body.sandbox.repo_tests.run_tests", run_tests),

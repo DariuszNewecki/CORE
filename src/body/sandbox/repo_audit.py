@@ -10,10 +10,11 @@ must not run as the services account: it would read what ``core`` reads
 is a sandbox job (``kind: audit``), run like every other piece of repository
 code (ADR-132 D10.10).
 
-Fail closed: outside ``service`` mode the audit is not started at all
-(``local`` mode would run candidate code as the caller); an audit that did
-not run, failed, or reports another isolation yields no result, only the
-reason, and the caller never reads that as a pass.
+Fail closed: where the mode's isolation is not evidence on this host
+(``body.sandbox.evidence``: ``local`` counts only in solo mode), the audit is
+not started at all; an audit that did not run, failed, or reports such an
+isolation yields no result, only the reason, and the caller never reads that
+as a pass.
 
 CONSTITUTIONAL ALIGNMENT:
 - Body: executes only through the sandbox client.
@@ -26,13 +27,12 @@ from pathlib import Path
 from typing import Any
 
 from body.sandbox.client import SandboxRequest, run_repo_code
+from body.sandbox.evidence import evidence_problem
 from body.sandbox.models import SandboxResult
 from body.sandbox.repo_tests import repo_include, sandbox_mode
 from shared.infrastructure.intent.law_roots import intent_root_for, specs_root_for
 
 
-# The only isolation under which candidate code's audit result is evidence.
-REQUIRED_ISOLATION = "service"
 AUDIT_TIMEOUT_SEC = 540
 
 
@@ -53,12 +53,9 @@ async def run_audit_in_sandbox(
     from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 
     mode = sandbox_mode()
-    if mode != REQUIRED_ISOLATION:
-        return SandboxResult.not_run(
-            mode,
-            f"the audit runs candidate code and is started only in "
-            f"{REQUIRED_ISOLATION!r} sandbox mode (CORE_SANDBOX_MODE={mode!r})",
-        )
+    problem = evidence_problem(mode)
+    if problem is not None:
+        return SandboxResult.not_run(mode, f"the audit was not started: {problem}")
     bound = Path(BootstrapRegistry.get_repo_path())
     tree = Path(tree)
     law = tuple(
@@ -81,14 +78,11 @@ async def run_audit_in_sandbox(
 
 # ID: 7a9e4f35-c644-4664-ab42-87fa61ce7d74
 def isolated_audit(result: SandboxResult) -> tuple[dict[str, Any] | None, str | None]:
-    """(the audit's result, None) when it ran to the end inside the sandbox
-    service; otherwise (None, why it is not evidence)."""
-    if result.isolation != REQUIRED_ISOLATION:
-        return None, (
-            f"the audit ran with isolation {result.isolation!r}, not "
-            f"{REQUIRED_ISOLATION!r}: candidate code ran without the sandbox "
-            "service's walls, so its result is not evidence (F1)"
-        )
+    """(the audit's result, None) when it ran to the end under an isolation
+    that is evidence on this host; otherwise (None, why it is not)."""
+    problem = evidence_problem(result.isolation)
+    if problem is not None:
+        return None, problem
     if not result.ok:
         return (
             None,

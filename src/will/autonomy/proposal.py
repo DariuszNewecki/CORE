@@ -539,6 +539,11 @@ class Proposal:
         if any(impact == "moderate" for impact in action_risks.values()):
             risk_factors.append("Contains moderate-impact actions")
 
+        # What the approver must know about how the change was checked (#1609).
+        isolation_note = self.constitutional_constraints.get("isolation_note")
+        if isolation_note:
+            risk_factors.append(isolation_note)
+
         # Determine mitigations
         mitigation = []
         if overall_risk == "high":

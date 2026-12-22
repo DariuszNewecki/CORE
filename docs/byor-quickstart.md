@@ -25,7 +25,8 @@ Step 3 with `CORE_API_URL` set as at the end of Step 2. If not, Step 2 below is 
 | Requirement | Notes |
 |-------------|-------|
 | Python ≥ 3.12 | Check: `python3 --version` |
-| pip | Usually ships with Python; check: `pip --version` |
+| Poetry | Check: `poetry --version`; install it with `pipx install poetry` (get pipx first with `sudo apt install pipx` on Debian/Ubuntu) |
+| Docker | For the local Postgres and Qdrant in Step 2; check: `docker compose version` |
 | git | The project you want to govern must be a git repository |
 | A project with `.py` files | Anything works — a library, a service, even a toy repo |
 | A reachable CORE API | Either one you already run, or the local one you stand up in Step 2 |
@@ -48,23 +49,23 @@ full path instead.
 
 ---
 
-## Step 1 — Install the CLI
+## Step 1 — Install CORE
 
 ```bash
-pip install core-cli core-runtime
+git clone https://github.com/DariuszNewecki/CORE.git
+cd CORE
+poetry install
 ```
 
-This guide uses both command-line tools. `core-cli` (2.0 and later) is a standalone
-HTTP client and does not install `core-runtime`, so name both:
+This installs both command-line tools into CORE's own environment. **Run every command
+in this guide from this `CORE` directory, with `poetry run` in front**, as shown:
 
 ```bash
-core --help          # core-cli — onboard, scout, promote: talks to a running CORE
-core-admin --help    # core-runtime — the offline audit in step 6, and more
+poetry run core --help          # core-cli — onboard, scout, promote: talks to a running CORE
+poetry run core-admin --help    # core-runtime — the offline audit in step 6, and more
 ```
 
-If the shell cannot find either command, your Python scripts directory is not
-on `PATH`; add it (e.g. `~/.local/bin` on Linux, the Scripts folder on
-Windows) and reload your shell.
+If you already have CORE on this machine, use that checkout.
 
 ---
 
@@ -73,9 +74,6 @@ Windows) and reload your shell.
 Skip this if you already have a CORE instance running and reachable.
 
 ```bash
-git clone https://github.com/DariuszNewecki/CORE.git
-cd CORE
-poetry install
 cp .env.example .env
 docker compose up -d                        # Postgres + Qdrant
 docker compose exec -T postgres psql -U postgres -d core < src/shared/_migrations/schema.sql
@@ -108,14 +106,12 @@ connection): [getting-started.md](getting-started.md).
 
 ## Step 3 — Make sure your project is a git repository
 
-CORE reads the project root from the nearest `.git/` directory above your
-working directory. If your project is not tracked by git yet:
+If your project is not tracked by git yet:
 
 ```bash
-cd /path/to/myproject
-git init
-git add .
-git commit -m "initial commit"
+git init /path/to/myproject
+git -C /path/to/myproject add .
+git -C /path/to/myproject commit -m "initial commit"
 ```
 
 If it already has a `.git/` directory, no action needed.
@@ -129,7 +125,7 @@ taxonomies, a constitution stub, and enforcement configuration. It ships
 bundled inside the `core-runtime` wheel that the CORE API is running.
 
 ```bash
-core project onboard /path/to/myproject --write
+poetry run core project onboard /path/to/myproject --write
 ```
 
 Expected output:
@@ -145,7 +141,7 @@ existing `.intent/` (ADR-111 D3), so there is no accidental clobber risk.
 **Preview only (no write)** — omit `--write` to see what would be delivered:
 
 ```bash
-core project onboard /path/to/myproject
+poetry run core project onboard /path/to/myproject
 ```
 
 ---
@@ -156,7 +152,7 @@ Scout samples your source code, proposes governance rules, and requires you
 to ratify each one before writing anything.
 
 ```bash
-core project scout /path/to/myproject --write
+poetry run core project scout /path/to/myproject --write
 ```
 
 ### With an LLM configured
@@ -208,7 +204,7 @@ machine you ran `core project scout` from:
 **Preview only** — omit `--write` to see what would be written:
 
 ```bash
-core project scout /path/to/myproject
+poetry run core project scout /path/to/myproject
 ```
 
 ---
@@ -224,7 +220,7 @@ the verdict is DEGRADED):
 
 ```bash
 git -C /path/to/myproject add .intent && git -C /path/to/myproject commit -m "Add CORE law"
-core-admin code audit --offline --target /path/to/myproject
+poetry run core-admin code audit --offline --target /path/to/myproject
 ```
 
 On a project with no violations, you will see:
@@ -258,7 +254,7 @@ def get_data():
 Run the audit again:
 
 ```bash
-core-admin code audit --offline --target /path/to/myproject
+poetry run core-admin code audit --offline --target /path/to/myproject
 ```
 
 Expected output includes:
@@ -294,7 +290,7 @@ def get_data():
 Run the audit again:
 
 ```bash
-core-admin code audit --offline --target /path/to/myproject
+poetry run core-admin code audit --offline --target /path/to/myproject
 ```
 
 ```

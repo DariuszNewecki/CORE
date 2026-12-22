@@ -279,6 +279,7 @@ async def action_assisted_validate_diff(
     checks: dict[str, bool] = {}
     touched: list[str] = []
     subprocess_error: str | None = None
+    audit_isolation: str | None = None
     try:
         # 1. Patch must apply cleanly in the hermetic worktree.
         applied = _apply_to_index(wt_path, patch)
@@ -353,15 +354,15 @@ async def action_assisted_validate_diff(
 
         # 3a. Graph-independent engine touch → the patched engine judges the
         #     patch (ADR-141 D3/D4): candidate code, so it runs as a sandbox
-        #     audit job, and only a result from inside the sandbox service
-        #     counts (external review F1).
+        #     audit job, and only a result that is evidence on this host
+        #     counts (external review F1; body.sandbox.evidence).
         if engine_touch.serviceable:
             checks["not_graph_engine"] = True
             from body.sandbox.repo_audit import isolated_audit, run_audit_in_sandbox
 
-            sub_audit, subprocess_error = isolated_audit(
-                await run_audit_in_sandbox(wt_path, rule_ids=rule_ids)
-            )
+            audit_run = await run_audit_in_sandbox(wt_path, rule_ids=rule_ids)
+            audit_isolation = audit_run.isolation
+            sub_audit, subprocess_error = isolated_audit(audit_run)
             sub_by_rule = _findings_by_rule(
                 (sub_audit or {}).get("findings") or [], rule_ids
             )
@@ -408,8 +409,10 @@ async def action_assisted_validate_diff(
         test_targets = {source_to_test_path(p) for p in touched_py}
         existing_tests = [t for t in test_targets if t and (wt_path / t).is_file()]
         tests_pass = True
+        test_isolation: str | None = None
         for t in existing_tests:
             r = await run_tests(target=t, action_id=aid, repo_root=wt_path)
+            test_isolation = r.data.get("isolation")
             if not r.ok:
                 tests_pass = False
         checks["tests"] = tests_pass
@@ -434,6 +437,7 @@ async def action_assisted_validate_diff(
             # against — assisted.apply_diff fails closed unless the
             # executing repository's HEAD still equals this value.
             "validated_base_sha": validated_base_sha,
+            **_isolation_record(audit_isolation, test_isolation),
         }
         if subprocess_error is not None:
             result_data["subprocess_error"] = subprocess_error
@@ -501,9 +505,9 @@ async def _validate_general(
 
     # The full audit over the patched tree with the tree's own engine (ADR-141
     # D3, extended to every rule): candidate code, so a sandbox job whose
-    # result counts only from inside the sandbox service (external review F1).
+    # result counts only as body.sandbox.evidence says (external review F1).
     present_py = [p for p in touched_py if (wt_path / p).is_file()]
-    audit, audit_error = await _run_full_audit(wt_path, present_py)
+    audit, audit_error, isolation = await _run_full_audit(wt_path, present_py)
     blocking: list[dict[str, Any]] = []
     not_evaluated: list[dict[str, Any]] = []
     audit_verdict: str | None = None
@@ -557,6 +561,7 @@ async def _validate_general(
         "tests_not_run_markers": _GENERAL_TEST_MARKERS,
         "patch_sha256": hashlib.sha256(patch.encode("utf-8")).hexdigest(),
         "validated_base_sha": validated_base_sha,
+        **_isolation_record(isolation),
     }
     if audit_error is not None:
         data["audit_error"] = audit_error
@@ -571,17 +576,31 @@ async def _validate_general(
 
 async def _run_full_audit(
     wt_path: Path, check_files: list[str]
-) -> tuple[dict[str, Any] | None, str | None]:
+) -> tuple[dict[str, Any] | None, str | None, str]:
     """The full stateless audit over *wt_path*, plus the Class B rules on
-    *check_files*, run in the sandbox; (result, None) or (None, error)."""
+    *check_files*, run in the sandbox: (result or None, error or None, the
+    isolation it ran under)."""
     from body.sandbox.repo_audit import isolated_audit, run_audit_in_sandbox
 
-    audit, error = isolated_audit(
-        await run_audit_in_sandbox(wt_path, check_files=check_files)
-    )
+    run = await run_audit_in_sandbox(wt_path, check_files=check_files)
+    audit, error = isolated_audit(run)
     if audit is None:
-        return None, error or "full audit returned no result"
-    return audit, None
+        return None, error or "full audit returned no result", run.isolation
+    return audit, None, run.isolation
+
+
+def _isolation_record(
+    audit: str | None, tests: str | None = None
+) -> dict[str, str | None]:
+    """How the change's own code ran, for the validation run's record.
+
+    ``isolation`` is the audit's: the result that must be evidence (None when
+    no audit ran candidate code). ``isolation_note`` is what the approver is
+    told when any of it ran under the owner's account (solo mode).
+    """
+    from body.sandbox.evidence import evidence_note
+
+    return {"isolation": audit, "isolation_note": evidence_note(audit, tests)}
 
 
 def _general_test_targets(wt_path: Path, touched_py: list[str]) -> list[str]:
@@ -682,6 +701,10 @@ def _proposal_binds(
     return False
 
 
+class _LocalEvidenceRefusedError(Exception):
+    """The approved proposal rests on checks that do not count on this host."""
+
+
 async def _approved_proposal_for(
     patch: str, patch_digest: str, validated_base_sha: str
 ) -> str | None:
@@ -689,10 +712,13 @@ async def _approved_proposal_for(
 
     Read from ``core.autonomous_proposals``: status approved or executing,
     approved by ``principal.governor``. Caller-supplied digest and base alone
-    authorise nothing; the record must hold the same patch bytes.
+    authorise nothing; the record must hold the same patch bytes. Raises
+    ``_LocalEvidenceRefusedError`` when that proposal's checks ran under the
+    owner's account and this host is not in solo mode (#1609).
     """
     from sqlalchemy import text
 
+    from body.sandbox.evidence import evidence_problem
     from shared.infrastructure.database.session_manager import get_session
 
     needle = json.dumps(
@@ -710,7 +736,9 @@ async def _approved_proposal_for(
         rows = (
             await session.execute(
                 text(
-                    "SELECT proposal_id, actions FROM core.autonomous_proposals "
+                    "SELECT proposal_id, actions, "
+                    "constitutional_constraints->>'isolation' "
+                    "FROM core.autonomous_proposals "
                     "WHERE status = ANY(:statuses) "
                     "AND approval_authority = :authority "
                     "AND approved_at IS NOT NULL "
@@ -723,8 +751,11 @@ async def _approved_proposal_for(
                 },
             )
         ).all()
-    for proposal_id, actions in rows:
+    for proposal_id, actions, isolation in rows:
         if _proposal_binds(actions, patch, patch_digest, validated_base_sha):
+            problem = evidence_problem(isolation) if isolation else None
+            if problem is not None:
+                raise _LocalEvidenceRefusedError(problem)
             return str(proposal_id)
     return None
 
@@ -765,7 +796,7 @@ async def action_assisted_apply_diff(
     lane proposal. The validation gate (``assisted.validate_diff``) runs
     earlier and is decoupled from this action. This action NEVER validates.
 
-    It refuses, before any file or git change, unless ``write`` is True AND
+    With ``write`` it refuses, before any file or git change, unless
     ``core.autonomous_proposals`` holds a governor-approved proposal (status
     approved or executing) whose ``assisted.apply_diff`` carries exactly this
     patch, digest and base SHA. Caller-supplied digest and base alone are not
@@ -799,7 +830,8 @@ async def action_assisted_apply_diff(
             Required — an apply with no bound digest is refused.
         validated_base_sha: the commit SHA the candidate was validated
             against. Required — an apply with no bound base SHA is refused.
-        write: must be True; a dry run never applies.
+        write: must be True to apply. A dry run (the pre-approval run) only
+            checks that the patch would apply here; it changes nothing.
         core_context: injected by ActionExecutor; supplies ``git_service``.
     """
     started = time.perf_counter()
@@ -810,17 +842,6 @@ async def action_assisted_apply_diff(
             action_id=aid,
             ok=False,
             data={"error": "assisted.apply_diff requires 'patch'"},
-            impact=ActionImpact.WRITE_CODE,
-            duration_sec=time.perf_counter() - started,
-        )
-    if not write:
-        return ActionResult(
-            action_id=aid,
-            ok=False,
-            data={
-                "applied": False,
-                "error": "assisted.apply_diff applies only with write=True",
-            },
             impact=ActionImpact.WRITE_CODE,
             duration_sec=time.perf_counter() - started,
         )
@@ -893,13 +914,41 @@ async def action_assisted_apply_diff(
             duration_sec=time.perf_counter() - started,
         )
 
+    if not write:
+        # The pre-approval run (will.autonomy.pending_proposal_gate): would
+        # this exact patch still apply? `--check` reads, it never writes, so
+        # it needs no approval; F2's refusal guards the apply below.
+        check = ToolRunner.run_git(
+            Path(core_context.git_service.repo_path),
+            "apply",
+            "--check",
+            "--cached",
+            "--whitespace=nowarn",
+            stdin=patch,
+        )
+        would_apply = check.returncode == 0
+        return ActionResult(
+            action_id=aid,
+            ok=would_apply,
+            data={
+                "applied": False,
+                "would_apply": would_apply,
+                "error": None if would_apply else check.stderr.strip()[:400],
+            },
+            impact=ActionImpact.WRITE_CODE,
+            duration_sec=time.perf_counter() - started,
+        )
+
     try:
         proposal_id = await _approved_proposal_for(
             patch, patch_digest, validated_base_sha
         )
+    except _LocalEvidenceRefusedError as exc:
+        proposal_id = None
+        lookup_error: str | None = str(exc)
     except Exception as exc:  # fail closed: no record read, no apply
         proposal_id = None
-        lookup_error: str | None = f"approval record not readable: {exc}"
+        lookup_error = f"approval record not readable: {exc}"
     else:
         lookup_error = None
     if proposal_id is None:

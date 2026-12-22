@@ -1199,7 +1199,11 @@ and keep the OS account in approved_by_original (555d35a9, 2026-10-12) The accou
 bound to principal.governor is core-darek, per the register in principal_roles.yaml (ADR-068
 amendment 2026-10-15); D10.9's human-only account no longer holds. 2026-12-22 (#1609): on a
 single-account installation the same file says `mode: solo` and names the account CORE runs as;
-without that line, that account is never the governor.  
+without that line, that account is never the governor. 2026-12-22 (#1609, proof run 14): in that mode
+only, a check that ran candidate code under the owner's account (isolation `local`) is evidence, and
+the validation run, the proposal and the approval view say so. The root-owned file alone decides,
+never `CORE_SANDBOX_MODE` or a request; it is read again at submission and before the change is
+applied. A host with separate accounts still requires isolation `service` (D10.10).  
 Enforced by: architecture.api.route_module_must_declare_exposure,
   architecture.api.router_exposure_must_match_dependencies,
   architecture.sandbox.tests_run_in_sandbox, governance.logic_mutation.governed,
@@ -1491,7 +1495,9 @@ Amended: 2026-10-06 — D2's first transport is a local MCP server over the same
 as the offline audit. 2026-10-10 (A1–A7) — the surface gains submit-a-proposal (pending only); every
 producer's change enters as a proposal with anchor, problem owner and producer; governed text is
 refused at submission. 2026-10-10 (R1–R5) — a governor request is an anchor; approval is typed by
-the human; governed paths are declared in governance_paths.yaml.  
+the human; governed paths are declared in governance_paths.yaml. 2026-12-22 (#1609) — the
+pre-approval run of `assisted.apply_diff` checks that the patch still applies and writes nothing;
+from 2026-10-17 it was refused, so every submitted change was rejected before the governor saw it.  
 Enforced by: src/api/v1/fix_routes.py, src/api/v1/proposals_routes.py, src/api/v1/schemas.py (+33
   more src/ files)
 

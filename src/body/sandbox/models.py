@@ -166,7 +166,7 @@ class SandboxResult(DataclassDict):
     coverage: dict[str, Any] = field(default_factory=dict)
     # An audit job: the audit's own result (full: verdict, findings,
     # skipped_rules, class_b; rules: findings). Produced by candidate code,
-    # so a result is evidence only under ``isolation: service``.
+    # so a result is evidence only as body.sandbox.evidence says.
     audit: dict[str, Any] = field(default_factory=dict)
     stdout: str = ""
     stderr: str = ""

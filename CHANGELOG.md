@@ -15,6 +15,17 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   socket and asks once, with one sudo step, to name you as the owner in root-owned `/etc/core/principals.yaml`
   (`mode: solo`). Say no and the rest still installs, with approvals off. Existing installations: stop the API
   (`make stop`, or `./stop.sh`) and re-run the installer. No database migration.
+- **A normal full install can take an assistant's change from check to commit (#1609):** `validate_change` always
+  failed there, because the full audit counted only from the separate sandbox service. In solo mode, set only by
+  root-owned `/etc/core/principals.yaml`, a check that ran under the owner's account now counts, and the check run,
+  the proposal and `core proposals show` say so. Hosts with separate accounts still need the service.
+- **An assistant's change reaches the governor again (#1609):** since 2.15.0 the run that precedes approval refused
+  every `assisted.apply_diff`, so each submitted change was rejected on any host. It now checks that the patch still
+  applies, and writes nothing.
+- **One `.mcp.json` for every host (#1609):** the committed file named the server's socket, so its tools failed on a
+  normal install. `core-admin mcp run` now finds CORE's socket itself; `CORE_API_URL` still wins.
+- **Quickstart installs on Ubuntu (#1609):** it used a bare `pip install`, which Ubuntu refuses. It now installs CORE
+  from its checkout, as getting-started does.
 - **Texts that no longer matched CORE (#1610):** messages after onboarding name `core project scout` (there is no
   `core-admin project scout`); the pre-commit page and the starter example pin the current release, and the release
   script keeps them there.
