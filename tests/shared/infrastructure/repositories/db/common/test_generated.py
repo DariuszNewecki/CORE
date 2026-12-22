@@ -55,3 +55,19 @@ def test_MigrationAssets_schema_sql_path():
     result = assets.schema_sql_path
 
     assert result == pathlib.Path("/tmp/migrations") / pathlib.Path("schema.sql")
+
+
+
+
+
+# ID: 3c50d2cc-a09c-4a60-baca-5d785df4c134
+def test_MigrationAssets_manifest_path():
+    assets = MigrationAssets(root=pathlib.Path("/repo"))
+    result = assets.manifest_path
+    assert (
+        result
+        == pathlib.Path("/repo")
+        / pathlib.Path("infra")
+        / "migrations"
+        / "manifest.yaml"
+    )
