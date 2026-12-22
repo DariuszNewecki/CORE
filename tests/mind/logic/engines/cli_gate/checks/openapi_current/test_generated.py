@@ -34,3 +34,36 @@ def test_OpenApiCurrentCheck_verify(tmp_path):
     assert findings == []
     render.assert_called_once()
     imported_api_main.assert_called_once()
+
+
+
+
+
+# ID: d902419d-fc7d-41c5-8c7e-211da57d5390
+def test_OpenApiCurrentCheck(tmp_path):
+    # Arrange: repo root with an API main and a matching generated contract
+    repo_root = tmp_path / "repo"
+    api_main = repo_root / "src" / "api" / "main.py"
+    api_main.parent.mkdir(parents=True)
+    api_main.write_text("# api main\n", encoding="utf-8")
+
+    rel_path = "docs/openapi.json"
+    contract = repo_root / rel_path
+    contract.parent.mkdir(parents=True)
+    expected_doc = '{"openapi": "3.1.0"}'
+    contract.write_text(expected_doc, encoding="utf-8")
+
+    path_resolver = MagicMock()
+    path_resolver.repo_root = repo_root
+
+    check = OpenApiCurrentCheck(
+        path_resolver=path_resolver,
+        render=lambda: (rel_path, expected_doc),
+        imported_api_main=lambda: str(api_main),
+    )
+
+    # Act
+    findings = check.verify([], {})
+
+    # Assert: contract matches the rendered document, so no findings
+    assert findings == []
