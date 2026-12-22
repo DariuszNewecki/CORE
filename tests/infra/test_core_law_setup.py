@@ -444,7 +444,7 @@ def test_lock_pinning_is_core_deploys_for_the_runtime_group_only() -> None:
     }
     assert set(ours) == runtime
     assert all(ours[name] == theirs[name] for name in ours)  # same pins, same hashes
-    assert "coverage" not in ours and "sphinxcontrib-jsmath" not in ours
+    assert "coverage" not in ours and "mkdocs" not in ours
 
 
 def test_dev_only_packages_are_left_out_and_ungrouped_ones_kept() -> None:
