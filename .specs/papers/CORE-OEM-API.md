@@ -11,7 +11,7 @@ doctrine_tier: foundational
 **Status:** Draft (F-40.1 output, 2026-06-02)
 **Location:** `.specs/papers/CORE-OEM-API.md`
 **Audience:** Internal (governance) + external (third-party OEM integrators)
-**Authority:** Operational (this doc: the classification model and its criteria) + Constitutional (rule `architecture.api.contract_current`: route membership)
+**Authority:** Operational (this doc: the classification model and its criteria, not yet enforced by a rule) + Constitutional (rule `architecture.api.contract_current`: route membership)
 
 Which routes are in the contract is decided by one artifact: the committed `docs/reference/openapi.json`, which the code renders (§3). This document says what each class means and how a route is classified; it does not list routes. When a route's classification contradicts the criteria in §3, the route is wrong and lands as a bug.
 
