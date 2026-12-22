@@ -34,7 +34,7 @@ seed_app = typer.Typer(
     name="seed",
     help=(
         "Manage the governance_claims Qdrant collection: one-shot bootstrap "
-        "and disaster-recovery export/import. Per ADR-073 D4."
+        "and disaster-recovery export/import."
     ),
     no_args_is_help=True,
 )
