@@ -280,7 +280,6 @@ def test_run_poetry_command():
     assert result.returncode == 0
 
 
-
 from shared.utils.subprocess_utils import run_command
 
 
@@ -312,3 +311,34 @@ def test_run_command():
     assert result.stdout == "hello world"
     assert result.stderr == "some error"
     assert result.returncode == 0
+
+
+import asyncio
+
+from shared.utils.subprocess_utils import run_command_async
+
+
+# ID: 436d828e-33a2-44ae-b945-3daf1bc6094d
+def test_run_command_async():
+    async def _run():
+        fake_process = MagicMock()
+        fake_process.communicate = AsyncMock(return_value=(b"hello\n", b"warn\n"))
+        fake_process.returncode = 0
+
+        create_exec = AsyncMock(return_value=fake_process)
+
+        with patch("asyncio.create_subprocess_exec", new=create_exec) as patched_exec:
+            result = await run_command_async(["echo", "hi"], cwd=None)
+
+        patched_exec.assert_awaited_once()
+        call_args, call_kwargs = create_exec.await_args
+        assert call_args == ("echo", "hi")
+        assert call_kwargs["stdout"] == asyncio.subprocess.PIPE
+        assert call_kwargs["stderr"] == asyncio.subprocess.PIPE
+        assert call_kwargs["start_new_session"] is True
+
+        assert result.stdout == "hello"
+        assert result.stderr == "warn"
+        assert result.returncode == 0
+
+    asyncio.run(_run())
