@@ -152,8 +152,6 @@ def test_has_public_testable_symbols(tmp_path):
         mock_extract.assert_called_once_with(source_path)
 
 
-
-
 # ID: e942bcbf-551b-4eca-8c9a-c0a03e9d032f
 def test_extract_public_symbols(tmp_path):
     from shared.utils.public_symbols import extract_public_symbols
@@ -213,3 +211,19 @@ class _PrivateClass:
     assert kinds["public_async"] == "function"
     assert kinds["PublicClass"] == "class"
     assert kinds["PublicClass.method"] == "method"
+
+
+from shared.utils.public_symbols import PublicSymbol
+
+
+# ID: f159291e-6505-4a97-9110-6a3714fb3411
+def test_PublicSymbol():
+    symbol = PublicSymbol(
+        name="MyClass.my_method",
+        kind="method",
+        signature="(self, x: int) -> str",
+    )
+
+    assert symbol.name == "MyClass.my_method"
+    assert symbol.kind == "method"
+    assert symbol.signature == "(self, x: int) -> str"
