@@ -40,3 +40,18 @@ def test_resolve_migration_assets(tmp_path):
     assert isinstance(assets, MigrationAssets)
     assert assets.root == tmp_path
     assert assets.origin == "bundled"
+
+
+import pathlib
+
+from shared.infrastructure.repositories.db.common import MigrationAssets
+
+
+# ID: 39e89d4f-6bf9-4a6f-8b39-ab717ca1fafc
+def test_MigrationAssets_schema_sql_path():
+    root = pathlib.Path("/tmp/migrations")
+    assets = MigrationAssets(root=root)
+
+    result = assets.schema_sql_path
+
+    assert result == pathlib.Path("/tmp/migrations") / pathlib.Path("schema.sql")
