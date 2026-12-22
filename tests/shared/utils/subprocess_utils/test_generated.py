@@ -71,7 +71,6 @@ async def test_run_compose_command():
     assert result.returncode == 0
 
 
-
 from shared.utils.subprocess_utils import compose_down_command
 
 
@@ -96,3 +95,24 @@ def test_compose_down_command():
     ]
     assert isinstance(result, list)
     assert all(isinstance(part, str) for part in result)
+
+
+
+from shared.utils.subprocess_utils import compose_up_command
+
+
+# ID: 650ec671-13a7-4447-927f-f2396ca75cbe
+def test_compose_up_command():
+    result = compose_up_command("my-project", Path("/tmp/docker-compose.yml"))
+
+    assert result == [
+        "docker",
+        "compose",
+        "-p",
+        "my-project",
+        "-f",
+        "/tmp/docker-compose.yml",
+        "up",
+        "-d",
+        "--wait",
+    ]
