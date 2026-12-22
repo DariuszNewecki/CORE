@@ -10,3 +10,20 @@ def test_IndexResult():
     assert result.item_id == "item-123"
     assert result.point_id == 42
     assert result.vector_dim == 768
+
+
+from shared.models.vector_models import VectorizableItem
+
+
+# ID: a36211a8-7026-418d-9639-9ea8a79492cd
+def test_VectorizableItem():
+    item = VectorizableItem(
+        item_id="doc-123",
+        text="Hello, world!",
+        payload={"source": "unit-test", "lang": "en"},
+    )
+
+    assert item.item_id == "doc-123"
+    assert item.text == "Hello, world!"
+    assert item.payload == {"source": "unit-test", "lang": "en"}
+    assert isinstance(item.payload, dict)
