@@ -57,9 +57,6 @@ def test_MigrationAssets_schema_sql_path():
     assert result == pathlib.Path("/tmp/migrations") / pathlib.Path("schema.sql")
 
 
-
-
-
 # ID: 3c50d2cc-a09c-4a60-baca-5d785df4c134
 def test_MigrationAssets_manifest_path():
     assets = MigrationAssets(root=pathlib.Path("/repo"))
@@ -71,3 +68,20 @@ def test_MigrationAssets_manifest_path():
         / "migrations"
         / "manifest.yaml"
     )
+
+
+
+
+
+# ID: c50850fe-51db-4c57-a2c3-cea9365ba215
+def test_MigrationAssets():
+    root = pathlib.Path("/tmp/assets")
+    assets = MigrationAssets(root=root)
+
+    assert assets.root == root
+    assert assets.origin == "bundled"
+    assert (
+        assets.manifest_path
+        == root / pathlib.Path("infra") / "migrations" / "manifest.yaml"
+    )
+    assert assets.schema_sql_path == root / pathlib.Path("schema.sql")
