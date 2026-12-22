@@ -327,3 +327,23 @@ def test_MigrationReport_reconciled():
     result = report.reconciled
 
     assert result == ["m1", "m3"]
+
+
+
+
+
+# ID: 13e55fde-a3e3-4651-8111-5f56c6d7ae46
+def test_MigrationReport_applied():
+    """Test that applied returns IDs of results with APPLIED outcome."""
+    applied_result = MagicMock()
+    applied_result.id = "001_init"
+    applied_result.outcome = MigrationOutcome.APPLIED
+
+    other_result = MagicMock()
+    other_result.id = "002_other"
+    other_result.outcome = MagicMock()
+
+    report = MigrationReport.__new__(MigrationReport)
+    report.results = [applied_result, other_result]
+
+    assert report.applied == ["001_init"]
