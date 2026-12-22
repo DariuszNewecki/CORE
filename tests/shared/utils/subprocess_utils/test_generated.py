@@ -193,7 +193,6 @@ def test_run_systemctl():
         assert result.returncode == 0
 
 
-
 from shared.utils.subprocess_utils import systemctl_service_user
 
 
@@ -205,3 +204,43 @@ def test_systemctl_service_user():
                 mock_getpwuid.return_value.pw_name = "core"
                 result = systemctl_service_user()
                 assert result == "coresvc"
+
+
+
+from shared.utils.subprocess_utils import run_direct_command
+
+
+# ID: 54e1252d-f1b9-4fa2-b14e-e3c04a3c4850
+def test_run_direct_command():
+    fake_result = MagicMock()
+    fake_result.returncode = 0
+    fake_result.stdout = "ok\n"
+    fake_result.stderr = ""
+
+    with (
+        patch(
+            "shared.utils.subprocess_utils.shutil.which", return_value="/usr/bin/ruff"
+        ) as mock_which,
+        patch(
+            "shared.utils.subprocess_utils.subprocess.run", return_value=fake_result
+        ) as mock_run,
+    ):
+        result = run_direct_command(
+            description="Running ruff",
+            executable="ruff",
+            args=["check", "."],
+            cwd="/tmp/project",
+            allowed_returncodes=(0, 1),
+        )
+
+    mock_which.assert_called_once_with("ruff")
+    mock_run.assert_called_once_with(
+        ["/usr/bin/ruff", "check", "."],
+        check=False,
+        text=True,
+        capture_output=True,
+        cwd="/tmp/project",
+    )
+    assert result.returncode == 0
+    assert result.stdout == "ok\n"
+    assert result.stderr == ""
