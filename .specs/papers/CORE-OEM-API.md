@@ -33,6 +33,8 @@ Routes labeled `public` collectively form **CORE OEM API v1**. The `/v1/` URL pr
 
 The classification is constrained by:
 
+*Which routes are public is enforced by `.intent/rules/architecture/api_contract.json`. That a sidecar uses only those routes (ADR-084 D3, D6) is not yet enforced by a rule.*
+
 - **ADR-084 D3** — Commercial sidecars MUST consume the open repo's state EXCLUSIVELY through F-40. Any state that a sidecar needs MUST be reachable via a `public` route.
 - **ADR-084 D6** — No commercial-only API surface, ever. If a route is reachable by first-party commercial code, it MUST be `public`.
 - **ADR-085 5+3 row** — F-40's exit criterion is "sidecar-shape commercial features F-20/F-34/F-45/F-47 can attach against it without private hooks." This restricts the work to sidecar attachability; full third-party OEM consumption (auth, rate limiting, public host binding) was **Phase B** scope (F-40.5/F-40.6), moved to core-platform by the CORE/core-platform split (ADR-116 Phase 2).

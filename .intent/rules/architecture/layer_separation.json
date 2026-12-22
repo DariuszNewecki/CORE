@@ -112,7 +112,7 @@
             "enforcement": "blocking",
             "authority": "constitution",
             "phase": "audit",
-            "rationale": "Direct worker-to-worker imports create structural coupling that makes it possible for one Worker to call another Worker's methods directly, bypassing the blackboard-only communication contract. The constitutional guarantee that every Worker action is recorded on the blackboard is only enforceable if workers cannot obtain references to other worker instances via import. Existing helper modules co-located in will/workers/ are excluded pending extraction to shared/; no new cross-worker imports are permitted."
+            "rationale": "Direct worker-to-worker imports create structural coupling that makes it possible for one Worker to call another Worker's methods directly, bypassing the blackboard-only communication contract. The constitutional guarantee that every Worker action is recorded on the blackboard is only enforceable if workers cannot obtain references to other worker instances via import."
         },
         {
             "id": "architecture.api.router_exposure_must_match_dependencies",

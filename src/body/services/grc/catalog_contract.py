@@ -5,7 +5,9 @@ Checks a GRC catalog tree against the format schemas in ``.intent/META/``
 (``catalog.schema.json``, ``catalog_provenance.schema.json``,
 ``catalog_inventory.schema.json``) and the engine registry. Every check
 returns warnings and never refuses: a catalog that only draws warnings still
-loads, as before. In CORE 4.0 each of these warnings becomes a refusal.
+loads, as before. In CORE 4.0 each of these warnings becomes a refusal, except
+D8: that catalog still loads, and its rules for the missing engine give the
+engine-missing finding (ADR-178 D4).
 
 Rules (ADR-174):
 
@@ -35,6 +37,11 @@ from shared.logger import getLogger
 logger = getLogger(__name__)
 
 _REFUSAL_NOTE = "this becomes a refusal in CORE 4.0"
+_ENGINE_MISSING_NOTE = (
+    "the catalog still loads; rules that name this engine give the "
+    "engine-missing finding"
+)
+_ENGINE_RULE = "ADR-174 D8"
 _SCHEMAS = {
     "catalog": "catalog.schema.json",
     "provenance": "catalog_provenance.schema.json",
@@ -60,7 +67,8 @@ class CatalogContractWarning:
     message: str
 
     def __str__(self) -> str:
-        return f"catalog {self.catalog}: {self.rule_id} {self.message}; {_REFUSAL_NOTE}"
+        note = _ENGINE_MISSING_NOTE if self.rule_id == _ENGINE_RULE else _REFUSAL_NOTE
+        return f"catalog {self.catalog}: {self.rule_id} {self.message}; {note}"
 
 
 # ID: 8f3b1d6e-4a2c-4c9e-b7d5-1e9a6c3f2b84
@@ -203,7 +211,7 @@ def _engine_warnings(name: str, data: Any) -> list[CatalogContractWarning]:
             warnings.append(
                 CatalogContractWarning(
                     name,
-                    "ADR-174 D8",
+                    _ENGINE_RULE,
                     f"requirement {entry.get('id')!r} names unknown engine {engine!r}",
                 )
             )

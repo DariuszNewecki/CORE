@@ -160,6 +160,10 @@ def test_d8_unknown_engine_warns(tmp_path: Path) -> None:
 
     assert _rules(warnings) == ["ADR-174 D8"]
     assert "unknown engine 'no_such_engine'" in warnings[0].message
+    # Governor 2026-12-22: in 4.0 too, a missing engine never refuses the catalog.
+    assert "the catalog still loads" in str(warnings[0])
+    assert "engine-missing finding" in str(warnings[0])
+    assert "refusal" not in str(warnings[0])
 
 
 # ID: 8b3e6a1d-5f9c-4d2a-b7e4-1c0f8a3d6e25

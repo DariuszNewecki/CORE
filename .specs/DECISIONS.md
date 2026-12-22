@@ -1515,7 +1515,9 @@ apply-merge (5e2c366e, 2026-10-12), and the governor's approval of the pull requ
 commit counts as the merge (d5af8d7a, 2026-10-13). Record-only .specs/ proposals apply themselves
 (8259af3f, 2026-10-12). The ledger of record is /opt/core/custody (97cafcf5, 2026-10-13). The
 merge is the only approval of law: the governor's sudo rule for law apply is removed and the
-governor holds no sudo (ADR-068 amendment 2026-10-15; D6 superseded).  
+governor holds no sudo (ADR-068 amendment 2026-10-15; D6 superseded). Since ADR-171 (2026-10-18) a
+merge to main approves nothing: the approval of law is the governor's approval of the promotion that
+carries it, and `law apply-merge` runs only when that promotion is deployed.  
 Enforced by: governance.logic_mutation.governed, governance.mutation_surface.filehandler_required
 
 ## ADR-171 — Promotion flow: main is integration, the governor approves each promotion to live
@@ -1717,14 +1719,17 @@ Loading did no validation: a requirement without `engine` raised `KeyError` mid-
   registry, passive aliases included.
 - **Warn mode.** In CORE 3.x each rule logs a warning naming the catalog and the rule
   (`ADR-174 D1` … `D8`) and saying it becomes a refusal in CORE 4.0; the catalog still loads.
-  In 4.0 each warning becomes a refusal.
+  In 4.0 each warning becomes a refusal, except D8: a catalog that names an engine CORE does
+  not have still loads, and its rules for that engine give the engine-missing finding.
 - **D5 is not part of the load contract:** the inventory/provenance drift check is an audit
   finding under ADR-116 D7.
 - **D6 (declared tier order) is deferred to 4.0** with the refusals, because it needs a new
   place to declare tiers.
 
 Enforced by: `src/body/services/grc/catalog_contract.py` (warnings only); the four bundled
-catalogs and `inventory.yaml` give none (`tests/body/services/grc/test_catalog_contract.py`).
+catalogs and `inventory.yaml` give none (`tests/body/services/grc/test_catalog_contract.py`).  
+Amended: 2026-12-22, governor (CCC run 14af4a8e) — D8 stays a warning in 4.0, as ADR-178 D4
+says: a partial result that names what is missing, not a refused catalog.
 
 ## ADR-175 — CORE's scope is code auditing; other engines are external plug-ins
 
