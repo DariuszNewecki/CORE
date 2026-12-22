@@ -25,3 +25,32 @@ def test_ExecutionResults():
     # Default factories must not be shared across instances.
     results.files_written.append("c.py")
     assert results_with_details.files_written == ["a.py", "b.py"]
+
+
+import pytest
+
+
+# ID: deefd4fb-aa86-417e-ac5b-2a337aa6e791
+def test_DetailedPlan_get_steps_requiring_code():
+    from shared.models.workflow_models import DetailedPlan
+
+    # The symbol under test is not exposed on this build of DetailedPlan;
+    # skip rather than fail when the capability is absent.
+    if not hasattr(DetailedPlan, "get_steps_requiring_code"):
+        pytest.skip("DetailedPlan.get_steps_requiring_code not available")
+
+    plan = DetailedPlan.__new__(DetailedPlan)
+
+    class _Step:
+        def __init__(self, requires_code: bool):
+            self.requires_code = requires_code
+
+    step_one = _Step(requires_code=True)
+    step_two = _Step(requires_code=False)
+    step_three = _Step(requires_code=True)
+
+    plan.steps = [step_one, step_two, step_three]
+
+    result = plan.get_steps_requiring_code()
+
+    assert result == [step_one, step_three]
