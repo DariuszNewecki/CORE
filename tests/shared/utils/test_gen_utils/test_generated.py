@@ -72,3 +72,28 @@ def test_extract_referenced_module_constants():
         result = extract_referenced_module_constants(mock_path, "run")
 
     assert result == "_ARTIFACT_TYPE = 'python'"
+
+
+
+from shared.utils.test_gen_utils import extract_constructor_signature
+
+
+# ID: c3cb6c07-cc07-484f-b84f-9bba41c0f4cf
+def test_extract_constructor_signature(tmp_path: Path):
+    source = (
+        "class DbSyncWorker:\n"
+        "    def __init__(self, core_context):\n"
+        "        self.core_context = core_context\n"
+        "\n"
+        "    def run(self):\n"
+        "        return self.core_context\n"
+    )
+    source_path = tmp_path / "db_sync_worker.py"
+    source_path.write_text(source, encoding="utf-8")
+
+    result = extract_constructor_signature(source_path, "DbSyncWorker")
+
+    assert result is not None
+    assert "def __init__(self, core_context):" in result
+    assert "self.core_context = core_context" in result
+    assert "def run" not in result
