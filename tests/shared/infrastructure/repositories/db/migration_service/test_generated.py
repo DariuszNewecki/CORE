@@ -53,3 +53,77 @@ def test_MigrationServiceError():
     assert isinstance(error, MigrationServiceError)
     assert isinstance(error, Exception)
     assert message in str(error)
+
+
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from shared.infrastructure.repositories.db.migration_service import adopt_baseline
+
+
+# ID: 9cecc467-567f-4e6e-92d7-b9e2bf8c707f
+def test_adopt_baseline():
+    baseline = MagicMock()
+    baseline.tag = "v1"
+    baseline.through = "m1"
+    baseline.probes = ["SELECT 1"]
+
+    manifest = MagicMock()
+    manifest.baseline.return_value = baseline
+    manifest.baselines = [baseline]
+    manifest.order = ["m0", "m1"]
+
+    begin_ctx = MagicMock()
+    begin_ctx.__aenter__ = AsyncMock(return_value=None)
+    begin_ctx.__aexit__ = AsyncMock(return_value=False)
+
+    session = MagicMock()
+    session.begin = MagicMock(return_value=begin_ctx)
+
+    factory_ctx = MagicMock()
+    factory_ctx.__aenter__ = AsyncMock(return_value=session)
+    factory_ctx.__aexit__ = AsyncMock(return_value=False)
+
+    session_factory = MagicMock(return_value=factory_ctx)
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.migration_service._probe_safely",
+            new=AsyncMock(return_value=True),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.ledger_exists",
+            new=AsyncMock(return_value=False),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.read_applied",
+            new=AsyncMock(return_value=set()),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.ensure_ledger",
+            new=AsyncMock(return_value=None),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.record_ledger_row",
+            new=AsyncMock(return_value=True),
+        ),
+        patch.object(
+            __import__(
+                "shared.infrastructure.repositories.db.migration_service",
+                fromlist=["logger"],
+            ).logger,
+            "info",
+            new=MagicMock(),
+        ),
+    ):
+        report = asyncio.run(
+            adopt_baseline(
+                "v1", write=False, session_factory=session_factory, manifest=manifest
+            )
+        )
+
+    assert report.tag == "v1"
+    assert report.through == "m1"
+    assert report.write is False
+    assert report.to_record == ["m0", "m1"]
+    assert report.recorded == []
