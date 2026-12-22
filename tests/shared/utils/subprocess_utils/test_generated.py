@@ -354,3 +354,15 @@ def test_SubprocessResult():
     assert result.stdout == "hello"
     assert result.stderr == ""
     assert result.returncode == 0
+
+
+from shared.utils.subprocess_utils import SubprocessTimeoutError
+
+
+# ID: cbd086d6-234e-46db-a22d-365127b178aa
+def test_SubprocessTimeoutError():
+    error = SubprocessTimeoutError("command timed out")
+
+    assert isinstance(error, SubprocessTimeoutError)
+    assert isinstance(error, TimeoutError)
+    assert "command timed out" in str(error)
