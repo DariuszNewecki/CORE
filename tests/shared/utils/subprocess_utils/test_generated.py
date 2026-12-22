@@ -146,3 +146,25 @@ async def test_run_child_process():
         env={"PATH": "/usr/bin", "DEMO_DB_URL": "sqlite:///:memory:"},
     )
     mock_process.wait.assert_awaited_once()
+
+
+
+from shared.utils.subprocess_utils import list_all_processes
+
+
+# ID: 637a1b7d-6736-4b92-bf04-80a82d306522
+def test_list_all_processes():
+    fake_result = MagicMock()
+    fake_result.stdout = "  PID  PPID COMMAND\n  123   1  python\n"
+
+    with patch(
+        "shared.utils.subprocess_utils.subprocess.run", return_value=fake_result
+    ) as mock_run:
+        output = list_all_processes("pid,ppid,cmd")
+
+    mock_run.assert_called_once_with(
+        ["ps", "-eo", "pid,ppid,cmd"],
+        capture_output=True,
+        text=True,
+    )
+    assert output == fake_result.stdout
