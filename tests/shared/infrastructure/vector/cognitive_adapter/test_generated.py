@@ -23,9 +23,6 @@ def test_CognitiveEmbedderAdapter_get_embeddings_batch():
     client.get_embeddings_batch.assert_awaited_once_with(["hello", "world"])
 
 
-
-
-
 # ID: eee4225b-1505-4528-bb35-762506c383eb
 def test_CognitiveEmbedderAdapter_get_embedding():
     service = MagicMock()
@@ -41,3 +38,21 @@ def test_CognitiveEmbedderAdapter_get_embedding():
 
     assert result == [0.1, 0.2, 0.3]
     mock_client.get_embedding.assert_awaited_once_with("hello world")
+
+
+
+
+
+# ID: f9cbb0f0-ef24-4337-b5dc-011ac2c5e7fa
+async def test_CognitiveEmbedderAdapter_model_identity() -> None:
+    cognitive_service = MagicMock()
+    cognitive_service.get_embed_model_revision = AsyncMock(return_value="rev-123")
+
+    adapter = CognitiveEmbedderAdapter(cognitive_service)
+    adapter._client = MagicMock(served_model="text-embedding-3-small")
+
+    model, revision = await adapter.model_identity()
+
+    assert model == "text-embedding-3-small"
+    assert revision == "rev-123"
+    cognitive_service.get_embed_model_revision.assert_awaited_once()
