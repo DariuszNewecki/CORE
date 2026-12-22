@@ -45,7 +45,7 @@ block of this section).
 
 ## Install and first run
 
-You need Python 3.12 or later and git. On Debian and Ubuntu, `python3 -m venv`
+You need Python 3.12 or later and git. CORE is tested on Linux only. On Debian and Ubuntu, `python3 -m venv`
 also needs the `python3-venv` package (`sudo apt install python3-venv git`).
 
 ```bash
@@ -140,9 +140,10 @@ sed -i.bak 's/except:/except OSError:/' src/myproject/agent_code.py && rm src/my
 core-admin code audit --offline
 ```
 
-To run the full local runtime (Postgres + Qdrant) from a clone (it also needs
-Docker with Compose v2 and Poetry; every prerequisite is in
-[Run the full runtime](https://dariusznewecki.github.io/CORE/getting-started/)):
+To run the full local runtime (Postgres + Qdrant) from a clone, you need **Linux**
+(tested on Ubuntu; not macOS or Windows), Docker with Compose v2 and Poetry. Every
+prerequisite is in
+[Run the full runtime](https://dariusznewecki.github.io/CORE/getting-started/):
 
 ```bash
 git clone https://github.com/DariuszNewecki/CORE.git
