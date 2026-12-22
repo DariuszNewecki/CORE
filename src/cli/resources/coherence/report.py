@@ -73,6 +73,7 @@ async def report_command(
     _render_manifest(run.get("input_manifest") or [])
     _render_check_classes(run.get("input_manifest") or [])
     _render_candidates(candidates)
+    _render_unreviewed(candidates)
     _render_triage_summary(candidates)
 
 
@@ -142,6 +143,22 @@ def _render_candidates(candidates: list[dict]) -> None:
             f"[{color}]{decision}[/{color}]",
         )
     console.print(table)
+
+
+def _render_unreviewed(candidates: list[dict]) -> None:
+    """Each unreviewed candidate in full: triage needs the whole claim and the
+    documents it is about, which the table cuts short."""
+    for c in candidates:
+        if c.get("triage_decision", "unreviewed") != "unreviewed":
+            continue
+        console.print(
+            f"\n[cyan]{c['candidate_id']}[/cyan] {escape(str(c.get('relation', '')))}"
+        )
+        for document in c.get("documents") or []:
+            console.print(f"  document: {escape(str(document))}", soft_wrap=True)
+        console.print(f"  claim: {escape(c.get('claim') or '')}", soft_wrap=True)
+        if c.get("rationale"):
+            console.print(f"  rationale: {escape(c['rationale'])}", soft_wrap=True)
 
 
 def _render_triage_summary(candidates: list[dict]) -> None:
