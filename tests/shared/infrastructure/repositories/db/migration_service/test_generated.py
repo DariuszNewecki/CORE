@@ -242,3 +242,17 @@ def test_AdoptionReport():
     )
     assert second.recorded == []
     assert report.recorded == ["2024_01_01_init"]
+
+
+from shared.infrastructure.repositories.db.migration_service import LedgerInspection
+
+
+# ID: f4e08bef-fd75-4812-b49a-710041709064
+def test_LedgerInspection_empty_ledger_on_populated_schema() -> None:
+    inspection = LedgerInspection.__new__(LedgerInspection)
+    inspection.schema_present = True
+    inspection.applied = []
+
+    result = inspection.empty_ledger_on_populated_schema
+
+    assert result is True
