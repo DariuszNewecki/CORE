@@ -282,9 +282,6 @@ def test_LedgerInspection():
     assert populated.empty_ledger_on_populated_schema is False
 
 
-
-
-
 # ID: 29d0cdfe-30d2-4fbf-aba3-dc4ae8b70cca
 def test_MigrationReport_skipped():
     report = MigrationReport.__new__(MigrationReport)
@@ -310,3 +307,23 @@ def test_MigrationReport_skipped():
         result = report.skipped()
 
     assert result == ["migration_001", "migration_003"]
+
+
+from types import SimpleNamespace
+
+
+# ID: 338e8d73-0d41-45b2-9c5f-36773c8caed4
+def test_MigrationReport_reconciled():
+    from shared.infrastructure.repositories.db.migration_service import MigrationReport
+
+    report = MigrationReport.__new__(MigrationReport)
+    results = [
+        SimpleNamespace(id="m1", outcome=MigrationOutcome.RECONCILED),
+        SimpleNamespace(id="m2", outcome=MigrationOutcome.APPLIED),
+        SimpleNamespace(id="m3", outcome=MigrationOutcome.RECONCILED),
+    ]
+    report.results = results
+
+    result = report.reconciled
+
+    assert result == ["m1", "m3"]
