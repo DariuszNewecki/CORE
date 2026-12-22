@@ -164,7 +164,6 @@ async def test_migrate_db() -> None:
     assert result.write is False
 
 
-
 from shared.infrastructure.repositories.db.migration_service import inspect_ledger
 
 
@@ -212,3 +211,34 @@ async def test_inspect_ledger():
     assert result.probe_failures == []
     assert result.baseline_suggestion is None
     session_factory.assert_called_once()
+
+
+from shared.infrastructure.repositories.db.migration_service import AdoptionReport
+
+
+# ID: fd36d3bc-4d18-479c-8d13-b3001acf8563
+def test_AdoptionReport():
+    report = AdoptionReport(
+        tag="baseline-1",
+        through="2024_01_01_init",
+        write=True,
+        to_record=["2024_01_01_init", "2024_02_01_second"],
+    )
+
+    assert report.tag == "baseline-1"
+    assert report.through == "2024_01_01_init"
+    assert report.write is True
+    assert report.to_record == ["2024_01_01_init", "2024_02_01_second"]
+    assert report.recorded == []
+
+    report.recorded.append("2024_01_01_init")
+    assert report.recorded == ["2024_01_01_init"]
+
+    second = AdoptionReport(
+        tag="baseline-2",
+        through="2024_02_01_second",
+        write=False,
+        to_record=[],
+    )
+    assert second.recorded == []
+    assert report.recorded == ["2024_01_01_init"]
