@@ -46,3 +46,25 @@ def test_specs_repository_list_files(tmp_path: Path):
 
     assert result == sorted([tmp_path / "a.md", tmp_path / "b.md", nested / "c.md"])
     assert all(isinstance(p, Path) for p in result)
+
+
+from unittest.mock import MagicMock
+
+
+# ID: b9025855-4fa1-4469-b49d-ba195d77498f
+def test_SpecsRepository_load_text():
+    repo = object.__new__(SpecsRepository)
+    fake_root = Path("/tmp/fake_specs")
+    repo._root = fake_root
+
+    expected_file = MagicMock(spec=Path)
+    expected_file.exists.return_value = True
+    expected_file.read_text.return_value = "# Hello"
+
+    with patch.object(repo, "resolve_rel", return_value=expected_file) as mock_resolve:
+        result = repo.load_text("artifact.md")
+
+    assert result == "# Hello"
+    mock_resolve.assert_called_once_with("artifact.md")
+    expected_file.exists.assert_called_once_with()
+    expected_file.read_text.assert_called_once_with(encoding="utf-8", errors="ignore")
