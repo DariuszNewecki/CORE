@@ -129,7 +129,6 @@ def test_adopt_baseline():
     assert report.recorded == []
 
 
-
 import pytest
 
 from shared.infrastructure.repositories.db.migration_service import migrate_db
@@ -163,3 +162,53 @@ async def test_migrate_db() -> None:
 
     assert result.pending_before == []
     assert result.write is False
+
+
+
+from shared.infrastructure.repositories.db.migration_service import inspect_ledger
+
+
+# ID: e6e038db-4bb0-44cc-81df-d45ea7c67282
+async def test_inspect_ledger():
+    manifest_entry = MagicMock()
+    manifest_entry.id = "0001"
+    manifest_entry.verify = None
+
+    manifest = MagicMock()
+    manifest.entries = [manifest_entry]
+    manifest.order = ["0001", "0002"]
+
+    session = AsyncMock()
+    begin_cm = AsyncMock()
+    begin_cm.__aenter__ = AsyncMock(return_value=None)
+    begin_cm.__aexit__ = AsyncMock(return_value=None)
+    session.begin = MagicMock(return_value=begin_cm)
+
+    session_cm = AsyncMock()
+    session_cm.__aenter__ = AsyncMock(return_value=session)
+    session_cm.__aexit__ = AsyncMock(return_value=None)
+    session_factory = MagicMock(return_value=session_cm)
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.ledger_exists",
+            new=AsyncMock(return_value=True),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service.read_applied",
+            new=AsyncMock(return_value={"0001"}),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.migration_service._probe_safely",
+            new=AsyncMock(return_value=True),
+        ),
+    ):
+        result = await inspect_ledger(manifest, session_factory=session_factory)
+
+    assert result.ledger_present is True
+    assert result.schema_present is True
+    assert result.applied == {"0001"}
+    assert result.pending == ["0002"]
+    assert result.probe_failures == []
+    assert result.baseline_suggestion is None
+    session_factory.assert_called_once()
