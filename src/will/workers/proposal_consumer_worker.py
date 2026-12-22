@@ -39,9 +39,15 @@ from typing import Any
 
 from shared.exceptions import GovernanceInstrumentError
 from shared.infrastructure.intent.operational_config import load_operational_config
+from shared.infrastructure.principal_binding import GOVERNOR
 from shared.logger import getLogger
 from shared.workers.base import Worker
 from will.autonomy.daily_spend_cap import INSTRUMENT as SPEND_CAP_INSTRUMENT
+from will.autonomy.daily_spend_cap import (
+    TEST_GEN_FLOW,
+    is_test_generation,
+    refuse_when_daily_spend_cap_reached,
+)
 from will.autonomy.proposal_consumer_effects import (
     apply_success_effects,
     summarize_flow_step_failures,
@@ -143,6 +149,17 @@ class ProposalConsumerWorker(Worker):
             for proposal in proposals:
                 proposal_id = proposal["proposal_id"]
                 goal = proposal["goal"]
+
+                # A test CORE writes can take minutes. What came to wait for
+                # or from the governor meanwhile goes first (#1609).
+                if results and not proposal.get("by_governor"):
+                    done = {r["proposal_id"] for r in results}
+                    if await self._governor_work_waits(done):
+                        logger.info(
+                            "ProposalConsumerWorker: the governor's proposals go "
+                            "first; the rest of this batch waits."
+                        )
+                        break
 
                 logger.info(
                     "ProposalConsumerWorker: executing proposal '%s' — %s",
@@ -373,27 +390,75 @@ class ProposalConsumerWorker(Worker):
 
     async def _load_approved_proposals(self) -> list[dict[str, Any]]:
         """
-        Load up to _CFG.claim_limit proposals in APPROVED status.
-        Returns minimal dicts: proposal_id, goal.
+        Load up to _CFG.claim_limit approved proposals, the governor's first
+        and the oldest first (ProposalRepository.execution_queue).
+        Returns minimal dicts: proposal_id, goal, by_governor.
+
+        Once the daily money cap stops test generation (ADR-172), its
+        proposals are left out: they wait for a later day, and as the oldest
+        they would otherwise keep all other automatic work from running.
         """
         from body.services.service_registry import service_registry
+        from will.autonomy.proposal_repository import ProposalRepository
+
+        paused = None
+        try:
+            async with service_registry.session() as session:
+                repo = ProposalRepository(session)
+                proposals = await repo.execution_queue(_CFG.claim_limit)
+                tests = [p for p in proposals if is_test_generation(p.actions)]
+                if tests:
+                    try:
+                        await refuse_when_daily_spend_cap_reached(
+                            session, tests[0].actions
+                        )
+                    except GovernanceInstrumentError as exc:
+                        paused = exc.reason
+                        proposals = await repo.execution_queue(
+                            _CFG.claim_limit, without_flow=TEST_GEN_FLOW
+                        )
+        except Exception as e:
+            logger.error(
+                "ProposalConsumerWorker: failed to load approved proposals: %s", e
+            )
+            return []
+        if paused:
+            await _post_spend_cap_reached(self, paused)
+        return [
+            {
+                "proposal_id": p.proposal_id,
+                "goal": p.goal,
+                "by_governor": p.approval_authority == GOVERNOR,
+            }
+            for p in proposals
+        ]
+
+    async def _governor_work_waits(self, done: set[str]) -> bool:
+        """True when a proposal the governor approved is not in ``done``, or a
+        new one still needs the run that makes it approvable."""
+        from body.services.service_registry import service_registry
+        from will.autonomy.pending_proposal_gate import PRE_APPROVAL_CHECK
         from will.autonomy.proposal import ProposalStatus
         from will.autonomy.proposal_repository import ProposalRepository
 
         try:
             async with service_registry.session() as session:
                 repo = ProposalRepository(session)
-                proposals = await repo.list_by_status(
-                    ProposalStatus.APPROVED, limit=_CFG.claim_limit
-                )
-                return [
-                    {"proposal_id": p.proposal_id, "goal": p.goal} for p in proposals
-                ]
+                approved = await repo.execution_queue(_CFG.claim_limit)
+                pending = await repo.list_by_status(ProposalStatus.PENDING)
         except Exception as e:
-            logger.error(
-                "ProposalConsumerWorker: failed to load approved proposals: %s", e
+            logger.warning(
+                "ProposalConsumerWorker: could not look for the governor's work: %s", e
             )
-            return []
+            return False
+        return any(
+            p.approval_authority == GOVERNOR and p.proposal_id not in done
+            for p in approved
+        ) or any(
+            p.approval_required
+            and (p.validation_results or {}).get(PRE_APPROVAL_CHECK) is not True
+            for p in pending
+        )
 
 
 async def _post_spend_cap_reached(worker: Any, reason: str) -> None:

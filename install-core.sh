@@ -645,7 +645,8 @@ run_docker() {
     poetry run core proposals list
     poetry run core proposals approve <id>
 
-  Turn on autonomy (CORE watches and self-heals in the background):
+  Turn on autonomy (needed to approve proposals; with a model connected CORE
+  also writes tests on its own, up to a daily limit: see docs/getting-started.md):
     make daemon-start
 
   Watch CORE write code (uses the models set up above):
@@ -724,11 +725,12 @@ nohup poetry run python -m api.serve \
 echo $! > var/run/core-api.pid
 echo "  API PID $(cat var/run/core-api.pid) — logs: var/logs/core-api.log"
 
-echo "Starting CORE daemon..."
-nohup poetry run core-admin daemon start \
-  >> var/logs/core-daemon.log 2>&1 &
-echo $! > var/run/core-daemon.pid
-echo "  Daemon PID $(cat var/run/core-daemon.pid) — logs: var/logs/core-daemon.log"
+# The daemon and the worker that carries out proposals; fails when one does.
+if ! CORE_DAEMON_LOG_DIR=var/logs infra/scripts/core-daemon.sh start; then
+  echo "CORE did NOT start. Stopping the API again." >&2
+  ./stop.sh
+  exit 1
+fi
 
 echo "CORE is running."
 STARTEOF
@@ -744,8 +746,10 @@ stop_pid() {
   local f="$1" name="$2"
   if [[ -f "$f" ]]; then
     pid=$(cat "$f")
-    if kill -0 "$pid" 2>/dev/null; then
-      kill "$pid" && echo "  stopped ${name} (PID ${pid})"
+    if kill "$pid" 2>/dev/null; then
+      for _ in $(seq 1 30); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+      kill -KILL "$pid" 2>/dev/null || true
+      echo "  stopped ${name} (PID ${pid})"
     else
       echo "  ${name} not running"
     fi
@@ -754,7 +758,7 @@ stop_pid() {
     echo "  no PID file for ${name}"
   fi
 }
-stop_pid var/run/core-daemon.pid "daemon"
+infra/scripts/core-daemon.sh stop
 stop_pid var/run/core-api.pid    "API"
 STOPEOF
   chmod +x stop.sh
@@ -770,7 +774,9 @@ STOPEOF
 
   CORE is installed. Start it with:
 
-    ./start.sh          # API + daemon
+    ./start.sh          # API + background work; with a model connected CORE also
+                        # writes tests on its own, up to a daily limit
+                        # (docs/getting-started.md)
     ./stop.sh           # graceful shutdown
 
   Try it:
