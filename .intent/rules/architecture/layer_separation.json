@@ -48,7 +48,7 @@
             "enforcement": "blocking",
             "authority": "constitution",
             "phase": "audit",
-            "rationale": "Mind defines rules. Will decides. Mind never makes decisions."
+            "rationale": "Mind defines rules and judges against them. Will decides what to do. Mind never decides on action."
         },
         {
             "id": "architecture.body.no_rule_evaluation",

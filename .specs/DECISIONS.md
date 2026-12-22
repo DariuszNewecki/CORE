@@ -1698,8 +1698,10 @@ Record example (format `library-snapshot/1`):
  "pre_findings": [{"item": "M-4", "rule": "role", "message": "…", "blocking": false}]}
 ```
 
-Amended: ADR-175 (2026-11-12) — D15 superseded; ADR-177 (2026-11-14) — D11 superseded.  
-Enforced by: not enforced (nothing built yet; the contract lands with #1328).
+Amended: ADR-175 (2026-11-12) — D15 superseded; ADR-177 (2026-11-14) — D11 superseded;
+ADR-178 (2026-11-14) — built with #1328 (closed 2026-11-11), before the freeze; until 4.0
+`attestation_gate`, `schema_gate` and `publication_gate` get no new work.  
+Enforced by: `src/mind/logic/record_contract.py`; tests `tests/mind/logic/test_record_contract.py`.
 
 ## ADR-174 — Catalog contract: format schemas, checked at load; warnings in 3.x, refusals in 4.0
 
