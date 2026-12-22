@@ -36,9 +36,6 @@ def test_OpenApiCurrentCheck_verify(tmp_path):
     imported_api_main.assert_called_once()
 
 
-
-
-
 # ID: d902419d-fc7d-41c5-8c7e-211da57d5390
 def test_OpenApiCurrentCheck(tmp_path):
     # Arrange: repo root with an API main and a matching generated contract
@@ -67,3 +64,27 @@ def test_OpenApiCurrentCheck(tmp_path):
 
     # Assert: contract matches the rendered document, so no findings
     assert findings == []
+
+
+from unittest.mock import patch
+
+from mind.logic.engines.cli_gate.checks.openapi_current import live_openapi_document
+
+
+# ID: de0d97ec-2a0f-4788-a441-c1b349af94c7
+def test_live_openapi_document():
+    """Test happy path: returns tuple of (rel_path, document) from render function."""
+    with (
+        patch("api.openapi_document.OPENAPI_DOCUMENT", "openapi/schema.json"),
+        patch(
+            "api.openapi_document.render_openapi_document",
+            return_value='{"openapi": "3.0"}',
+        ) as mock_render,
+    ):
+        result = live_openapi_document()
+
+    assert isinstance(result, tuple)
+    assert len(result) == 2
+    assert result[0] == "openapi/schema.json"
+    assert result[1] == '{"openapi": "3.0"}'
+    mock_render.assert_called_once_with()
