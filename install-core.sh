@@ -103,6 +103,12 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
+# Linux only (#1610): CORE learns who approves from the Linux kernel
+# (SO_PEERCRED), which other systems do not have. Stop before changing anything.
+OS_NAME="$(uname -s)"
+[[ "$OS_NAME" == "Linux" ]] \
+  || die "CORE's full runtime runs on Linux only (tested on Ubuntu); this system is ${OS_NAME}. Nothing was installed or changed. Use a Linux machine or a Linux virtual machine."
+
 if [[ "$BARE" -eq 1 ]]; then
   [[ -n "$DB_URL" ]]     || die "--bare requires --db-url postgresql+asyncpg://user:pass@host:5432/dbname"
   [[ -n "$QDRANT_URL" ]] || die "--bare requires --qdrant-url http://host:6333"

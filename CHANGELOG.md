@@ -18,6 +18,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **Texts that no longer matched CORE (#1610):** messages after onboarding name `core project scout` (there is no
   `core-admin project scout`); the pre-commit page and the starter example pin the current release, and the release
   script keeps them there.
+- **Supported system stated (#1610):** the full runtime is Linux only, tested on Ubuntu. The README and the
+  requirements table say so, `install-core.sh` stops on any other system before it changes anything, and the package
+  no longer claims macOS, which was never tested.
 
 ### Added
 

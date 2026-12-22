@@ -12,6 +12,7 @@ If you only want to audit code against rules, you need none of it: see
 
 | Requirement | Version / state |
 |-------------|-----------------|
+| Operating system | **Linux**, tested on Ubuntu; checked by the installer. macOS and Windows are not supported: approvals rely on the Linux kernel telling CORE which account is calling (`SO_PEERCRED`) |
 | Python      | **3.12+** — hard floor, checked by the installer |
 | Docker      | Docker Engine with **Compose v2**, daemon **running** and reachable by your user |
 | Poetry      | installed and on `PATH` |
