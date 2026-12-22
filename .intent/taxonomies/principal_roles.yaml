@@ -1,4 +1,4 @@
-version: "3.1.0"
+version: "3.2.0"
 status: active
 authority: constitutional
 title: CORE Principal Role Taxonomy and Access Register
@@ -165,10 +165,13 @@ operation_modes:
   solo:
     description: >
       An adopter: one OS account, human and assistant indistinguishable to
-      the system. No binding. Governor acts need a human-typed confirmation
-      and leave a record; CORE states plainly that the assistant could have
-      made them.
-    binding: none
+      the system. Switched on only by the root-owned file outside the
+      repository (ADR-132 D10.2, `mode: solo`), which names the account CORE
+      runs as; never by this register, an environment variable or a request
+      (governor 2026-12-22, #1609). Governor acts need a human-typed
+      confirmation and leave a record; CORE states plainly that the assistant
+      could have made them.
+    binding: root_owned_file
     claim: detects_not_prevents
   solo-separated:
     description: >
@@ -185,5 +188,7 @@ operation_modes:
     binding: platform_identity
     claim: prevents_and_separates_duties
 
+# What CORE's own server is, for the checks against this register. The only
+# declaration of it in .intent/, and it switches nothing on.
 deployment:
   mode: solo-separated

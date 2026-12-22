@@ -30,6 +30,10 @@
 #     --llm-api-key-env VAR   a remote server's API key, read from $VAR
 #     --no-llm                skip model setup (offline audit only)
 #
+#   Approvals (both paths, #1609): the installer asks once, at a terminal,
+#   whether to turn on your approvals. That is its only sudo step. Say no and
+#   everything else still installs; approvals stay off until you re-run it.
+#
 # Re-run is safe against a CURRENT database — steps that have already happened
 # are detected and skipped. A database whose CORE schema is not current
 # (pending migrations, an empty ledger, a ledger/schema contradiction, or a
@@ -48,6 +52,10 @@ API_HOST="${CORE_API_HOST:-127.0.0.1}"
 API_PORT="${CORE_API_PORT:-8000}"
 API_PID_FILE="var/run/core-api.pid"
 API_LOG="var/logs/core-api.log"
+# The API's Unix socket: the only way in that tells CORE who is calling.
+API_SOCKET="var/run/core-api.sock"
+# Root-owned, outside the repository: the only switch for solo mode.
+PRINCIPALS_FILE="/etc/core/principals.yaml"
 
 # ---- pretty output ---------------------------------------------------------
 if [[ -t 1 ]]; then
@@ -89,7 +97,7 @@ while [[ $# -gt 0 ]]; do
     --llm-api-key-env=*) LLM_API_KEY_ENV="${1#*=}"; shift ;;
     --no-llm)     LLM_SETUP=0; shift ;;
     -h|--help)
-      sed -n '2,41p' "$0" | sed 's/^#//' | sed 's/^ //'
+      sed -n '2,46p' "$0" | sed 's/^#//' | sed 's/^ //'
       exit 0 ;;
     *) die "Unknown argument: $1. Run with --help for usage." ;;
   esac
@@ -343,6 +351,76 @@ setup_models() {
   fi
 }
 
+# ---- approvals (#1609, ADR-068 D4 solo mode) --------------------------------
+# Who may approve is read only from PRINCIPALS_FILE. The one sudo command below
+# writes it. An existing file is never changed. Never fails the install.
+
+# Empty when CORE accepts this account as the owner, else CORE's own reason.
+approvals_problem() {
+  poetry run python -c '
+import os, sys
+from shared.infrastructure.principal_binding import GOVERNOR, load_principal_binding
+b = load_principal_binding()
+if b.role_for(os.getuid()) != GOVERNOR:
+    sys.stdout.write(b.error or "another account is the governor on this machine")
+' 2>/dev/null || printf 'CORE could not check %s' "$PRINCIPALS_FILE"
+}
+
+approvals_off() {
+  warn "$1"
+  warn "Approvals stay OFF: CORE runs, but you cannot approve proposals or onboard a repository."
+}
+
+setup_approvals() {
+  step "Turning on your approvals"
+  local me problem answer
+  me="$(id -un)"
+  if [[ -e "$PRINCIPALS_FILE" ]]; then
+    problem="$(approvals_problem)"
+    if [[ -z "$problem" ]]; then
+      ok "approvals are on for ${me} (${PRINCIPALS_FILE})"
+    else
+      approvals_off "${PRINCIPALS_FILE} exists and was left unchanged: ${problem}"
+    fi
+    return 0
+  fi
+  if [[ ! "$me" =~ ^[A-Za-z0-9._@][A-Za-z0-9._@-]*$ ]]; then
+    approvals_off "the account name '${me}' cannot be written to ${PRINCIPALS_FILE} safely."
+    return 0
+  fi
+  cat <<EOF
+  CORE needs to know who may approve changes here. It reads that from one file
+  only: ${PRINCIPALS_FILE}, owned by root and outside this repository, so
+  that no program and no AI assistant can appoint itself without your password.
+  Writing it is the only step that needs sudo. It names your account: ${me}
+
+  What this cannot do: an assistant that runs under your account looks the same
+  to CORE as you do. CORE records that with every approval.
+
+EOF
+  if [[ ! -t 0 ]]; then
+    approvals_off "there is no terminal to ask you at. Re-run ./install-core.sh in a terminal to turn them on."
+    return 0
+  fi
+  read -r -p "  Write this file now with sudo? [y/N] " answer || answer=""
+  case "$answer" in
+    y|Y|yes|YES) ;;
+    *) approvals_off "skipped. Re-run ./install-core.sh to turn them on later."; return 0 ;;
+  esac
+  # noclobber (set -C): a file that appeared meanwhile is not overwritten.
+  if ! printf "mode: solo\nprincipals:\n  '%s': principal.governor\n" "$me" \
+      | sudo sh -c 'umask 022; mkdir -p "$(dirname "$1")" && set -C && cat > "$1"' sh "$PRINCIPALS_FILE"; then
+    approvals_off "the file was not written. Re-run ./install-core.sh to try again."
+    return 0
+  fi
+  problem="$(approvals_problem)"
+  if [[ -z "$problem" ]]; then
+    ok "approvals are on for ${me}"
+  else
+    approvals_off "CORE does not accept the file: ${problem}"
+  fi
+}
+
 # ---- schema-state gate (ADR-162 D2/D10, U8a) --------------------------------
 # One read-only decision shared by both paths. The database is in exactly one
 # of three states, and only the first one is ever written to:
@@ -519,9 +597,12 @@ run_docker() {
   step "Starting the CORE API"
   if curl -fsS "http://${API_HOST}:${API_PORT}/health" >/dev/null 2>&1; then
     ok "API already running at http://${API_HOST}:${API_PORT}"
+    [[ -S "$API_SOCKET" ]] \
+      || warn "it runs without the socket approvals need (${API_SOCKET}). Stop it with 'make stop', then re-run this installer."
   else
-    nohup poetry run uvicorn src.api.main:create_app --factory \
-      --host "$API_HOST" --port "$API_PORT" --env-file .env \
+    rm -f "$API_SOCKET"   # left by an API that was stopped
+    nohup poetry run python -m api.serve \
+      --uds "$API_SOCKET" --host "$API_HOST" --port "$API_PORT" \
       >>"$API_LOG" 2>&1 &
     echo $! > "$API_PID_FILE"
     printf '  waiting for the API'
@@ -535,6 +616,7 @@ run_docker() {
   fi
 
   setup_models
+  setup_approvals
 
   # ---- done ------------------------------------------------------------------
   # ADR-155 D1: installation must NOT run the demo. The isolated
@@ -551,6 +633,11 @@ run_docker() {
   Try it yourself:
     poetry run core-admin code audit --offline      # audit this repo, no services
     poetry run core-admin runtime dashboard         # governor situational awareness
+
+  Approve what CORE proposes (when approvals are on):
+    export CORE_API_URL="unix://$(pwd)/${API_SOCKET}"
+    poetry run core proposals list
+    poetry run core proposals approve <id>
 
   Turn on autonomy (CORE watches and self-heals in the background):
     make daemon-start
@@ -624,8 +711,9 @@ API_HOST="${CORE_API_HOST:-127.0.0.1}"
 API_PORT="${CORE_API_PORT:-8000}"
 
 echo "Starting CORE API..."
-nohup poetry run uvicorn src.api.main:create_app --factory \
-  --host "$API_HOST" --port "$API_PORT" --env-file .env \
+rm -f var/run/core-api.sock   # left by an API that was stopped
+nohup poetry run python -m api.serve \
+  --uds var/run/core-api.sock --host "$API_HOST" --port "$API_PORT" \
   >> var/logs/core-api.log 2>&1 &
 echo $! > var/run/core-api.pid
 echo "  API PID $(cat var/run/core-api.pid) — logs: var/logs/core-api.log"
@@ -668,6 +756,7 @@ STOPEOF
 
   # ---- verify ----------------------------------------------------------------
   verify_offline_audit bare
+  setup_approvals
 
   # ---- done ------------------------------------------------------------------
   step "CORE is ready"
@@ -681,6 +770,10 @@ STOPEOF
   Try it:
     poetry run core-admin code audit --offline      # offline audit, no services
     poetry run core-admin runtime dashboard         # situational awareness
+
+  Approve what CORE proposes (when approvals are on):
+    export CORE_API_URL="unix://$(pwd)/${API_SOCKET}"
+    poetry run core proposals list
 
   Then set up the models CORE uses for search and code (Ollama by default;
   --help lists the options for another server):

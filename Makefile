@@ -10,11 +10,9 @@ SHELL := /bin/bash
 
 # ---- Configurable knobs ------------------------------------------------------
 POETRY      ?= poetry
-APP         ?= src.api.main:create_app
-HOST        ?= 0.0.0.0
+HOST        ?= 127.0.0.1
 PORT        ?= 8000
-RELOAD      ?= --reload
-ENV_FILE    ?= .env
+API_SOCKET  ?= var/run/core-api.sock
 
 # Internal helpers
 PY          := $(POETRY) run python
@@ -64,9 +62,10 @@ lock: ## Resolve and lock dependencies
 	$(POETRY) lock
 
 # ---- Run / Stop --------------------------------------------------------------
-run: ## Start the FastAPI server (uvicorn)
-	@echo "🚀 Starting FastAPI server at http://$(HOST):$(PORT)"
-	$(POETRY) run uvicorn $(APP) --factory --host $(HOST) --port $(PORT) $(RELOAD) --env-file $(ENV_FILE)
+run: ## Start the API on $(HOST):$(PORT) and on its Unix socket (needed to approve)
+	@echo "🚀 Starting CORE's API at http://$(HOST):$(PORT) and $(API_SOCKET)"
+	@mkdir -p $(dir $(API_SOCKET)) && rm -f $(API_SOCKET)
+	$(POETRY) run python -m api.serve --uds $(API_SOCKET) --host $(HOST) --port $(PORT)
 
 stop: ## Kill any process listening on $(PORT)
 	@echo "🛑 Stopping any process on port $(PORT)..."

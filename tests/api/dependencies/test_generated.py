@@ -150,6 +150,7 @@ def test_get_governor():
     principal.account = "governor_acct"
     principal.role = "governor"
     principal.binding_error = None
+    principal.solo = False
 
     import api.dependencies as deps
 

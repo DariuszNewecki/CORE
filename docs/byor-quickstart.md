@@ -15,9 +15,8 @@ needs:
 - `core-admin code audit --offline` (Steps 6-8 below) needs **no** running
   services at all — it reads `.intent/` and your source tree directly.
 
-If you already have a CORE instance running somewhere (your own dev install,
-or a shared team instance), skip straight to Step 3 and point `CORE_API_URL`
-at it. If not, Step 2 below is the fastest path to a local one.
+If you already have a CORE instance running on this machine, skip straight to
+Step 3 with `CORE_API_URL` set as at the end of Step 2. If not, Step 2 below is the fastest path to a local one.
 
 ---
 
@@ -33,13 +32,12 @@ at it. If not, Step 2 below is the fastest path to a local one.
 
 **Co-location note:** `onboard`/`promote` write `.intent/` on the **API
 host's** filesystem, not the machine running `core-cli` — per ADR-054 D3,
-`core-api` is loopback-bound and unauthenticated (single-operator, Phase 1),
+`core-api` serves this machine only,
 so it can't safely accept writes to an arbitrary path from an untrusted
 remote client. Run `core-cli` on the same host as the CORE API (or the CORE
 API on the same host as your target repo). `scout`'s ratified rule files, by
 contrast, are written locally by `core-cli` itself — only the rule
 *induction* (reading your code, proposing candidates) goes over the API.
-Details: F-1, `.specs/planning/archive/CORE-CLI-2.9.0-Followups.md`.
 
 **Always pass an absolute path** to `onboard`/`promote`/`scout` — never `.`.
 `core-cli` sends `path` as a plain string over HTTP; a relative path is
@@ -87,18 +85,20 @@ Start the API server. In a fresh clone with no systemd user units installed
 yet, run this in its own terminal (or background it):
 
 ```bash
-poetry run uvicorn src.api.main:create_app --factory --host 127.0.0.1 --port 8000 --env-file .env
+make run
 ```
 
 (`core-admin daemon up` is the operator shortcut for this once you've
 installed CORE's systemd user units — see getting-started.md — but assumes
 they already exist; it's not the bootstrap path for a brand-new machine.)
 
-By default `core-cli` talks to `http://127.0.0.1:8000` (trusted-localhost,
-no auth). If your CORE API is elsewhere, or on a different port, point at it:
+Onboarding a repository is a governor act: CORE accepts it only from the owner,
+over its Unix socket. [Turn on your approvals](getting-started.md#turn-on-your-approvals)
+once, then point `core-cli` at the socket in the CORE checkout. Without this, Steps 4
+and 5 answer 403:
 
 ```bash
-export CORE_API_URL=http://<core-host>:8000
+export CORE_API_URL="unix:///absolute/path/to/CORE/var/run/core-api.sock"
 ```
 
 Full setup detail (LLM configuration, manual install path, verifying the

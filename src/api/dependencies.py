@@ -17,7 +17,10 @@ GOVERNOR GATE (ADR-132 D10.3 as amended, D10.9): ``require_governor`` passes
 only for a caller on the API's Unix socket whose kernel-reported uid the
 principal binding (/etc/core/principals.yaml) maps to principal.governor.
 TCP carries no identity and never passes. A missing or untrustworthy
-binding fails closed: nobody is governor. Multi-tenant UAC (users, orgs,
+binding fails closed: nobody is governor. On a single-account installation
+(``mode: solo`` in that root-owned file) the governor is the account CORE runs
+as, and the recorded name says that an assistant on the account could have
+acted (ADR-068 D4). Multi-tenant UAC (users, orgs,
 API keys) lives in core-platform.
 """
 
@@ -43,6 +46,7 @@ from shared.infrastructure.database.session_manager import get_db_session, get_s
 from shared.infrastructure.principal_binding import (
     GOVERNOR,
     PRODUCER,
+    SOLO,
     load_principal_binding,
 )
 from shared.infrastructure.secrets_service import SecretsService
@@ -78,6 +82,7 @@ class CallerPrincipal:
     account: str | None
     role: str | None
     binding_error: str | None = None
+    solo: bool = False
 
 
 # ID: d1aa4d9f-e173-4be9-a38a-07af629f5e2b
@@ -98,10 +103,13 @@ async def get_caller_principal(request: Request) -> CallerPrincipal:
         account=account,
         role=binding.role_for(uid),
         binding_error=binding.error,
+        solo=binding.mode == SOLO,
     )
 
 
 caller_principal = Depends(get_caller_principal)
+
+SOLO_NOTE = "(solo mode: the owner, or an assistant using the same account)"
 
 
 # ID: 51909dc3-f9ca-42fa-8ca2-82f51b2b5c62
@@ -111,14 +119,19 @@ async def get_governor(
     """The governor's identity, or 403 (ADR-132 D10.3 as amended).
 
     The returned ``sub`` is the OS account the kernel reported; routes stamp
-    it as the actor (D10.4) and never take an actor from the request.
+    it as the actor (D10.4) and never take an actor from the request. In solo
+    mode it also says what CORE cannot know: person and assistant share the
+    account (ADR-068 D4, detects_not_prevents).
     """
     if principal.uid is None:
         raise HTTPException(
             status_code=403,
             detail=(
-                "Governor acts are accepted only on CORE's Unix socket "
-                "(CORE_API_URL=unix:///run/core/api/api.sock); TCP carries no identity."
+                "Governor acts are accepted only on CORE's Unix socket; TCP carries "
+                "no identity. Set CORE_API_URL=unix:///run/core/api/api.sock on a "
+                "host with separate accounts, or CORE_API_URL="
+                "unix://<CORE checkout>/var/run/core-api.sock on an installation "
+                "by install-core.sh."
             ),
         )
     if principal.role != GOVERNOR or principal.account is None:
@@ -126,7 +139,10 @@ async def get_governor(
             f"account {principal.account or principal.uid!s} is not bound to {GOVERNOR}"
         )
         raise HTTPException(status_code=403, detail=f"Not the governor: {reason}.")
-    return {"sub": principal.account, "principal": GOVERNOR}
+    actor = principal.account
+    if principal.solo:
+        actor = f"{actor} {SOLO_NOTE}"
+    return {"sub": actor, "principal": GOVERNOR}
 
 
 require_governor = Depends(get_governor)

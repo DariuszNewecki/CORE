@@ -174,7 +174,9 @@ Serves CORE to an AI assistant over MCP. See [Connect your AI assistant](connect
 
 Asks you to type the proposal's short id and refuses without a terminal.
 Only the governor can approve, from their own account, over CORE's Unix
-socket: `CORE_API_URL=unix:///run/core/api/api.sock core proposals approve <id>`.
+socket: `CORE_API_URL=unix:///run/core/api/api.sock core proposals approve <id>`
+(on an installation by `install-core.sh`: `unix://<checkout>/var/run/core-api.sock`, see
+[Turn on your approvals](getting-started.md#turn-on-your-approvals)).
 Over TCP, or from any other account, CORE answers 403. CORE records your
 account as the approver; the command cannot name someone else.
 

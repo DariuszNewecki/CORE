@@ -661,8 +661,6 @@ classifications:
     governance_namespace: project::core
   - path: .intent/workers/canary_janitor.yaml
     governance_namespace: framework
-  - path: .intent/enforcement/config/deployment_mode.yaml
-    governance_namespace: framework
   - path: .intent/enforcement/config/generation_budget.yaml
     governance_namespace: framework
   - path: .intent/enforcement/config/governed_prompts.yaml

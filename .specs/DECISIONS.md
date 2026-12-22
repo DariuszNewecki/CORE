@@ -617,7 +617,9 @@ a blocking finding.
 Amended: amendment 2026-10-11 (A1–A3, A6.1; D4 superseded); governor redesign 2026-10-12, 2492cb8c
 (two roles); amendment 2026-10-15, the governor's final RBAC proposal (D2, D3, D6; core-darek
 replaces darek as the governor's account and needs no sudo; supersedes A4's account table and
-D10.9's "never an account a model session runs as"). Source:
+D10.9's "never an account a model session runs as"); amendment 2026-12-22, governor (#1609): D4's solo
+mode is built. Only `mode: solo` in root-owned /etc/core/principals.yaml switches it on, for the
+account CORE runs as; the unread deployment_mode.yaml, which contradicted the register, is gone. Source:
 .intent/taxonomies/principal_roles.yaml 3.0.0.  
 Enforced by: src/body/services/proposal_submission_service.py,
   src/mind/logic/engines/artifact_gate.py, src/shared/infrastructure/intent/cognitive_roles.py (+5
@@ -1195,7 +1197,9 @@ the gate is live (D10.17, 27265f2c, 2026-10-12). D8 no longer passes everything:
 needs a governor-approved proposal (e422df7a, 2026-10-12). Approvals stamp approved_by = governor
 and keep the OS account in approved_by_original (555d35a9, 2026-10-12) The account
 bound to principal.governor is core-darek, per the register in principal_roles.yaml (ADR-068
-amendment 2026-10-15); D10.9's human-only account no longer holds.  
+amendment 2026-10-15); D10.9's human-only account no longer holds. 2026-12-22 (#1609): on a
+single-account installation the same file says `mode: solo` and names the account CORE runs as;
+without that line, that account is never the governor.  
 Enforced by: architecture.api.route_module_must_declare_exposure,
   architecture.api.router_exposure_must_match_dependencies,
   architecture.sandbox.tests_run_in_sandbox, governance.logic_mutation.governed,

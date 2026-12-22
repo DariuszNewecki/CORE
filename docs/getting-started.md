@@ -154,6 +154,40 @@ poetry run core-admin database status
 
 ---
 
+## Turn on your approvals
+
+CORE never approves a risky change by itself: that is the owner's act. It accepts one only
+from the account named in `/etc/core/principals.yaml`, a file owned by root and outside the
+repository, so that no program and no AI assistant can appoint itself without your password.
+
+`./install-core.sh` asks whether to write that file. It is the installer's only `sudo` step.
+If you say no, or run the installer without a terminal, everything else installs and
+approvals stay off: approving, rejecting and onboarding a repository answer 403. Re-run the
+installer to turn them on. By hand:
+
+```bash
+sudo sh -c 'umask 022; mkdir -p /etc/core && cat > /etc/core/principals.yaml' <<EOF
+mode: solo
+principals:
+  '$(id -un)': principal.governor
+EOF
+```
+
+Run it as the account that runs CORE. Then, in the CORE checkout with the API running:
+
+```bash
+export CORE_API_URL="unix://$(pwd)/var/run/core-api.sock"
+poetry run core proposals list
+poetry run core proposals approve <id>     # asks you to type the short id
+```
+
+**What this does not protect against.** On one account CORE cannot tell you from an assistant
+that runs as you; every approval is recorded with that remark. Separate OS accounts per role
+prevent it; CORE's own server runs that way. To turn approvals off: `sudo rm
+/etc/core/principals.yaml`.
+
+---
+
 ## Configure a model
 
 CORE uses two models: an **embedding model** for search (it must return

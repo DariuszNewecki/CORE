@@ -8,6 +8,14 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A normal full install can approve proposals and onboard a repository (#1609):** since 2.14.3 both answered 403,
+  because only a server with separate accounts had a governor. `install-core.sh` now starts the API with its Unix
+  socket and asks once, with one sudo step, to name you as the owner in root-owned `/etc/core/principals.yaml`
+  (`mode: solo`). Say no and the rest still installs, with approvals off. Existing installations: stop the API
+  (`make stop`, or `./stop.sh`) and re-run the installer. No database migration.
+
 ### Added
 
 - **Coherence check takes a second look (#1571):** it reads the full texts behind each suspicion and says whether it

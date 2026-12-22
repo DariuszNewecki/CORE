@@ -14,11 +14,24 @@ yields an empty binding carrying the reason. Nobody is ``principal.governor``
 under an empty binding. The loader never raises and never falls back to a
 permissive default.
 
-File shape::
+File shape on a host with one OS account per role (``solo-separated``, the
+default when no mode is written)::
 
     principals:
       core-darek: principal.governor
       core-claude: principal.producer
+
+File shape on a single-account installation (``solo``, ADR-068 D4), written
+by ``install-core.sh`` in one sudo step::
+
+    mode: solo
+    principals:
+      alice: principal.governor
+
+This file is the only switch for solo mode (governor 2026-12-22, #1609):
+never ``.intent/``, an environment variable or a request. In solo mode the
+one principal is the account CORE itself runs as. In the other mode that
+account is never the governor. A file that says anything else binds nobody.
 
 Keys are OS account names, resolved to uids at load time. ADR-068: at most
 one account is bound to ``principal.governor``, the Governor's account in
@@ -28,6 +41,7 @@ the register (``.intent/taxonomies/principal_roles.yaml``, amendment
 
 from __future__ import annotations
 
+import os
 import pwd
 import stat
 from dataclasses import dataclass, field
@@ -43,6 +57,8 @@ logger = getLogger(__name__)
 PRINCIPAL_BINDING_PATH = Path("/etc/core/principals.yaml")
 GOVERNOR = "principal.governor"
 PRODUCER = "principal.producer"
+SOLO = "solo"
+SEPARATED = "solo-separated"
 
 
 @dataclass(frozen=True)
@@ -53,6 +69,7 @@ class PrincipalBinding:
     roles_by_uid: dict[int, str] = field(default_factory=dict)
     accounts_by_uid: dict[int, str] = field(default_factory=dict)
     error: str | None = None
+    mode: str = SEPARATED
 
     # ID: 875e0c60-78bc-487c-9d27-3269174c53c5
     def role_for(self, uid: int) -> str | None:
@@ -76,16 +93,36 @@ def _custody_problem(path: Path, trusted_owner_uid: int) -> str | None:
     return None
 
 
+def _mode_problem(
+    mode: str, roles_by_uid: dict[int, str], service_uid: int
+) -> str | None:
+    """Why the bound accounts do not fit *mode*, or None."""
+    if mode == SOLO:
+        if roles_by_uid != {service_uid: GOVERNOR}:
+            return (
+                f"mode {SOLO} binds exactly one account, the one CORE runs as "
+                f"(uid {service_uid}), to {GOVERNOR}"
+            )
+    elif roles_by_uid.get(service_uid) == GOVERNOR:
+        return (
+            f"the account CORE runs as (uid {service_uid}) is bound to {GOVERNOR}; "
+            f"only a file that says 'mode: {SOLO}' may do that"
+        )
+    return None
+
+
 # ID: 2796b734-192b-4a75-896c-fa2270829ea4
 def load_principal_binding(
     path: Path = PRINCIPAL_BINDING_PATH,
     *,
     trusted_owner_uid: int = 0,
+    service_uid: int | None = None,
 ) -> PrincipalBinding:
     """Load the binding at *path*; on any problem return an empty binding.
 
     *trusted_owner_uid* is the only owner accepted for the file and its
-    directory: root in deployment. Tests pass their own uid.
+    directory: root in deployment. *service_uid* is the account CORE runs as,
+    this process's own when not given. Tests pass their own.
     """
     try:
         if not path.is_file():
@@ -101,6 +138,10 @@ def load_principal_binding(
         document.get("principals"), dict
     ):
         return _refuse(f"{path}: expected a top-level 'principals:' mapping")
+
+    mode = document.get("mode", SEPARATED)
+    if mode not in (SOLO, SEPARATED):
+        return _refuse(f"{path}: unknown mode {mode!r}")
 
     roles_by_uid: dict[int, str] = {}
     accounts_by_uid: dict[int, str] = {}
@@ -120,4 +161,12 @@ def load_principal_binding(
     if len(governors) > 1:
         return _refuse(f"{path}: more than one account bound to {GOVERNOR}")
 
-    return PrincipalBinding(roles_by_uid=roles_by_uid, accounts_by_uid=accounts_by_uid)
+    problem = _mode_problem(
+        mode, roles_by_uid, os.getuid() if service_uid is None else service_uid
+    )
+    if problem:
+        return _refuse(f"{path}: {problem}")
+
+    return PrincipalBinding(
+        roles_by_uid=roles_by_uid, accounts_by_uid=accounts_by_uid, mode=mode
+    )
