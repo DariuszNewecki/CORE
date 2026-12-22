@@ -8,6 +8,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Changed
+
+- **Catalog that names a missing engine (ADR-174 D8):** in 4.0 it will still load, and its rules for that engine
+  give the engine-missing finding, as ADR-178 D4 says. The warning no longer announces a refusal.
+
 ## [3.4.1] — 2026-12-21
 
 Patch release: one fix. Consumers: pipx and uvx installs (the README's second install path, and the MCP registry

@@ -28,7 +28,7 @@ mandate:
   responsibility: >
     Walk the CORE repository and build the structural self-model:
     extract AST call graph edges into core.symbol_calls,
-    register all non-Python artifacts into core.repo_artifacts,
+    register every crawled file, Python included, into core.repo_artifacts,
     and cross-reference artifacts to symbols in core.artifact_symbol_links.
     Skips unchanged files via SHA256 content hash. Never follows symlinks.
     Does not embed -- embedding is delegated to RepoEmbedderWorker.
