@@ -174,3 +174,23 @@ def test_PhaseWorkflowResult_total_actions():
 
     empty_instance = PhaseWorkflowResult(ok=True, phase_results=[])
     assert empty_instance.total_actions == 0
+
+
+from shared.models.workflow_models import PhaseResult
+
+
+# ID: 0f583db1-7c1b-4a7b-a650-622f95524ace
+def test_PhaseResult():
+    result = PhaseResult(name="planning", ok=True, data={"steps": ["a", "b"]})
+
+    assert result.name == "planning"
+    assert result.ok is True
+    assert result.data == {"steps": ["a", "b"]}
+    assert result.error == ""
+    assert result.duration_sec == 0.0
+
+    # Default mutable field should be independent per instance
+    other = PhaseResult(name="code_generation", ok=False, error="boom")
+    assert other.data == {}
+    assert other.error == "boom"
+    assert result.data != other.data
