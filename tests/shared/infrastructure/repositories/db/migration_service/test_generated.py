@@ -258,8 +258,6 @@ def test_LedgerInspection_empty_ledger_on_populated_schema() -> None:
     assert result is True
 
 
-
-
 # ID: 45372e2f-40f3-4c4c-a68d-866a61d51b13
 def test_LedgerInspection():
     inspection = LedgerInspection(
@@ -282,3 +280,33 @@ def test_LedgerInspection():
         baseline_suggestion=None,
     )
     assert populated.empty_ledger_on_populated_schema is False
+
+
+
+
+
+# ID: 29d0cdfe-30d2-4fbf-aba3-dc4ae8b70cca
+def test_MigrationReport_skipped():
+    report = MigrationReport.__new__(MigrationReport)
+
+    skipped_result = MagicMock()
+    skipped_result.id = "migration_001"
+    skipped_result.outcome = MigrationOutcome.SKIPPED_RECORDED
+
+    applied_result = MagicMock()
+    applied_result.id = "migration_002"
+    applied_result.outcome = MigrationOutcome.APPLIED
+
+    another_skipped = MagicMock()
+    another_skipped.id = "migration_003"
+    another_skipped.outcome = MigrationOutcome.SKIPPED_RECORDED
+
+    report.results = [skipped_result, applied_result, another_skipped]
+
+    skipped_attr = getattr(MigrationReport, "skipped", None)
+    if isinstance(skipped_attr, property):
+        result = report.skipped
+    else:
+        result = report.skipped()
+
+    assert result == ["migration_001", "migration_003"]
