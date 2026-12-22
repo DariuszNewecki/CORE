@@ -116,8 +116,6 @@ def test_DetailedPlanStep_from_execution_task():
     }
 
 
-
-
 # ID: 4c439e18-e50c-4259-8e6f-c9d79afd19e6
 def test_DetailedPlanStep():
     task = MagicMock()
@@ -141,3 +139,26 @@ def test_DetailedPlanStep():
         "original_task": "Create the main module",
         "task_action": "file.create",
     }
+
+
+# ID: 333e3113-67c3-453f-a73e-f7b4c1c52251
+def test_PhaseWorkflowResult():
+    from shared.models.workflow_models import PhaseWorkflowResult
+
+    # ID: 19eb9080-3df6-40b5-9c06-46a979ef41b7
+    class DummyPhaseResult:
+        def __init__(self, ok):
+            self.ok = ok
+
+    result = PhaseWorkflowResult.__new__(PhaseWorkflowResult)
+    result.phase_results = [
+        DummyPhaseResult(True),
+        DummyPhaseResult(False),
+        DummyPhaseResult(True),
+        DummyPhaseResult(False),
+    ]
+
+    failed = result.failed_actions
+
+    assert len(failed) == 2
+    assert all(p.ok is False for p in failed)
