@@ -299,6 +299,38 @@ def test_core_command_skips_brain_services_when_not_required():
     mock_core_context.registry.get_auditor_context.assert_not_called()
 
 
+@pytest.mark.parametrize(
+    "declared, warmed",
+    [
+        ({"requires_context": False}, False),
+        ({"requires_context": True}, True),
+        ({}, True),
+        ({"requires_context": False, "requires_brain_services": True}, True),
+    ],
+)
+def test_brain_services_follow_requires_context_unless_declared(
+    declared: dict[str, bool], warmed: bool
+) -> None:
+    """A command that needs no context gets no services warmed. Declaring it
+    per command was forgotten three times (#1055, #1167, and llm-resources
+    author on 2026-12-22)."""
+    ctx = Mock(spec=typer.Context)
+    ctx.obj = Mock(qdrant_service=None, cognitive_service=None, auditor_context=None)
+    registry = ctx.obj.registry
+    registry.get_qdrant_service = AsyncMock()
+    registry.get_cognitive_service = AsyncMock()
+    registry.get_auditor_context = AsyncMock()
+
+    @core_command(**declared)
+    async def command(ctx: typer.Context) -> None:
+        return None
+
+    command(ctx)
+    assert registry.get_qdrant_service.called is warmed
+    assert registry.get_cognitive_service.called is warmed
+    assert registry.get_auditor_context.called is warmed
+
+
 def test_core_command_preserves_function_metadata():
     """Test that core_command preserves the wrapped function's metadata."""
 

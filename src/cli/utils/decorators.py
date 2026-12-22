@@ -78,7 +78,7 @@ def core_command(
     confirmation: bool = False,
     requires_context: bool = True,
     offline_capable: bool = False,
-    requires_brain_services: bool = True,
+    requires_brain_services: bool | None = None,
 ):
     """
     Primary constitutional wrapper for CORE CLI commands.
@@ -91,6 +91,11 @@ def core_command(
     construction and would crash for a pip-installed runtime that has no
     DB available. See #544.
 
+    `requires_brain_services` follows `requires_context` when not given: a
+    command that needs no context cannot read services from it, so none are
+    warmed. Commands that only call CORE's API run for an account without
+    `QDRANT_URL` or `DATABASE_URL`.
+
     `requires_brain_services=False` declares that a command is *inherently*
     stateless — it never reads `qdrant_service` / `cognitive_service` /
     `auditor_context` (e.g. file-only projections like `intent sync
@@ -101,6 +106,10 @@ def core_command(
     is unreachable — neither of which such a command should ever incur. This
     lets these commands run in a stateless CI runner with no DB/Qdrant.
     """
+
+    warm_brain_services = (
+        requires_context if requires_brain_services is None else requires_brain_services
+    )
 
     # ID: e5c51712-e73d-44d2-97a9-82b48817646d
     def decorator(func: Callable[P, R]) -> Callable[P, R]:
@@ -183,7 +192,7 @@ def core_command(
                 try:
                     if (
                         not offline_run
-                        and requires_brain_services
+                        and warm_brain_services
                         and ctx
                         and ctx.obj
                         and hasattr(ctx.obj, "registry")
