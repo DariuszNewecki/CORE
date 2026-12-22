@@ -85,7 +85,6 @@ def test_DetailedPlan():
     assert empty_plan.step_count == 0
 
 
-
 from shared.models.workflow_models import DetailedPlanStep
 
 
@@ -114,4 +113,31 @@ def test_DetailedPlanStep_from_execution_task():
     assert result.metadata == {
         "original_task": "Create the main module",
         "task_action": "create_file",
+    }
+
+
+
+
+# ID: 4c439e18-e50c-4259-8e6f-c9d79afd19e6
+def test_DetailedPlanStep():
+    task = MagicMock()
+    task.action = "file.create"
+    task.step = "Create the main module"
+    params_mock = MagicMock()
+    params_mock.model_dump.return_value = {
+        "file_path": "src/main.py",
+        "code": "src/main.py",
+    }
+    task.params = params_mock
+
+    step = DetailedPlanStep.from_execution_task(task, code="print('hello')")
+
+    assert step.action == "file.create"
+    assert step.description == "Create the main module"
+    assert step.params["file_path"] == "src/main.py"
+    assert step.params["code"] == "print('hello')"
+    assert step.is_critical is True
+    assert step.metadata == {
+        "original_task": "Create the main module",
+        "task_action": "file.create",
     }
