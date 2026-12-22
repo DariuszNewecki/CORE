@@ -15,6 +15,8 @@ Constitutional Compliance:
 - Mind layer cognitive instrument; reads constitutional documents and invokes
   the LLM judge only for SAMECONCERN and R1_SCOPED.
 - LLM has no enforcement power — every output is a candidate for human triage.
+  The second look (ADR-067, governor decision 2026-12-22) adds advice to each
+  candidate; it decides and dismisses nothing.
 - No direct database access from this module: writes route through
   CoherenceService (body layer).
 - Per ADR-073 D4: vector-dependent checks (SAMECONCERN, R1_SCOPED) refuse
@@ -43,7 +45,7 @@ if TYPE_CHECKING:
     from body.services.coherence_service import CoherenceService
     from body.services.governance_claims_service import GovernanceClaimsService
 
-    from .checks.base import CheckClass
+    from .checks.base import CheckClass, CoherenceCandidate
 
 
 logger = getLogger(__name__)
@@ -55,9 +57,10 @@ __all__ = ["CoherenceChecker"]
 class CoherenceChecker:
     """Orchestrator for the ADR-073 D3 check classes.
 
-    Produces candidates only — no verdicts, no enforcement actions, no
-    constitutional amendments. All human triage runs through
-    ``core-admin coherence triage``.
+    Raises suspicions, then takes a second look at each: false alarm, real or
+    unsure (``second_look``). No enforcement actions, no constitutional
+    amendments. The governor's triage runs through ``core-admin coherence
+    triage``.
     """
 
     # ID: 5ae048c9-f6c7-4200-a4f1-193cbc82f1b9
@@ -72,6 +75,7 @@ class CoherenceChecker:
         self._coherence_service = coherence_service
         self._repo_root = Path(repo_root)
         self._claims_service = claims_service
+        self._raised: list[tuple[str, CoherenceCandidate]] = []
 
     # ID: 2e4a95a7-fdac-427a-94eb-ed20ce2930c9
     async def run(self, full: bool = False, sample_rules: int | None = None) -> str:
@@ -101,6 +105,7 @@ class CoherenceChecker:
             }
         )
         await self._coherence_service.update_manifest(run_id, manifest)
+        await self._second_look(run_id, manifest)
         # Self-guarded close for zero-candidate scans — the triage-driven
         # auto-close never fires when no candidates exist (issue #458). The
         # service method's WHERE clause makes this a no-op when candidates
@@ -117,6 +122,34 @@ class CoherenceChecker:
         )
         return run_id
 
+    async def _second_look(self, run_id: str, manifest: list[dict]) -> None:
+        """Record what the full texts say about every suspicion of this run.
+
+        Advice only: each suspicion stays unreviewed until the governor
+        triages it."""
+        if not self._raised:
+            return
+        from .second_look import take_second_look
+
+        looks = [
+            (
+                candidate_id,
+                await take_second_look(
+                    self._cognitive_service, self._repo_root, candidate
+                ),
+            )
+            for candidate_id, candidate in self._raised
+        ]
+        manifest.append(
+            {
+                "domain": "_meta",
+                "path": None,
+                "type": "second_look",
+                "looks": [look.as_record(cid) for cid, look in looks],
+            }
+        )
+        await self._coherence_service.update_manifest(run_id, manifest)
+
     # ------------------------------------------------------------------ #
     # Check-class dispatch
     # ------------------------------------------------------------------ #
@@ -126,7 +159,7 @@ class CoherenceChecker:
         from shared.governance.coherence_harvester import NormativeMarkerRegister
         from shared.infrastructure.intent.intent_repository import get_intent_repository
 
-        from .checks.base import CheckIncomplete, CheckSkipped, CoherenceCandidate
+        from .checks.base import CheckIncomplete, CheckSkipped
         from .checks.cross_ns_direction import CrossNsDirectionCheck
         from .checks.dispatch_parity import DispatchParityCheck
         from .checks.intent_binding import IntentBindingCheck
@@ -137,6 +170,7 @@ class CoherenceChecker:
         from .checks.vocabulary import VocabularyCheck
 
         register = NormativeMarkerRegister.from_intent(get_intent_repository())
+        self._raised = []
 
         if self._claims_service is None:
             logger.info(
@@ -220,13 +254,14 @@ class CoherenceChecker:
                     carried += 1
                     continue
                 raised.append(candidate)
-                await self._coherence_service.add_candidate(
+                candidate_id = await self._coherence_service.add_candidate(
                     run_id=run_id,
                     relation=candidate.relation,
                     documents=candidate.documents,
                     claim=candidate.claim,
                     rationale=candidate.rationale,
                 )
+                self._raised.append((candidate_id, candidate))
             candidates = raised
             if incomplete is not None:
                 status[check.relation] = {

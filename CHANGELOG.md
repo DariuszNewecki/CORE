@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **Coherence check takes a second look (#1571):** it reads the full texts behind each suspicion and says whether it
+  looks false, looks real (with a suggested fix) or cannot be settled. Quotes are checked against the files. It is
+  advice: nothing is dismissed or changed without the governor. No database migration.
+
 ### Changed
 
 - **Catalog that names a missing engine (ADR-174 D8):** in 4.0 it will still load, and its rules for that engine

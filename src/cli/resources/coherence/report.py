@@ -18,6 +18,7 @@ from rich.table import Table
 
 from body.services.coherence_service import CoherenceService
 from cli.logic.coherence_coverage import check_class_coverage, coverage_lines
+from cli.logic.coherence_second_look import second_look_lines
 from cli.utils import core_command
 from shared.infrastructure.database.session_manager import get_session
 
@@ -73,6 +74,7 @@ async def report_command(
     _render_manifest(run.get("input_manifest") or [])
     _render_check_classes(run.get("input_manifest") or [])
     _render_candidates(candidates)
+    _render_second_look(run.get("input_manifest") or [], candidates)
     _render_unreviewed(candidates)
     _render_triage_summary(candidates)
 
@@ -143,6 +145,12 @@ def _render_candidates(candidates: list[dict]) -> None:
             f"[{color}]{decision}[/{color}]",
         )
     console.print(table)
+
+
+def _render_second_look(manifest: list[dict], candidates: list[dict]) -> None:
+    """What the second look found, group by group; nothing for an older run."""
+    for line in second_look_lines(manifest, candidates):
+        console.print(escape(line), soft_wrap=True)
 
 
 def _render_unreviewed(candidates: list[dict]) -> None:

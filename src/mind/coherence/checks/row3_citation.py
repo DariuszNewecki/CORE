@@ -130,6 +130,7 @@ class Row3CitationCheck:
                     CoherenceCandidate(
                         relation=self.relation,
                         documents=[rel],
+                        excerpts=(section_text.strip(),),
                         claim=(
                             f"Paper § '{heading}' contains normative markers but "
                             "cites no enforcing rule and carries no aspirational/pending marker."

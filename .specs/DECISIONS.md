@@ -589,7 +589,12 @@ D1 — Storage Schema; D2 — CLI Surface; D3 — LLM Invocation Model (supersed
 check-class taxonomy); D4 — Scheduling and Daemon Integration; D5 — Governance Dashboard Signal; D6
 — Cleanup Verbs (added 2026-05-31).  
 Amended by: ADR-073 (D3). Governor decision 2026-10-10: a dismissed candidate is not re-raised
-unless one of its documents changed since.  
+unless one of its documents changed since. Governor decision 2026-12-22 (#1571): the checker takes
+a second look. It opens the full texts behind each suspicion and says whether it looks false, looks
+real or cannot be settled, with the sentences it relies on (checked against the text without an LLM)
+and, for a real one, a suggested fix. It is advice: the governor triages every suspicion and nothing
+is changed without the governor's go. Dismissing false alarms by itself was tried and not adopted:
+in a trial on 53 answered suspicions it called 5 of 17 real ones false.  
 Enforced by: architecture.namespace.no_direct_protected_access
 
 ## ADR-068 — Principal Role Taxonomy

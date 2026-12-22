@@ -16,6 +16,9 @@ class CoherenceCandidate:
     documents: list[str]
     claim: str
     rationale: str
+    excerpts: tuple[str, ...] = ()
+    """The passage meant in each document, in the order of ``documents``, for the
+    second look. Not stored."""
 
 
 # ID: e518aa0c-3135-4154-913f-a1aa8f95212e
