@@ -54,3 +54,19 @@ def test_parse_write_blocks():
         "src/app.py": "print('hello')",
         "README.md": "# Title\nBody text",
     }
+
+
+from shared.utils.parsing import extract_json_from_response
+
+
+# ID: 1ce88e42-610e-418e-9b87-276cd7b2e14a
+def test_extract_json_from_response():
+    # Happy path: raw JSON object embedded in text (no markdown block)
+    with patch("shared.utils.parsing._extract_from_markdown", return_value=None):
+        with patch(
+            "shared.utils.parsing._extract_raw_json",
+            return_value={"key": "value"},
+        ):
+            result = extract_json_from_response('Here is the JSON: {"key": "value"}')
+
+    assert result == {"key": "value"}
