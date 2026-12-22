@@ -169,8 +169,6 @@ def test_list_all_processes():
     assert output == fake_result.stdout
 
 
-
-
 # ID: afd8bd71-6534-44e4-ba7b-5b214a5700e4
 def test_run_systemctl():
     from shared.utils.subprocess_utils import run_systemctl
@@ -193,3 +191,17 @@ def test_run_systemctl():
         assert result.stdout == "active"
         assert result.stderr == ""
         assert result.returncode == 0
+
+
+
+from shared.utils.subprocess_utils import systemctl_service_user
+
+
+# ID: 13b41d39-b985-498a-9b9c-ae0f5b2c9892
+def test_systemctl_service_user():
+    with patch.dict("os.environ", {"CORE_SERVICE_USER": "coresvc"}, clear=False):
+        with patch("os.geteuid", return_value=1000):
+            with patch("pwd.getpwuid") as mock_getpwuid:
+                mock_getpwuid.return_value.pw_name = "core"
+                result = systemctl_service_user()
+                assert result == "coresvc"
