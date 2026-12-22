@@ -366,3 +366,14 @@ def test_SubprocessTimeoutError():
     assert isinstance(error, SubprocessTimeoutError)
     assert isinstance(error, TimeoutError)
     assert "command timed out" in str(error)
+
+
+from shared.utils.subprocess_utils import SubprocessCommandError
+
+
+# ID: 8b790ced-989b-4a6f-b17a-ede84fd3baf2
+def test_SubprocessCommandError():
+    err = SubprocessCommandError("command failed: ls exited with 1")
+    assert isinstance(err, SubprocessCommandError)
+    assert isinstance(err, Exception)
+    assert str(err) == "command failed: ls exited with 1"
