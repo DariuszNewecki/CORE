@@ -26,13 +26,14 @@ src/cli/     Typer commands; Rich rendering only here
 
 ## Facts (update when they change)
 
-- PyPI: `core-runtime` 3.4.1 (2026-12-21; vulture via the engine's interpreter, #1591;
-  consumers: pipx/uvx installs, proof run 13). 3.4.0 (same day) added the MCP registry
-  listing `io.github.DariuszNewecki/core`. CI's released-engine pin (`RELEASED_ENGINE`) is 3.4.1.
-- Latest proof run: 13 (2026-12-22, on 3.4.1 from PyPI; summary on #1053): README
-  new-project path, pipx route, #1591 on a CORE clone, and run 12's three foreign repos;
-  gate met, one wording issue (#1595). Before it: 12 (#1517) and 11, both on 3.3.0.
-  Next number: 14. The reports live with the cold-room session, which sets run numbers.
+- PyPI: `core-runtime` 3.4.2 (2026-12-22; a normal full install can approve and commit a
+  change, #1609; consumers: everyone on the full install guide). MCP registry listing:
+  `io.github.DariuszNewecki/core`. CI's released-engine pin (`RELEASED_ENGINE`) is 3.4.2.
+- Latest proof run: 16 (2026-12-22, main fa8abb74; summary on #1609): full install on a
+  clean Ubuntu machine, from the installer to an approved commit; passed. Runs 14 and 15
+  found the faults it confirms fixed; run 13 (on 3.4.1 from PyPI, #1053) met the gate for
+  the README paths. Next number: 17. The reports live with the cold-room session, which
+  sets run numbers.
 - Production-ready (docs/release.md): stays Beta until an independent person, not an AI
   agent, installs CORE from the README and uses it.
 - Credentials: a closed list (governor 2026-10-23). No new token, no permission
