@@ -1,12 +1,10 @@
 # CLAUDE.md — CORE
 
-## v3 done; post-v3 work (since 2026-10-29)
+## Where work goes
 
-The freeze ended 2026-10-29: every v3 gate issue is closed (milestone
-CORE 3.0: 47 closed, 0 open: 43 issues, 4 PRs). New issues go in milestone
-Backlog; a release milestone (CORE 3.x) holds only work for that release. No new features
-before the v3 release. New infrastructure (timers, crons, credentials,
-services) needs the governor's yes first.
+New issues go in milestone Backlog; a release milestone (CORE 3.x) holds only work for
+that release. New infrastructure (timers, crons, credentials, services) needs the
+governor's yes first.
 
 CORE is a Python runtime that audits a codebase against rules in `.intent/`, records
 violations in PostgreSQL, proposes fixes, and logs the chain from finding to commit.
@@ -91,8 +89,8 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
 
 ## Working rules
 
-- Fixes on a branch that touch only `src/`, `tests/` or `infra/` scripts, within
-  the freeze above: do them and report afterwards. A fix needs no permission;
+- Fixes on a branch that touch only `src/`, `tests/` or `infra/` scripts:
+  do them and report afterwards. A fix needs no permission;
   new infrastructure (timers, crons, credentials, services) is not a fix and
   needs the governor's yes first.
 - Everything the governor must act on goes in one list: at most once a day, at most 3 items.
@@ -131,11 +129,11 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
 
 ## What we measure (governor 2026-10-18)
 Every task and PR serves at least one of these; say which in the PR's first line after any "Host change:".
-1. Features vs gap fixes (no new features until v3)
+1. Features vs gap fixes
 2. Infra issues closed
 3. Tests written autonomously by CORE
 4. Bugs fixed
-5. Progress to CORE goals (v3 gates)
+5. Progress to CORE goals
 6. Maturity
 7. Robustness
 8. Product vs factory time: prefer product work
