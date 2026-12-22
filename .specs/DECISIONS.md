@@ -365,6 +365,9 @@ Enforced by: src/body/services/crawl_service/main_module.py,
 
 2026-05-13 · was `ADR-045-quarantine-state-for-revived-findings.md`  
 Option A — awaiting_reaudit quarantine state.  
+Amended 2026-12-22 (#920, governor): only failed proposals revive into quarantine. A rejection is a
+no: the governor says "the fix is wrong" (the finding goes to the governor inbox, not re-proposed)
+or "the finding is wrong" (suppressed; resolving the suppressed entry undoes it).  
 Enforced by: architecture.blackboard.indeterminate_requires_human_mechanism,
   architecture.blackboard.reaudit_requires_reaudit_mechanism,
   governance.quarantine.namespace_has_drainer

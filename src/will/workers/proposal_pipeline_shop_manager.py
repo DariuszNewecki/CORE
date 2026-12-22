@@ -288,13 +288,10 @@ async def _reconcile_stuck_deferred_terminal(
       revival report through this Worker).
     - ``rejected`` → the governor inbox: ``indeterminate`` + ``human``
       (`revive_ceremony_findings_for_rejected_proposal`; assisted-lane
-      rows through their own predicate, same destination). Deliberately
-      NOT the live reject routing ``proposal_service.reject`` uses, which
-      sends autonomous-lineage findings back to ``awaiting_reaudit`` and
-      so to a fresh proposal: this branch runs with no human present,
-      weeks after a human said no, and cannot know why (nothing records
-      the reason) — re-proposing is the only outcome that can contradict
-      a decision already on record, delegating cannot. Same judgment as
+      rows through their own predicate, same destination). The live path
+      (``proposal_service.reject``) lands there too since #920, but this
+      branch keeps its own routing: it runs with no human present, weeks
+      after a human said no, so it can never suppress. Same judgment as
       ADR-104 D10 one loop over: ``indeterminate`` + ``human`` where the
       daemon cannot know what should happen. A stranded rejection goes to
       the human; that stays true whatever the live path later learns

@@ -4,7 +4,7 @@
     "metadata": {
         "id": "contracts.reject_request",
         "title": "RejectRequest \u2014 body of POST /v1/proposals/{id}/reject",
-        "version": "1.0.0",
+        "version": "1.1.0",
         "authority": "constitution",
         "status": "active"
     },
@@ -19,6 +19,14 @@
         "reason": {
             "type": "string",
             "description": "Human-readable explanation for why the proposal was rejected. Stored as failure_reason on the proposal row."
+        },
+        "disposition": {
+            "type": "string",
+            "enum": [
+                "fix_wrong",
+                "finding_wrong"
+            ],
+            "description": "What was wrong. 'fix_wrong' (default): the finding is real, so it goes to the governor inbox. 'finding_wrong': the finding is not a problem, so it is suppressed and not posted again."
         }
     }
 }

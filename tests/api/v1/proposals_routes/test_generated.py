@@ -51,6 +51,7 @@ async def test_reject_proposal():
 
     payload = MagicMock()
     payload.reason = "not a good fit"
+    payload.disposition = "fix_wrong"
 
     mock_service = MagicMock()
     mock_service.reject = AsyncMock(return_value=3)
@@ -373,7 +374,7 @@ def test_RejectRequest():
     assert request.reason == reason_text
     assert isinstance(request.reason, str)
     dumped = request.model_dump()
-    assert dumped == {"reason": reason_text}
+    assert dumped == {"reason": reason_text, "disposition": "fix_wrong"}
 
 
 from api.v1.proposals_routes import ApproveRequest

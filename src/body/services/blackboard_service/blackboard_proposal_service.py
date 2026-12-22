@@ -282,8 +282,11 @@ class BlackboardProposalService:
     async def revive_ceremony_findings_for_rejected_proposal(
         self, proposal_id: str, reason: str
     ) -> dict[str, Any] | None:
-        """Revive a ceremony finding when its PENDING proposal is explicitly
-        rejected by the governor (ADR-154 D3).
+        """Hand a ceremony or autonomous finding to the governor when its
+        proposal is explicitly rejected (ADR-154 D3; autonomous since #920).
+
+        ``payload.rejection`` records the reason and the proposal, so the
+        inbox shows why the fix was refused.
 
         The ceremony analogue of ``revive_delegated_findings_for_rejected_
         proposal`` — same destination state (indeterminate+human), for the
@@ -329,7 +332,16 @@ class BlackboardProposalService:
                             claimed_by = NULL,
                             claimed_at = NULL,
                             resolved_at = now(),
-                            updated_at = now()
+                            updated_at = now(),
+                            payload = jsonb_set(
+                                payload,
+                                '{rejection}',
+                                jsonb_build_object(
+                                    'reason', cast(:reason as text),
+                                    'proposal_id', cast(:proposal_id as text)
+                                ),
+                                true
+                            )
                         WHERE entry_type = 'finding'
                           AND resolution_mechanism = 'reaudit'
                           AND status = 'deferred_to_proposal'
@@ -337,7 +349,7 @@ class BlackboardProposalService:
                         RETURNING id, subject
                         """
                     ),
-                    {"proposal_id": proposal_id},
+                    {"proposal_id": proposal_id, "reason": reason},
                 )
                 rows = update_result.fetchall()
 
@@ -350,6 +362,68 @@ class BlackboardProposalService:
             "revived_finding_ids": [str(row[0]) for row in rows],
             "revived_subjects": [str(row[1]) for row in rows],
         }
+
+    # ID: f2f3bc94-796e-46ae-abd7-68ae8f735224
+    async def suppress_findings_for_rejected_proposal(
+        self,
+        proposal_id: str,
+        reason: str,
+        *,
+        resolved_by: str,
+        resolution_authority: str,
+        resolved_by_original: str | None = None,
+    ) -> list[str]:
+        """Suppress the findings deferred to a proposal the governor rejected
+        because the finding itself is wrong (#920). Returns their ids.
+
+        ``suppressed`` keeps the subject in the sensors' dedup set, so the
+        same rule on the same file is never posted again (#263). Any
+        ``resolution_mechanism`` matches: the decision is about the finding,
+        not about the lane that proposed the fix. The authority has no default
+        (ADR-132 D10.4).
+        """
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            async with session.begin():
+                result = await session.execute(
+                    text(
+                        """
+                        UPDATE core.blackboard_entries
+                        SET status = 'suppressed',
+                            claimed_by = NULL,
+                            claimed_at = NULL,
+                            resolved_at = now(),
+                            updated_at = now(),
+                            payload = jsonb_set(
+                                payload,
+                                '{resolution}',
+                                jsonb_build_object(
+                                    'reason', cast(:reason as text),
+                                    'resolved_by', cast(:resolved_by as text),
+                                    'resolved_by_original',
+                                        cast(:resolved_by_original as text),
+                                    'resolution_authority', cast(:authority as text),
+                                    'resolved_at', to_char(now() at time zone 'UTC',
+                                                           'YYYY-MM-DD"T"HH24:MI:SS"Z"')
+                                ),
+                                true
+                            )
+                        WHERE entry_type = 'finding'
+                          AND status = 'deferred_to_proposal'
+                          AND payload->>'proposal_id' = :proposal_id
+                        RETURNING id
+                        """
+                    ),
+                    {
+                        "proposal_id": proposal_id,
+                        "reason": reason,
+                        "resolved_by": resolved_by,
+                        "resolved_by_original": resolved_by_original,
+                        "authority": resolution_authority,
+                    },
+                )
+                return [str(row[0]) for row in result.fetchall()]
 
     # ID: 5e2d8f1a-94c3-4b07-a8f2-3c7e9b1d6a45
     async def resolve_entries_for_proposal(

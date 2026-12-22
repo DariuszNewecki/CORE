@@ -38,32 +38,28 @@ async def revive_findings_for_rejected_proposal(
     reason: str,
     constitutional_constraints: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    """Revive the findings deferred to a rejected proposal, routed by lineage.
+    """Hand the findings deferred to a rejected proposal to the governor.
 
-    The revival half of ``ProposalService.reject`` (see its docstring for
-    the three destinations), factored out so the live-path routing is one
-    named, testable unit. Note the ``ProposalPipelineShopManager``
-    stuck-deferred-terminal pass deliberately does NOT call this: a
-    rejection whose aftermath never ran is handled weeks later with no
-    human present and no recorded reason, so it goes to the governor inbox
-    regardless of lineage (ADR-104 D10 applied) — not back through the
-    autonomous branch here, which re-proposes.
+    The aftermath of ``ProposalService.reject``: every lineage lands at
+    ``indeterminate`` + ``human`` (#920). A rejection is a decision about the
+    fix, so the finding must not re-enter the autonomous loop, which would
+    propose the same fix again. Two Body operations, because the assisted lane
+    parks its findings with ``resolution_mechanism='human'`` and the other
+    lineages with ``'reaudit'``; each operation matches only its own.
+
+    The ``ProposalPipelineShopManager`` stuck-deferred-terminal pass keeps its
+    own routing on purpose: it acts weeks later with no human present, and
+    that turns on absent authority, not on what this function decides.
     """
     bb_service = await service_registry.get_blackboard_service()
-    lineage = proposal_lineage(constitutional_constraints)
-    if lineage == "assisted_lane":
+    if proposal_lineage(constitutional_constraints) == "assisted_lane":
         return await bb_service.revive_delegated_findings_for_rejected_proposal(
             proposal_id=proposal_id,
             reason=reason,
         )
-    if lineage == "ceremony":
-        return await bb_service.revive_ceremony_findings_for_rejected_proposal(
-            proposal_id=proposal_id,
-            reason=reason,
-        )
-    return await bb_service.revive_findings_for_failed_proposal(
+    return await bb_service.revive_ceremony_findings_for_rejected_proposal(
         proposal_id=proposal_id,
-        failure_reason=f"rejected: {reason}",
+        reason=reason,
     )
 
 
@@ -194,31 +190,11 @@ class ProposalService:
 
     # ID: ca316432-a09e-4af3-9a63-82a39b08ebb2
     async def reject(self, proposal_id: str, reason: str) -> int:
-        """Reject proposal and revive deferred findings (ADR-010 §7a).
+        """Reject a proposal because its fix is wrong; the finding is real.
 
-        Three revival paths by proposal lineage (will.autonomy.proposal_lineage):
-
-        - Assisted-lane proposals (ADR-109; ``constitutional_constraints
-          ['assisted_lane']``) revive their delegated finding straight back to
-          ``indeterminate+human`` — the lane queue — for another attempt.
-          Rejecting the agent's diff does not rescind the delegation (ADR-109
-          D4). The generic path would never match these (it requires
-          ``resolution_mechanism='reaudit'``), so they must route here.
-        - Ceremony proposals (ADR-154; ``constitutional_constraints
-          ['proposal_origin'] == 'ceremony'``) ALSO land at
-          ``indeterminate+human`` on explicit rejection — same destination as
-          assisted-lane, different Body operation (
-          ``revive_ceremony_findings_for_rejected_proposal``), because a
-          ceremony finding's ``resolution_mechanism`` is ``'reaudit'`` at
-          deferral time, not ``'human'`` — the assisted-lane helper's
-          predicate would match zero rows. This is deliberately NOT the same
-          destination ceremony execution-failure uses (ADR-038
-          awaiting_reaudit, see proposal_consumer_revival.py) — an explicit
-          human rejection must not silently re-enter the autonomous
-          generate-and-retry loop.
-        - Autonomous proposals (the historical default lineage) revive
-          deferred findings to ``awaiting_reaudit`` for the audit sensor to
-          re-adjudicate (ADR-045).
+        The findings deferred to it go to the governor inbox and are not
+        proposed again (see ``revive_findings_for_rejected_proposal``). When
+        the finding itself is wrong, use ``reject_finding_wrong``.
 
         Returns revived_count (0 if no findings were deferred).
         """
@@ -230,6 +206,32 @@ class ProposalService:
             proposal.constitutional_constraints if proposal is not None else None,
         )
         return revival["revived_count"] if revival else 0
+
+    # ID: 1ee7670f-cf48-435e-89dd-578049219aba
+    async def reject_finding_wrong(
+        self,
+        proposal_id: str,
+        reason: str,
+        *,
+        resolved_by: str,
+        resolution_authority: str,
+        resolved_by_original: str | None = None,
+    ) -> list[str]:
+        """Reject a proposal because its finding is not a problem (#920).
+
+        The findings deferred to it are suppressed: the sensors never post the
+        same rule on the same file again, until the governor re-opens that by
+        resolving the suppressed entry. Returns the suppressed finding ids.
+        """
+        await self._state_manager.reject(proposal_id, reason)
+        bb_service = await service_registry.get_blackboard_service()
+        return await bb_service.suppress_findings_for_rejected_proposal(
+            proposal_id=proposal_id,
+            reason=reason,
+            resolved_by=resolved_by,
+            resolution_authority=resolution_authority,
+            resolved_by_original=resolved_by_original,
+        )
 
     # -------------------------
     # Convenience Methods

@@ -63,7 +63,7 @@ def test_ProposalsClient_reject_proposal():
     facade._request.assert_awaited_once_with(
         "POST",
         "/v1/proposals/prop-123/reject",
-        json={"reason": "not aligned with goals"},
+        json={"reason": "not aligned with goals", "disposition": "fix_wrong"},
     )
     assert result == {"status": "rejected"}
 
@@ -211,7 +211,9 @@ async def test_ProposalsClient() -> None:
     rejected = await client.reject_proposal("prop-1", "nope")
     assert rejected == {"ok": True}
     facade._request.assert_awaited_with(
-        "POST", "/v1/proposals/prop-1/reject", json={"reason": "nope"}
+        "POST",
+        "/v1/proposals/prop-1/reject",
+        json={"reason": "nope", "disposition": "fix_wrong"},
     )
 
     facade._request.reset_mock()

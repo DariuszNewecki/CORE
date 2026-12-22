@@ -277,7 +277,7 @@ from will.autonomy.proposal_service import revive_findings_for_rejected_proposal
 async def test_revive_findings_for_rejected_proposal():
     mock_bb_service = MagicMock()
     expected = {"revived": 2}
-    mock_bb_service.revive_findings_for_failed_proposal = AsyncMock(
+    mock_bb_service.revive_ceremony_findings_for_rejected_proposal = AsyncMock(
         return_value=expected
     )
 
@@ -292,9 +292,9 @@ async def test_revive_findings_for_rejected_proposal():
         )
 
     assert result == expected
-    mock_bb_service.revive_findings_for_failed_proposal.assert_awaited_once_with(
+    mock_bb_service.revive_ceremony_findings_for_rejected_proposal.assert_awaited_once_with(
         proposal_id="prop-123",
-        failure_reason="rejected: not enough evidence",
+        reason="not enough evidence",
     )
 
 
@@ -422,7 +422,7 @@ def test_create():
 # ID: 045492a8-483d-49b9-918d-3c9fa264018c
 async def test_revive_findings_for_rejected_proposal_patch_unique() -> None:
     mock_bb_service = AsyncMock()
-    mock_bb_service.revive_findings_for_failed_proposal = AsyncMock(
+    mock_bb_service.revive_ceremony_findings_for_rejected_proposal = AsyncMock(
         return_value={"revived": ["f1", "f2"]}
     )
 
@@ -443,7 +443,7 @@ async def test_revive_findings_for_rejected_proposal_patch_unique() -> None:
         )
 
     assert result == {"revived": ["f1", "f2"]}
-    mock_bb_service.revive_findings_for_failed_proposal.assert_awaited_once_with(
+    mock_bb_service.revive_ceremony_findings_for_rejected_proposal.assert_awaited_once_with(
         proposal_id="prop-456",
-        failure_reason="rejected: not aligned",
+        reason="not aligned",
     )

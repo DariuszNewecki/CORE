@@ -672,7 +672,8 @@ class BlackboardService:
         delegated to a human: status 'indeterminate', or status 'open' with
         resolution_mechanism 'human' (e.g. a writer's tripped safety guard,
         ADR-070 D8, which waits for governor inspection and had no closing
-        path; #926). Returns 1 on success, 0 if the row has already
+        path; #926). A 'suppressed' row matches too: resolving it undoes the
+        suppression, so a sensor may post the subject again (#920). Returns 1 on success, 0 if the row has already
         transitioned, is not delegated to a human, or does not exist.
         """
         from body.services.service_registry import ServiceRegistry
@@ -704,6 +705,7 @@ class BlackboardService:
                           AND (
                             status = 'indeterminate'
                             OR (status = 'open' AND resolution_mechanism = 'human')
+                            OR status = 'suppressed'
                           )
                         """
                     ),

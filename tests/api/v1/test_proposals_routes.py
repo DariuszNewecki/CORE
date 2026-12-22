@@ -417,6 +417,31 @@ async def test_reject_proposal_returns_revived_count():
     assert out["revived_count"] == 3
 
 
+async def test_reject_proposal_finding_wrong_suppresses_on_the_callers_authority():
+    """`finding_wrong` suppresses the findings, stamped from the verified caller."""
+    with patch("api.v1.proposals_routes.ProposalService") as mock_svc_cls:
+        mock_svc_cls.return_value = mock_svc = AsyncMock()
+        mock_svc.reject_finding_wrong.return_value = ["f-1"]
+
+        out = await reject_proposal(
+            proposal_id="p-1",
+            payload=RejectRequest(reason="intended", disposition="finding_wrong"),
+            user={"sub": "darek", "principal": "principal.governor"},
+            session=_mock_session(),
+        )
+
+    mock_svc.reject.assert_not_awaited()
+    mock_svc.reject_finding_wrong.assert_awaited_once_with(
+        "p-1",
+        reason="intended",
+        resolved_by="governor",
+        resolved_by_original="darek",
+        resolution_authority="principal.governor",
+    )
+    assert out["suppressed_finding_ids"] == ["f-1"]
+    assert out["revived_count"] == 0
+
+
 async def test_reject_proposal_zero_revived_is_valid():
     """revived_count=0 is a legitimate outcome (proposal had no parked findings)."""
     pid = str(uuid4())
