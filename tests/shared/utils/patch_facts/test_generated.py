@@ -75,3 +75,35 @@ def test_read_patch():
     assert facts.deleted == []
     assert facts.removed_symbols == {"src/mod.py": ["old_func"]}
     assert facts.new_public_symbols == {"src/mod.py": ["new_func"]}
+
+
+
+
+# ID: 7bfa5c15-c6cf-4e72-b8ee-2d34f7ee3449
+def test_PatchFacts():
+    facts = PatchFacts()
+
+    # Defaults are independent empty containers
+    assert facts.added == []
+    assert facts.modified == []
+    assert facts.deleted == []
+    assert facts.removed_symbols == {}
+    assert facts.new_public_symbols == {}
+
+    other = PatchFacts()
+    facts.added.append("a.py")
+    assert other.added == []
+
+    # Populated instance keeps its values
+    populated = PatchFacts(
+        added=["new.py"],
+        modified=["changed.py"],
+        deleted=["old.py"],
+        removed_symbols={"changed.py": ["_legacy"]},
+        new_public_symbols={"new.py": ["PublicApi"]},
+    )
+    assert populated.added == ["new.py"]
+    assert populated.modified == ["changed.py"]
+    assert populated.deleted == ["old.py"]
+    assert populated.removed_symbols == {"changed.py": ["_legacy"]}
+    assert populated.new_public_symbols == {"new.py": ["PublicApi"]}
