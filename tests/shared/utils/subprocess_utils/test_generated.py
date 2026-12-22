@@ -342,3 +342,15 @@ def test_run_command_async():
         assert result.returncode == 0
 
     asyncio.run(_run())
+
+
+from shared.utils.subprocess_utils import SubprocessResult
+
+
+# ID: 3acafd3a-11bd-483f-8f33-aad7a57bc42a
+def test_SubprocessResult():
+    result = SubprocessResult(stdout="hello", stderr="", returncode=0)
+
+    assert result.stdout == "hello"
+    assert result.stderr == ""
+    assert result.returncode == 0
