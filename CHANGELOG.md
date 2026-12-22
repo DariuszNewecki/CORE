@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.2] — 2026-12-23
+
+Patch release: on a normal full install, an assistant's change can now go all the way from check to approved commit.
+Consumers: everyone who follows the full install guide (3.4.1 cannot approve a proposal or onboard a repository
+there); proven on a clean Ubuntu machine by proof run 16. No database migration.
+
 ### Fixed
 
 - **A normal full install can approve proposals and onboard a repository (#1609):** since 2.14.3 both answered 403,
@@ -45,6 +51,14 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   requirements table say so, `install-core.sh` stops on any other system before it changes anything, and the package
   no longer claims macOS, which was never tested.
 
+- **Commands that only call the API (#1599):** they no longer stop with "QDRANT_URL is not configured" on an account
+  without database or Qdrant settings.
+- **Coherence report shows the whole candidate (#1600):** each one not reviewed yet is printed with its documents, claim
+  and rationale, instead of the first 80 characters. The help of `coherence seed` no longer names an internal
+  decision (#1595).
+- **Findings that clear themselves (#1607):** a "missing test" finding handed to the governor closes once the source has
+  a test or is gone.
+
 ### Added
 
 - **Coherence check takes a second look (#1571):** it reads the full texts behind each suspicion and says whether it
@@ -53,6 +67,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **Rejecting a proposal says what was wrong (#920):** `POST /v1/proposals/{id}/reject` takes an optional
+  `disposition`. `fix_wrong`, the default, gives the findings to the governor with the reason, and CORE does not propose
+  the same fix again; `finding_wrong` stops reporting that rule on that file, and can be undone. Existing callers keep
+  working.
 - **Catalog that names a missing engine (ADR-174 D8):** in 4.0 it will still load, and its rules for that engine
   give the engine-missing finding, as ADR-178 D4 says. The warning no longer announces a refusal.
 - **What CORE is (ADR-175):** CORE runs modules, and modules judge things against written rules. The modules that
@@ -1660,7 +1678,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...HEAD
+[3.4.2]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/DariuszNewecki/CORE/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/DariuszNewecki/CORE/compare/v3.2.0...v3.3.0
