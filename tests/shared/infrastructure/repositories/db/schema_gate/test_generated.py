@@ -125,3 +125,21 @@ def test_SchemaGateVerdict():
     assert pending.refuses is True
     assert pending.remedy == "run migrations"
     assert pending.details == {"count": 3}
+
+
+
+
+# ID: 0db26476-5b93-4c76-b329-50e14d43d977
+def test_SchemaGateState():
+    assert SchemaGateState.CURRENT.value == "current"
+    assert SchemaGateState.PENDING.value == "pending"
+    assert SchemaGateState.EMPTY_LEDGER.value == "empty_ledger"
+    assert SchemaGateState.CONTRADICTION.value == "contradiction"
+    assert SchemaGateState.NO_SCHEMA.value == "no_schema"
+    assert SchemaGateState.ASSETS_UNAVAILABLE.value == "assets_unavailable"
+    assert SchemaGateState.DB_UNAVAILABLE.value == "db_unavailable"
+
+    assert SchemaGateState("current") is SchemaGateState.CURRENT
+    assert SchemaGateState("db_unavailable") is SchemaGateState.DB_UNAVAILABLE
+
+    assert len(list(SchemaGateState)) == 7
