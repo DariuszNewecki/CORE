@@ -31,3 +31,28 @@ def test_tolerated():
     result = tolerated(entries, today)
 
     assert result == {"active.symbol", "permanent.symbol"}
+
+
+from datetime import date
+
+from shared.models.dead_code_baseline import parse_baseline
+
+
+# ID: 989f357d-aba1-4112-a642-7137fd4da374
+def test_parse_baseline():
+    doc = {
+        "baseline": [
+            {"symbol": "foo.bar", "reason": "legacy", "until": "2025-01-01"},
+            {"symbol": "baz.qux", "reason": "pending"},
+        ]
+    }
+
+    result = parse_baseline(doc)
+
+    assert set(result.keys()) == {"foo.bar", "baz.qux"}
+    assert result["foo.bar"].symbol == "foo.bar"
+    assert result["foo.bar"].reason == "legacy"
+    assert result["foo.bar"].until == date(2025, 1, 1)
+    assert result["baz.qux"].symbol == "baz.qux"
+    assert result["baz.qux"].reason == "pending"
+    assert result["baz.qux"].until is None
