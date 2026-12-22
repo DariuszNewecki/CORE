@@ -32,6 +32,21 @@ from will.autonomy.proposal import (
 )
 
 
+def _isolation_constraints(
+    candidate: ValidatedRemediationCandidate,
+) -> dict[str, str]:
+    """How the change's code ran while it was checked, kept on the proposal.
+
+    ``isolation_note`` is what ``Proposal.compute_risk`` puts in front of the
+    approver; ``isolation`` is what ``assisted.apply_diff`` checks again.
+    """
+    record = {
+        "isolation": candidate.isolation,
+        "isolation_note": candidate.isolation_note,
+    }
+    return {key: value for key, value in record.items() if value}
+
+
 # ID: 52201a7d-9380-484f-91b3-9afdec2c9c33
 def build_assisted_lane_proposal(
     candidate: ValidatedRemediationCandidate,
@@ -59,6 +74,7 @@ def build_assisted_lane_proposal(
         "patch_digest": candidate.patch_digest,
         "validated_base_sha": candidate.validated_base_sha,
         "candidate_created_at": candidate.created_at.isoformat(),
+        **_isolation_constraints(candidate),
     }
     constraints.update(extra_constraints or {})
 
@@ -75,7 +91,7 @@ def build_assisted_lane_proposal(
     if problems:
         raise ValueError("; ".join(problems))
 
-    return Proposal(
+    proposal = Proposal(
         goal=goal,
         actions=[
             ProposalAction(
@@ -100,6 +116,12 @@ def build_assisted_lane_proposal(
         constitutional_constraints=constraints,
         provenance=provenance,
     )
+    if candidate.isolation_note:
+        # The approval view prints the risk factors, so the remark goes there;
+        # approval stays required whatever the computed risk is.
+        proposal.compute_risk()
+        proposal.approval_required = True
+    return proposal
 
 
 # ID: e0da2f2f-6a53-47a7-96ac-ceae2ee8806c
@@ -149,6 +171,7 @@ def build_general_proposal(
             "patch_digest": candidate.patch_digest,
             "validated_base_sha": candidate.validated_base_sha,
             "candidate_created_at": candidate.created_at.isoformat(),
+            **_isolation_constraints(candidate),
             "step_zero": step_zero,
         },
         provenance=provenance,

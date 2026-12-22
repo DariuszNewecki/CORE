@@ -326,6 +326,8 @@ class SubmitChangeResponse(BaseModel):
     approval_required: bool
     scope_files: list[str]
     step_zero: dict[str, Any]
+    # Set when the change's code ran under the owner's account (solo mode).
+    isolation_note: str | None = None
 
 
 # ── Census ────────────────────────────────────────────────────────────────────

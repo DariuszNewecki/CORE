@@ -19,11 +19,12 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from body.sandbox import repo_audit
+from body.sandbox import evidence, repo_audit
 from body.sandbox.models import JobRejected, SandboxJob, SandboxResult, classify_audit
 from body.sandbox.protocol import encode, recv_message
 from body.sandbox.runner import run_job
 from body.sandbox.server import handle_connection
+from shared.infrastructure.principal_binding import SOLO, PrincipalBinding
 
 
 # A candidate "engine": the per-rule audit the bootstrap imports from the
@@ -163,7 +164,36 @@ def test_the_service_runs_an_audit_job(scratch: Path) -> None:
     assert reply["audit"]["findings"][0]["check_id"] == "rule.a"
 
 
-# --- repo_audit: only the sandbox service's result is evidence --------------
+# --- repo_audit: local counts only in solo mode -----------------------------
+
+
+@pytest.fixture(autouse=True)
+def _not_solo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Whatever this machine's own principals file says."""
+    monkeypatch.setattr(evidence, "load_principal_binding", PrincipalBinding)
+
+
+async def test_in_solo_mode_the_audit_runs_locally_and_is_evidence(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """#1609: a normal install has no sandbox service."""
+    monkeypatch.delenv("CORE_SANDBOX_MODE", raising=False)
+    monkeypatch.setattr(
+        evidence, "load_principal_binding", lambda: PrincipalBinding(mode=SOLO)
+    )
+    done = SandboxResult(
+        status="passed", completeness="full", isolation="local", audit={"v": 1}
+    )
+    with (
+        patch(
+            "shared.infrastructure.bootstrap_registry.BootstrapRegistry.get_repo_path",
+            return_value=tmp_path,
+        ),
+        patch.object(repo_audit, "run_repo_code", AsyncMock(return_value=done)) as run,
+    ):
+        result = await repo_audit.run_audit_in_sandbox(tmp_path, rule_ids=["a.b"])
+    assert run.await_args.kwargs["mode"] == "local"
+    assert repo_audit.isolated_audit(result) == ({"v": 1}, None)
 
 
 async def test_outside_service_mode_the_audit_never_starts(

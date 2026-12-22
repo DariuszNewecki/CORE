@@ -6,8 +6,8 @@ before it commits, and submit it to CORE as a proposal that only you can approve
 with sources, and says plainly what it did not check.
 
 The server runs locally, started by the assistant itself. The law, decision and
-verdict tools need no database, no API and no other service: `pip install
-core-runtime` is enough. Submitting a change and `core_status` need a running CORE
+verdict tools need no database, no API and no other service: the `core-runtime`
+package is enough. Submitting a change and `core_status` need a running CORE
 (see [Run the full runtime](getting-started.md)).
 
 ## What the assistant gets
@@ -26,7 +26,7 @@ core-runtime` is enough. Submitting a change and `core_status` need a running CO
 
 Seven tools only read. Two, `validate_change` and `submit_change`, ask CORE to check a change and to record it as a pending proposal. None can approve, waive, or act as the governor.
 
-Which path a change takes: with a plain `pip install` (no running CORE), the assistant calls `change_verdict` and commits only if it is not BLOCKED; the full audit then runs on the pull request through CORE's GitHub Action (`core-admin project init` sets it up). Only a project that runs CORE (its API) uses `validate_change` and `submit_change`, which turn the change into a proposal you approve instead of a direct commit.
+Which path a change takes: with only the package installed (no running CORE), the assistant calls `change_verdict` and commits only if it is not BLOCKED; the full audit then runs on the pull request through CORE's GitHub Action (`core-admin project init` sets it up). Only a project that runs CORE (its API) uses `validate_change` and `submit_change`, which turn the change into a proposal you approve instead of a direct commit.
 
 The same answers are available from the shell, which is the quickest way to
 see what the assistant will see:
@@ -41,19 +41,26 @@ core-admin code verify
 
 ## What you need
 
-- `core-runtime` installed (`pip install core-runtime`), so `core-admin` is on
-  your `PATH` in the shell you start the assistant from: the assistant runs
-  `core-admin` itself. A virtual environment puts it there only while it is
-  active, so activate it before you start `claude`, or install with
-  `pipx install core-runtime` (then `pipx ensurepath`), which works in every
-  shell; get pipx first with `sudo apt install pipx` on Debian/Ubuntu. Everyone who uses the committed `.mcp.json` needs the same.
+- `core-admin` on your `PATH` in the shell you start the assistant from: the
+  assistant runs `core-admin` itself. Everyone who uses the committed
+  `.mcp.json` needs the same.
+    - **In your own project:** `pipx install core-runtime` (then `pipx ensurepath`)
+      works in every shell; get pipx first with `sudo apt install pipx` on
+      Debian/Ubuntu. In a virtual environment, `pip install core-runtime` puts it
+      there only while that environment is active.
+    - **In a CORE checkout** (a [full install](getting-started.md)): it is already
+      in CORE's environment. Start the assistant with `poetry run claude`.
 - A project with a `.intent/` directory. To start one, see
   [Start a governed project](start-a-project.md) or
   [Add a rule pack](adopt-a-pack.md).
 
 ## Claude Code
 
-From your project's root:
+**In a CORE checkout there is nothing to add:** `.mcp.json` is already there. Start
+`poetry run claude` in the checkout and approve the `core` server when it asks.
+(`claude mcp add` would only answer that `core` already exists.)
+
+In your own project, from its root:
 
 ```bash
 claude mcp add --scope project core -- core-admin mcp run
@@ -92,6 +99,15 @@ claude -p "Run change_verdict on my current change before I commit." \
 
 This list leaves out `validate_change` and `submit_change`, so a non-interactive run cannot submit a change unless you add them.
 
+**How it finds a running CORE.** Nothing to set in the usual cases: `core-admin mcp
+run` uses the socket for assistants on a server with separate accounts, or else the
+one `install-core.sh` made in the checkout it serves. If CORE runs elsewhere, for
+example because you work in a second worktree, name its socket before you start the assistant:
+
+```bash
+export CORE_API_URL="unix:///absolute/path/to/CORE/var/run/core-api.sock"
+```
+
 ## Other assistants
 
 Any MCP client can start the server over stdio. Configure:
@@ -107,7 +123,38 @@ the project root.
 
 ## Propose a change
 
-With a running CORE, the assistant can submit a change in two steps: `validate_change` runs CORE's full checks on the patch (a few minutes); `submit_change` then records it as a pending proposal, naming who produced it and why (an issue, an ADR or your request). Nothing lands until you run `core proposals approve <id>` from your own account, over CORE's Unix socket ([Turn on your approvals](getting-started.md#turn-on-your-approvals)), and type the short id at a terminal. An assistant with its own OS account is refused (403); one that runs as you is not, and the approval's record says so. The commit names the assistant as author and CORE as committer.
+With a running CORE, the assistant can take a change to the repository CORE runs on
+(its own checkout) all the way to a commit that you approve:
+
+1. **Check.** `validate_change` runs CORE's full checks on the patch (a few minutes).
+   The change needs a test that covers it: when no test runs, the check fails. A
+   change to documentation alone therefore cannot go this way; commit it yourself.
+2. **Submit.** `submit_change` records it as a pending proposal, naming who produced it
+   and why (an issue, an ADR or your request).
+3. **Approve.** The background daemon first makes sure the change still applies, within
+   about a minute; until then the proposal is not listed and cannot be approved. So
+   have the daemon running (`make daemon-start` in the CORE checkout). Then, from your own account, over CORE's Unix
+   socket ([Turn on your approvals](getting-started.md#turn-on-your-approvals)):
+
+    ```bash
+    export CORE_API_URL="unix://$(pwd)/var/run/core-api.sock"
+    poetry run core proposals list
+    poetry run core proposals show <id>
+    poetry run core proposals approve <id>     # asks you to type the short id
+    ```
+
+4. **Commit.** The daemon applies the approved change and commits it, with the assistant
+   as author and CORE as committer. If another commit landed after the check, CORE
+   refuses the change; have the assistant check and submit it again.
+
+Nothing lands without step 3. An assistant with its own OS account is refused there (403);
+one that runs as you is not, and the approval's record says so.
+
+**Where the change's code runs.** The checks run the change's own code. A server with
+separate accounts runs it in a sandbox service whose account holds nothing, and accepts no
+other result. A normal install has one account, yours, so the code runs as you. CORE
+accepts that only when `/etc/core/principals.yaml` says `mode: solo`, and says so where
+you decide: under *Risk factors* in `core proposals show` and `approve`.
 
 ## What the answers mean
 

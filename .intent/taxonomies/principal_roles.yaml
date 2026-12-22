@@ -170,7 +170,10 @@ operation_modes:
       runs as; never by this register, an environment variable or a request
       (governor 2026-12-22, #1609). Governor acts need a human-typed
       confirmation and leave a record; CORE states plainly that the assistant
-      could have made them.
+      could have made them. There is no separate sandbox account here, so a
+      change's code runs under the owner's account while CORE checks it; that
+      result counts in this mode only, and the check run, the proposal and
+      what the approver sees say so.
     binding: root_owned_file
     claim: detects_not_prevents
   solo-separated:

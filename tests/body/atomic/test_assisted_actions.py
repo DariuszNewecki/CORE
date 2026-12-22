@@ -34,6 +34,7 @@ from body.atomic.assisted_actions import (
     action_assisted_validate_diff,
 )
 from body.sandbox.models import SandboxResult
+from shared.infrastructure.principal_binding import SOLO, PrincipalBinding
 
 
 async def test_refuses_without_patch() -> None:
@@ -375,14 +376,15 @@ def f2_repo(tmp_path: Path) -> tuple[Path, MagicMock, str]:
     return tmp_path, ctx, head
 
 
-def _proposals_table(rows: list[tuple[str, list]]):
-    """A get_session stand-in whose query returns *rows* (proposal_id, actions)."""
+def _proposals_table(rows: list[tuple[str, list]], isolation: str | None = None):
+    """A get_session stand-in whose query returns *rows* (proposal_id, actions),
+    each with the *isolation* its checks ran under."""
 
     @asynccontextmanager
     async def _session():
         session = MagicMock()
         result = MagicMock()
-        result.all.return_value = rows
+        result.all.return_value = [(*row, isolation) for row in rows]
         session.execute = AsyncMock(return_value=result)
         yield session
 
@@ -409,11 +411,12 @@ def _unchanged(repo: Path, head: str) -> None:
     assert _f2_git(["rev-parse", "HEAD"], repo).strip() == head
 
 
-async def test_f2_a_dry_run_with_matching_patch_digest_and_base_is_refused(
+async def test_f2_a_dry_run_checks_the_patch_and_changes_nothing(
     f2_repo: tuple[Path, MagicMock, str],
 ) -> None:
-    """(a) write=false — even with an approved proposal holding the patch —
-    changes no file and no git state."""
+    """(a) write=false changes no file and no git state, even with an approved
+    proposal holding the patch. It says the patch would apply: that is the
+    pre-approval run, without which no proposal can be approved (#1609)."""
     repo, ctx, head = f2_repo
     with _proposals_table([("p1", _apply_action(_F2_PATCH, head))]):
         result = await action_assisted_apply_diff.__wrapped__(
@@ -423,9 +426,50 @@ async def test_f2_a_dry_run_with_matching_patch_digest_and_base_is_refused(
             write=False,
             core_context=ctx,
         )
-    assert result.ok is False and result.data["applied"] is False
-    assert "write=True" in result.data["error"]
+    assert result.ok is True and result.data["applied"] is False
+    assert result.data["would_apply"] is True
     _unchanged(repo, head)
+
+
+async def test_a_dry_run_of_a_patch_that_does_not_fit_fails(
+    f2_repo: tuple[Path, MagicMock, str],
+) -> None:
+    repo, ctx, head = f2_repo
+    stale = _F2_PATCH.replace("-x = 1", "-x = 9")
+    result = await action_assisted_apply_diff.__wrapped__(
+        patch=stale,
+        patch_digest=hashlib.sha256(stale.encode()).hexdigest(),
+        validated_base_sha=head,
+        write=False,
+        core_context=ctx,
+    )
+    assert result.ok is False and "does not apply" in result.data["error"]
+    _unchanged(repo, head)
+
+
+@pytest.mark.parametrize("solo", [True, False])
+async def test_a_change_checked_as_the_owner_lands_only_in_solo_mode(
+    f2_repo: tuple[Path, MagicMock, str], solo: bool
+) -> None:
+    """#1609: the last step asks the host again, so an approval given in solo
+    mode does not land once the host has separate accounts."""
+    repo, ctx, head = f2_repo
+    binding = PrincipalBinding(mode=SOLO) if solo else PrincipalBinding()
+    with (
+        _proposals_table([("p1", _apply_action(_F2_PATCH, head))], "local"),
+        patch("body.sandbox.evidence.load_principal_binding", lambda: binding),
+    ):
+        result = await action_assisted_apply_diff.__wrapped__(
+            patch=_F2_PATCH,
+            patch_digest=_F2_DIGEST,
+            validated_base_sha=head,
+            write=True,
+            core_context=ctx,
+        )
+    assert result.ok is solo, result.data
+    if not solo:
+        assert "isolation 'local'" in result.data["error"]
+        _unchanged(repo, head)
 
 
 async def test_f2_b_an_approved_proposal_holding_the_patch_applies(

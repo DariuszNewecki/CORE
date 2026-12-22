@@ -216,6 +216,7 @@ def test_Proposal_compute_risk() -> None:
     scope = MagicMock()
     scope.files = ["a.py", "b.py"]
     proposal.scope = scope
+    proposal.constitutional_constraints = {}
 
     mock_registry = MagicMock()
     mock_registry.get = MagicMock(return_value=object())

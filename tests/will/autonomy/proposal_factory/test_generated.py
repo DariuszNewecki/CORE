@@ -14,6 +14,8 @@ def test_build_assisted_lane_proposal():
     candidate.candidate_id = "cand-123"
     candidate.patch_digest = "sha256:abc"
     candidate.validated_base_sha = "deadbeef"
+    candidate.isolation = "local"
+    candidate.isolation_note = "ran as owner"
     candidate.created_at = datetime(2025, 1, 1, tzinfo=UTC)
     candidate.patch = "--- a\n+++ b\n"
     candidate.production_set = ["src/foo.py"]
@@ -30,7 +32,9 @@ def test_build_assisted_lane_proposal():
 
     assert proposal.goal == "fix the thing"
     assert proposal.created_by == "tester"
+    # The remark is shown to the approver and never lifts the approval.
     assert proposal.approval_required is True
+    assert "ran as owner" in proposal.risk.risk_factors
 
     constraints = proposal.constitutional_constraints
     assert constraints["finding_ids"] == ["finding-1"]
@@ -66,6 +70,8 @@ def test_build_general_proposal():
     candidate.patch = "diff --git a/x b/x"
     candidate.patch_digest = "sha256:abc123"
     candidate.validated_base_sha = "deadbeef"
+    candidate.isolation = None
+    candidate.isolation_note = None
     candidate.production_set = ["x.py"]
     candidate.validation_checks = ["check1"]
     candidate.validation_results = ["result1"]

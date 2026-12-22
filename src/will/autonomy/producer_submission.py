@@ -115,4 +115,5 @@ async def submit_producer_change(
         "approval_required": True,
         "scope_files": list(candidate.production_set),
         "step_zero": step_zero,
+        "isolation_note": candidate.isolation_note,
     }

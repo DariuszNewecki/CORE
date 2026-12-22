@@ -5853,6 +5853,17 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Step Zero"
+          },
+          "isolation_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isolation Note"
           }
         },
         "type": "object",

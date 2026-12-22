@@ -27,6 +27,7 @@ writes nothing; without a running CORE it says so.
 from __future__ import annotations
 
 import getpass
+import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +37,7 @@ from api.cli.client import CoreApiClient
 from mind.governance.fast_verdict import run_fast_verdict
 from shared.infrastructure.assistant_surface.law_facts import LawFacts
 from shared.infrastructure.intent.intent_repository import IntentRepository
+from shared.path_resolver import PathResolver
 
 
 Handler = Callable[[Path, dict[str, Any]], Awaitable[dict[str, Any]]]
@@ -138,11 +140,34 @@ _SUBMIT_ROUTES: tuple[tuple[str, str], ...] = (
 )
 
 
+# Where a running CORE listens, in order (#1609). On a host with separate
+# accounts the producers' socket; on a normal install the one install-core.sh
+# makes in the checkout. A socket this account may not use is passed over.
+_PRODUCER_SOCKET = Path("/run/core/api-producer/api.sock")
+_CHECKOUT_SOCKET_NAME = "core-api.sock"
+
+
+def _client(repo_root: Path) -> CoreApiClient:
+    """A client for this host's CORE: ``CORE_API_URL`` when it is set, else
+    the first socket above that this account may use, else the default.
+
+    So one committed ``.mcp.json`` fits every host. The socket only carries
+    the call; who the caller is, and what they may do, the API decides.
+    """
+    if os.environ.get("CORE_API_URL"):
+        return CoreApiClient()
+    checkout = PathResolver(repo_root.resolve()).run_dir / _CHECKOUT_SOCKET_NAME
+    for path in (_PRODUCER_SOCKET, checkout):
+        if os.access(path, os.R_OK | os.W_OK) and path.is_socket():
+            return CoreApiClient(base_url=f"unix://{path}")
+    return CoreApiClient()
+
+
 async def _validate_change(
     repo_root: Path, arguments: dict[str, Any]
 ) -> dict[str, Any]:
     patch = _patch(arguments)
-    dispatched = await CoreApiClient()._request(
+    dispatched = await _client(repo_root)._request(
         "POST",
         "/v1/fix/run/assisted.validate_diff",
         json={
@@ -171,7 +196,7 @@ async def _submit_change(repo_root: Path, arguments: dict[str, Any]) -> dict[str
     retires = arguments.get("retires") or []
     if not isinstance(retires, list) or not all(isinstance(r, str) for r in retires):
         raise ToolInputError("'retires' must be a list of strings when given.")
-    client = CoreApiClient()
+    client = _client(repo_root)
     run = await client._request("GET", f"/v1/fix/runs/{run_id}")
     status = run.get("status")
     if status not in ("completed", "failed"):
@@ -190,7 +215,9 @@ async def _submit_change(repo_root: Path, arguments: dict[str, Any]) -> dict[str
             "validation_results": data.get("validation_results"),
             "blocking_findings": data.get("blocking_findings"),
             "class_b": data.get("class_b"),
-            "error": data.get("error") or result.get("error"),
+            "error": data.get("error")
+            or data.get("audit_error")
+            or result.get("error"),
         }
     # The producer as claimed, plus the account that actually ran this tool.
     producer = f"{_text(arguments, 'producer')} (account: {getpass.getuser()})"
@@ -212,14 +239,14 @@ async def _submit_change(repo_root: Path, arguments: dict[str, Any]) -> dict[str
 
 async def _core_status(repo_root: Path, arguments: dict[str, Any]) -> dict[str, Any]:
     try:
-        health = await CoreApiClient()._request("GET", "/v1/status/health")
+        health = await _client(repo_root)._request("GET", "/v1/status/health")
     except Exception as exc:
         return {
             "available": False,
             "reason": f"CORE's API could not be reached: {type(exc).__name__}: {exc}",
         }
     try:
-        spend = await CoreApiClient()._request("GET", "/v1/status/spend?days=7")
+        spend = await _client(repo_root)._request("GET", "/v1/status/spend?days=7")
     except Exception as exc:
         spend = {"error": f"{type(exc).__name__}: {exc}"}
     return {"available": True, **health, "spend_7_days": spend}
