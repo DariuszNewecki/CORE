@@ -69,3 +69,30 @@ async def test_run_compose_command():
     assert result.stdout == "hello"
     assert result.stderr == "warn"
     assert result.returncode == 0
+
+
+
+from shared.utils.subprocess_utils import compose_down_command
+
+
+# ID: 5c60c35e-667d-4069-9d4d-456e93817fb8
+def test_compose_down_command():
+    """Happy path: builds a full `docker compose down` command list."""
+    project_name = "my_project"
+    compose_file = Path("/tmp/docker-compose.yml")
+
+    result = compose_down_command(project_name, compose_file)
+
+    assert result == [
+        "docker",
+        "compose",
+        "-p",
+        project_name,
+        "-f",
+        str(compose_file),
+        "down",
+        "--volumes",
+        "--remove-orphans",
+    ]
+    assert isinstance(result, list)
+    assert all(isinstance(part, str) for part in result)
