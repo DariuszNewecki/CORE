@@ -16,3 +16,27 @@ def test_load_policy():
 
     assert result == {"version": 1, "steps": [{"name": "init"}]}
     manifest_path.read_text.assert_called_once_with(encoding="utf-8")
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.repositories.db.common import resolve_migration_assets
+
+
+# ID: aca49221-94a5-4a34-b15c-5231f2e63f76
+def test_resolve_migration_assets(tmp_path):
+    from shared.infrastructure.repositories.db.common import MigrationAssets
+
+    manifest = tmp_path / "infra" / "migrations" / "manifest.yaml"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text("migrations: []\n")
+
+    with patch(
+        "shared.infrastructure.repositories.db.common._bundled_root",
+        return_value=tmp_path,
+    ):
+        assets = resolve_migration_assets()
+
+    assert isinstance(assets, MigrationAssets)
+    assert assets.root == tmp_path
+    assert assets.origin == "bundled"
