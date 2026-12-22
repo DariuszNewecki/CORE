@@ -8,6 +8,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Changed
+
+- **The installer brings core-cli 2.1.1:** `core proposals reject --not-a-problem` says the finding itself is wrong; CORE
+  then stops reporting that rule on that file (#920).
+
 ## [3.4.2] — 2026-12-23
 
 Patch release: on a normal full install, an assistant's change can now go all the way from check to approved commit.

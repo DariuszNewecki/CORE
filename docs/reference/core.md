@@ -2,7 +2,7 @@
 
 # `core` command reference
 
-The consumer CLI, shipped in `core-cli` (this page: version 2.1.0, the released package). Most commands talk to a running CORE API. See the [CLI overview](../cli-reference.md) for which binary does what.
+The consumer CLI, shipped in `core-cli` (this page: version 2.1.1, the released package). Most commands talk to a running CORE API. See the [CLI overview](../cli-reference.md) for which binary does what.
 
 31 commands.
 
@@ -406,15 +406,17 @@ List recent autonomous proposals and their risk assessments.
 core proposals reject PROPOSAL_ID [OPTIONS]
 ```
 
-Reject a proposal and prevent its execution.
+Reject a proposal; CORE does not propose the same fix again.
 
-Revival of deferred findings (ADR-010 §7a / ADR-045) now happens
-on the API side; this command only renders the result.
+By default the fix is wrong and the finding is real: it goes to the
+governor inbox with your reason. With --not-a-problem the finding is
+closed, and the same rule on the same file is not reported again.
 
 | Argument / option | Default | Description |
 |---|---|---|
 | `PROPOSAL_ID` | required |  |
 | `--reason`, `-r` | required |  |
+| `--not-a-problem` | off | The finding itself is wrong: close it and do not report it again. |
 
 ### `core proposals show` {#proposals-show}
 
