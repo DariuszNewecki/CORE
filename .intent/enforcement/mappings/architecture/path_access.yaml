@@ -19,5 +19,4 @@ mappings:
         - "src/**/*.py"
       excludes:
         - "src/shared/path_resolver.py"
-        - "src/cli/logic/scout.py"
         - "src/mind/coherence/checks/dispatch_parity.py"

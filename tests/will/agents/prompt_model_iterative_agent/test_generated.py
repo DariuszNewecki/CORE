@@ -86,3 +86,65 @@ async def test_PromptModelIterativeAgent():
     assert "def foo()" in result
     assert "return 1" in result
     mock_acceptance.evaluate.assert_awaited_once()
+
+
+from types import SimpleNamespace
+
+import pytest
+
+
+_MODULE = "will.agents.prompt_model_iterative_agent"
+
+
+def _verdict(accepted: bool, summary: str = "") -> SimpleNamespace:
+    return SimpleNamespace(
+        accepted=accepted,
+        violation_summary=summary,
+        violations=[summary] if summary else [],
+    )
+
+
+async def _generate(replies: list[str], verdicts: list[SimpleNamespace]):
+    model = MagicMock()
+    model.invoke = AsyncMock(side_effect=replies)
+    budget = SimpleNamespace(max_iterations=2, wall_clock_cap_secs=5)
+    acceptance = MagicMock(evaluate=AsyncMock(side_effect=verdicts))
+    with (
+        patch(f"{_MODULE}.PromptModel.load", return_value=model),
+        patch(f"{_MODULE}.load_generation_budget") as load_budget,
+    ):
+        load_budget.return_value.for_task_type.return_value = budget
+        code = await PromptModelIterativeAgent().generate(
+            prompt_name="first",
+            repair_prompt_name="repair",
+            context={"symbol": "foo"},
+            target_path="tests/test_foo.py",
+            acceptance=acceptance,
+            cognitive_service=MagicMock(aget_client_for_role=AsyncMock()),
+        )
+    return code, model
+
+
+async def test_PromptModelIterativeAgent_generate() -> None:
+    code, model = await _generate(
+        ["```python\nbad = 1\n```", "```python\ngood = 1\n```"],
+        [_verdict(False, "bad name"), _verdict(True)],
+    )
+
+    assert code.strip() == "good = 1"
+    repair = model.invoke.await_args_list[1].kwargs["context"]
+    assert repair["symbol"] == "foo"
+    assert repair["violations_summary"] == "bad name"
+    assert "bad = 1" in repair["previous_code"]
+
+
+async def test_generate_fails_when_the_budget_is_used_up() -> None:
+    with pytest.raises(GenerationFailedError) as failed:
+        await _generate(
+            ["```python\nbad = 1\n```"] * 2,
+            [_verdict(False, "bad name")] * 2,
+        )
+
+    assert failed.value.reason == "acceptance_rejected"
+    assert failed.value.attempts == 2
+    assert failed.value.violations == ["bad name"]

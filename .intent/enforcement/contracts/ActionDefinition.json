@@ -4,7 +4,7 @@
     "metadata": {
         "id": "contracts.action_definition",
         "title": "ActionDefinition -- atomic action constitutional metadata",
-        "version": "1.1.0",
+        "version": "1.2.0",
         "authority": "constitution",
         "status": "active"
     },
@@ -59,6 +59,10 @@
         "artifact_type": {
             "type": "array",
             "description": "F-41 artifact_type IDs this action mutates (ADR-091 D6 item 3, ADR-092 D1). Default empty tuple. Overlaid at ActionExecutor init from .intent/taxonomies/operational_capabilities.yaml via ActionRegistry.apply_artifact_type_config(). Empty tuple means the action does not engage the F-43 registry-coupling chokepoint (the ~13 infrastructure capabilities legitimately have no artifact target per ADR-092 sub-question (i))."
+        },
+        "runs_candidate_code": {
+            "type": "boolean",
+            "description": "Whether this action imports or runs code it was handed (a candidate patch's tree), even in the sandbox. The API dispatches such an action only to an identified caller on CORE's Unix socket, never over TCP. Default False."
         }
     }
 }

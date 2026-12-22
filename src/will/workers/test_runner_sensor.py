@@ -382,6 +382,23 @@ class TestRunnerSensor(ScheduledWorker):
                     },
                 )
 
+            # ADR-127: the same clean pass for findings handed to the governor.
+            # One whose source is now covered (or was deleted) needs no
+            # decision any more; one still uncovered stays with them.
+            delegated = await bb_svc.adjudicate_indeterminate_findings(
+                subject_prefix=_MISSING_REAUDIT_PREFIX,
+                current_violation_subjects=missing_current,
+                resolved_by="test_runner_sensor",
+            )
+            if delegated["resolved_subjects"]:
+                await self.post_report(
+                    subject="audit.indeterminate.cleared::test.runner.missing",
+                    payload={
+                        "namespace": "test.runner.missing",
+                        "resolved_subjects": delegated["resolved_subjects"],
+                    },
+                )
+
         # --- python::test.runner.failure drain -------------------------------
         failure_quarantined = await bb_svc.fetch_awaiting_reaudit_subjects_by_prefix(
             f"{_FAILURE_REAUDIT_PREFIX}::%"
