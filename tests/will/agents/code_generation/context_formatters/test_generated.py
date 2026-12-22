@@ -75,3 +75,25 @@ def test_format_dependencies():
     assert "ignored" not in result
     assert "pkg/dupe.py" not in result
     assert result.count("`foo`") == 1
+
+
+from will.agents.code_generation.context_formatters import format_existing_code
+
+
+def test_format_existing_code() -> None:
+    items = [
+        {"path": "src/other.py", "content": "OTHER = 1"},
+        {"path": "src/target.py", "content": "TARGET = 1"},
+    ]
+
+    assert format_existing_code(items, "src/target.py") == (
+        "```python\nTARGET = 1\n```"
+    )
+
+
+def test_format_existing_code_is_empty_without_a_usable_target() -> None:
+    items = [{"path": "src/target.py", "content": ""}]
+
+    assert format_existing_code(items, "src/target.py") == ""
+    assert format_existing_code(items, "src/absent.py") == ""
+    assert format_existing_code(items, None) == ""

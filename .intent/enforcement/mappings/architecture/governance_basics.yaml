@@ -16,7 +16,6 @@
           - "src/shared/action_logger.py" # Bootstrap-tier: module-level singleton instantiated at import; append-mode action audit log; FileHandler has no append surface
           - "src/shared/infrastructure/storage/integrity_service.py" # Bootstrap-tier (circular): sibling of file_handler.py; SHA256 baseline writer validates governance, cannot depend on it
           - "src/cli/logic/byor.py" # BYOR CLI: shutil.rmtree on external project staging dir (outside CORE repo root); cannot route through FileHandler
-          - "src/cli/logic/scout.py" # BYOR Scout: inducted_path.unlink() on external target project's .intent/; outside CORE repo root
           - "src/cli/logic/demo/isolation.py" # ADR-155 D3: writes run-identity marker + isolation-fingerprint records under CORE_DEMO_STATE_DIR (outside any repo root); FileHandler is repo-bound and refuses out-of-repo paths
           - "src/shared/infrastructure/intent/target_intent_assembly.py" # #894: assembles floor+overlay .intent/ and the execution copy under an evidence root (outside any repo root, by construction); FileHandler is repo-bound and hard-blocks the literal .intent/ prefix -- same limitation byor.py records
           - "src/body/governance/law_custody/writer.py" # ADR-170 D2/D3: the only code that writes governed text, and only as core-law; IntentGuard refuses every .intent/ write by design, so it cannot go through FileHandler. Writes the scratch tree, the destinations (atomic replace) and the ledger

@@ -20,6 +20,9 @@ async def test_TestRunnerSensor():
         "released_subjects": [],
         "resolved_subjects": [],
     }
+    mock_bb_svc.adjudicate_indeterminate_findings.return_value = {
+        "resolved_subjects": []
+    }
 
     mock_config = {}
 
