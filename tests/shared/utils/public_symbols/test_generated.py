@@ -137,7 +137,6 @@ def test_tested_symbol_names():
     )
 
 
-
 from shared.utils.public_symbols import has_public_testable_symbols
 
 
@@ -151,3 +150,66 @@ def test_has_public_testable_symbols(tmp_path):
     ) as mock_extract:
         assert has_public_testable_symbols(source_path) is True
         mock_extract.assert_called_once_with(source_path)
+
+
+
+
+# ID: e942bcbf-551b-4eca-8c9a-c0a03e9d032f
+def test_extract_public_symbols(tmp_path):
+    from shared.utils.public_symbols import extract_public_symbols
+
+    source = """\
+# ID: d47f06f0-ab91-4a1d-a04b-fa6ef3685ce7
+def public_func(a: int) -> int:
+    return a
+
+def _private_func():
+    return 1
+
+# ID: 6b855085-0783-4921-81ee-36a658fbe916
+async def public_async():
+    return 2
+
+# ID: bd94f5a4-d362-4d10-9426-f39440aa18ae
+class PublicClass:
+    # ID: 34a47fe7-06fb-4551-911a-c6503b85f7a8
+    def method(self, x: int) -> str:
+        return str(x)
+
+    def _private_method(self):
+        return 3
+
+    def __init__(self):
+        self.x = 1
+
+    def __repr__(self) -> str:
+        return "PublicClass()"
+
+class _PrivateClass:
+    # ID: dcfdf65b-e756-498d-8f47-519ee6947eff
+    def method(self):
+        return 4
+"""
+    src = tmp_path / "sample.py"
+    src.write_text(source, encoding="utf-8")
+
+    symbols = extract_public_symbols(src)
+
+    names = [s.name for s in symbols]
+    kinds = {s.name: s.kind for s in symbols}
+
+    assert "public_func" in names
+    assert "public_async" in names
+    assert "PublicClass" in names
+    assert "PublicClass.method" in names
+
+    assert "_private_func" not in names
+    assert "_PrivateClass" not in names
+    assert "PublicClass._private_method" not in names
+    assert "PublicClass.__init__" not in names
+    assert "PublicClass.__repr__" not in names
+
+    assert kinds["public_func"] == "function"
+    assert kinds["public_async"] == "function"
+    assert kinds["PublicClass"] == "class"
+    assert kinds["PublicClass.method"] == "method"
