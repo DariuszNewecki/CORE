@@ -133,3 +133,54 @@ def asyncio_run(coro):
     import asyncio
 
     return asyncio.get_event_loop().run_until_complete(coro)
+
+
+import json
+
+
+# ID: 2de38c15-7ae6-44cc-8cc5-1c1c7c0155a0
+def test_PromptModel_load(tmp_path: Path) -> None:
+    artifact_dir = tmp_path / "my_prompt"
+    artifact_dir.mkdir(parents=True)
+
+    (artifact_dir / "model.yaml").write_text("name: my_prompt\n", encoding="utf-8")
+    (artifact_dir / "system.txt").write_text(
+        "  You are a helpful assistant.  \n", encoding="utf-8"
+    )
+    (artifact_dir / "user.txt").write_text("Hello {name}", encoding="utf-8")
+    (artifact_dir / "examples.json").write_text(
+        json.dumps([{"input": "hi", "output": "hello"}]),
+        encoding="utf-8",
+    )
+
+    fake_manifest = MagicMock()
+    fake_manifest.adr_anchor = None
+    fake_artifact = MagicMock()
+    fake_artifact.manifest = fake_manifest
+
+    with (
+        patch(
+            "shared.ai.prompt_model._resolve_artifact_dir",
+            return_value=artifact_dir,
+        ) as mock_resolve,
+        patch.object(
+            PromptModel, "_parse_manifest", return_value=fake_manifest
+        ) as mock_parse,
+        patch(
+            "shared.ai.prompt_model.PromptModelArtifact",
+            return_value=fake_artifact,
+        ) as mock_artifact_cls,
+    ):
+        instance = PromptModel.load("my_prompt", prompts_root=tmp_path)
+
+    mock_resolve.assert_called_once_with(tmp_path, "my_prompt")
+    mock_parse.assert_called_once_with({"name": "my_prompt"}, "my_prompt")
+    mock_artifact_cls.assert_called_once()
+    kwargs = mock_artifact_cls.call_args.kwargs
+    assert kwargs["manifest"] is fake_manifest
+    assert kwargs["system_text"] == "You are a helpful assistant."
+    assert kwargs["user_template"] == "Hello {name}"
+    assert kwargs["examples"] == [{"input": "hi", "output": "hello"}]
+    assert kwargs["_artifact_path"] == artifact_dir
+    assert isinstance(instance, PromptModel)
+    assert instance._artifact is fake_artifact
