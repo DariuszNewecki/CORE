@@ -131,7 +131,6 @@ def test_capture_loaded_code_identity(tmp_path: Path) -> None:
     mock_compute.assert_called_once_with(mock_git)
 
 
-
 from shared.infrastructure.code_identity import loaded_code_identity
 
 
@@ -140,3 +139,39 @@ def test_loaded_code_identity():
     with patch("shared.infrastructure.code_identity._ProcessIdentity") as mock_identity:
         mock_identity.loaded_identity = "abc123"
         assert loaded_code_identity() == "abc123"
+
+
+
+from shared.infrastructure.code_identity import code_drift
+
+
+# ID: 5fab2222-2e13-4046-a496-e1b3edeb049b
+def test_code_drift():
+    fake_loaded = {"hash": "abc123"}
+    fake_disk = {"hash": "abc123"}
+    fake_git = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.code_identity._ProcessIdentity", create=True
+        ) as process_identity,
+        patch(
+            "shared.infrastructure.code_identity.compute_code_identity",
+            return_value=fake_disk,
+        ) as mock_compute,
+        patch(
+            "shared.infrastructure.code_identity.time.monotonic", return_value=1000.0
+        ),
+    ):
+        process_identity.captured = True
+        process_identity.cached = None
+        process_identity.cached_at = 0.0
+        process_identity.loaded_identity = fake_loaded
+        process_identity.git = fake_git
+        process_identity.release = False
+        process_identity.capture_error = None
+
+        result = code_drift(use_cache=False)
+
+    assert result.state == "match"
+    mock_compute.assert_called_once_with(fake_git)
