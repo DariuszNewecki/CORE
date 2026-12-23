@@ -8,8 +8,6 @@ status: experimental
 phase: runtime
 description: Produce candidate code and related change artifacts from the resolved action set.
 
-agent_role: Coder
-
 inputs:
   required:
     - execution_context

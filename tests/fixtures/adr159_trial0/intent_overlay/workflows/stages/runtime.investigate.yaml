@@ -8,8 +8,8 @@ status: experimental
 phase: runtime
 description: >
   Execute the investigation plan read-only over the bound target and emit
-  structured findings. No agent_role is declared: the steps are deterministic
-  analyzers and checks, so this stage requires no cognitive role to run.
+  structured findings. The steps are deterministic analyzers and checks, so
+  this stage requires no cognitive role to run.
 
 inputs:
   required:

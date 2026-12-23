@@ -20,7 +20,6 @@ authority: policy
 failure_modes:
   action_denied: block
 max_retries: 3
-agent_role: RuntimeOperator
 permitted_actions:
   - generate_artifacts
   - transform_artifacts

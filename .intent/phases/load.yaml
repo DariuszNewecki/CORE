@@ -21,7 +21,6 @@ authority: policy
 failure_modes:
   inconsistency: block
 max_retries: 2
-agent_role: ContextLoader
 permitted_actions:
   - resolve_action_contracts
   - bind_resources

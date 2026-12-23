@@ -40,7 +40,8 @@
     },
 
     "agent_role": {
-      "type": "string"
+      "type": "string",
+      "description": "Accepted so that existing files keep validating. CORE does not read it; do not declare it in new files (#906)."
     },
 
     "inputs": {
