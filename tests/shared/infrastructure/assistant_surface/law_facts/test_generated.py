@@ -27,7 +27,6 @@ def test_Source_as_dict():
     assert result == {"path": "laws/section_1.md", "locator": "line:10"}
 
 
-
 from shared.infrastructure.assistant_surface.law_facts import Answer
 
 
@@ -54,3 +53,34 @@ def test_Answer():
         "limits": ["does not cover extensions"],
     }
     source.as_dict.assert_called_once()
+
+
+
+
+
+# ID: 41368779-1a1e-416a-add6-a5e96f8a2bbc
+def test_Answer_as_dict():
+    source = MagicMock()
+    source.as_dict.return_value = {
+        "title": "Civil Code",
+        "url": "https://example.test/code",
+    }
+
+    answer = Answer(
+        question="What is the limitation period?",
+        fact_class="statute",
+        answer="Three years.",
+        sources=[source],
+        limits=["not legal advice"],
+    )
+
+    result = answer.as_dict()
+
+    assert result == {
+        "question": "What is the limitation period?",
+        "class": "statute",
+        "answer": "Three years.",
+        "sources": [{"title": "Civil Code", "url": "https://example.test/code"}],
+        "limits": ["not legal advice"],
+    }
+    source.as_dict.assert_called_once_with()
