@@ -196,9 +196,6 @@ foo()
     assert visitor.calls == ["foo", "bar", "foo"]
 
 
-
-
-
 # ID: ec66ee84-107f-4e52-8cc3-68486e55c93e
 def test_FunctionCallVisitor_visit_Call():
     visitor = FunctionCallVisitor()
@@ -213,3 +210,21 @@ def test_FunctionCallVisitor_visit_Call():
         visitor.visit_Call(node)
 
     assert visitor.calls == ["foo", "bar"]
+
+
+
+from shared.ast_utility import parse_metadata_comment
+
+
+# ID: 85643d17-e727-4623-9742-c287e5f6f538
+def test_parse_metadata_comment():
+    source_lines = [
+        "# CAPABILITY: domain.key",
+        "def foo(): pass",
+    ]
+    node = ast.parse("def foo(): pass").body[0]
+    node.lineno = 2
+    node.col_offset = 0
+    node.end_lineno = 2
+    result = parse_metadata_comment(node, source_lines)
+    assert result == {"capability": "domain.key"}
