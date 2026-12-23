@@ -58,3 +58,21 @@ def test_compute_code_identity():
     assert result == "digest-value"
     git.hash_working_paths.assert_called_once_with("src")
     mock_law_digest.assert_called_once_with("abc123")
+
+
+from pathlib import Path
+
+from shared.infrastructure.code_identity import (
+    RELEASE_METADATA_NAME,
+    release_metadata_path,
+)
+
+
+# ID: fb9a8839-3c46-4c01-b75a-53be34a2e409
+def test_release_metadata_path():
+    with patch("shared.infrastructure.code_identity.sys.prefix", "/opt/venv"):
+        result = release_metadata_path()
+
+    assert result == Path("/opt/venv") / RELEASE_METADATA_NAME
+    assert result.name == RELEASE_METADATA_NAME
+    assert isinstance(result, Path)
