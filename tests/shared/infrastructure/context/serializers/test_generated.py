@@ -103,3 +103,12 @@ def test_ContextSerializer_from_yaml():
             )
     finally:
         os.unlink(temp_path)
+
+
+
+
+# ID: c6fdbe5a-f6bc-4f70-80aa-37c74c453154
+def test_ContextSerializer_estimate_tokens():
+    serializer = ContextSerializer()
+    result = serializer.estimate_tokens("a" * 400)
+    assert result == 100
