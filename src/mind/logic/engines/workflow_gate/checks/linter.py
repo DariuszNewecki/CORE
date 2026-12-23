@@ -39,7 +39,7 @@ class LinterComplianceCheck(WorkflowCheck):
         Run ruff and black checks asynchronously.
 
         Args:
-            file_path: Optional specific file to check (if None, checks entire repo)
+            file_path: Unused (context-level check, always None)
             params: Check parameters (currently unused)
 
         Returns:
@@ -48,7 +48,7 @@ class LinterComplianceCheck(WorkflowCheck):
         violations: list[str] = []
 
         # Determine target arguments (IMPORTANT: each path must be its own argv token)
-        targets: list[str] = [str(file_path)] if file_path else ["src", "tests"]
+        targets: list[str] = ["src", "tests"]
 
         # Check 1: Ruff linter
         try:

@@ -11,7 +11,6 @@ Tool absence is covered in ../test_tool_absence_silent_skip.py.
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 import pytest
 
@@ -46,15 +45,7 @@ def test_check_type() -> None:
 
 def test_clean_code_has_no_violations(monkeypatch: pytest.MonkeyPatch) -> None:
     calls = _stub(monkeypatch, {"ruff": _ok(), "black": _ok()})
-    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == []
-    assert calls == [["ruff", "check", "a.py"], ["black", "--check", "a.py"]]
-
-
-def test_without_a_file_it_checks_src_and_tests(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    calls = _stub(monkeypatch, {"ruff": _ok(), "black": _ok()})
-    asyncio.run(LinterComplianceCheck().verify(None, {}))
+    assert asyncio.run(LinterComplianceCheck().verify(None, {})) == []
     assert calls == [
         ["ruff", "check", "src", "tests"],
         ["black", "--check", "src", "tests"],
@@ -71,7 +62,7 @@ def test_each_failing_tool_is_one_violation_with_its_output(
             "black": SubprocessResult(stdout="", stderr="would reformat", returncode=1),
         },
     )
-    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == [
+    assert asyncio.run(LinterComplianceCheck().verify(None, {})) == [
         "Ruff check failed: F401 unused",
         "Black format check failed: would reformat",
     ]
@@ -81,13 +72,13 @@ def test_a_timeout_is_reported_and_the_other_tool_still_runs(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _stub(monkeypatch, {"ruff": TimeoutError(), "black": _ok()})
-    violations = asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {}))
+    violations = asyncio.run(LinterComplianceCheck().verify(None, {}))
     assert len(violations) == 1
     assert violations[0].startswith("Ruff check timed out")
 
 
 def test_another_error_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
     _stub(monkeypatch, {"ruff": _ok(), "black": OSError("boom")})
-    assert asyncio.run(LinterComplianceCheck().verify(Path("a.py"), {})) == [
+    assert asyncio.run(LinterComplianceCheck().verify(None, {})) == [
         "Black check error: boom"
     ]

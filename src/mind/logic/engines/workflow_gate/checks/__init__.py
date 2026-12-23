@@ -8,7 +8,6 @@ Each check type is isolated in its own module for maintainability.
 
 from __future__ import annotations
 
-from .alignment import AlignmentVerificationCheck
 from .audit import AuditHistoryCheck
 from .canary import CanaryDeploymentCheck
 from .coverage import CoverageMinimumCheck
@@ -20,7 +19,6 @@ from .tests import TestVerificationCheck
 
 
 __all__ = [
-    "AlignmentVerificationCheck",
     "AuditHistoryCheck",
     "CanaryDeploymentCheck",
     "CoverageMinimumCheck",

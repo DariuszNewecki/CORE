@@ -88,14 +88,14 @@ async def test_verify_context_successful_check(path_resolver):
     original_checks = engine._checks.copy()
 
     class SuccessfulCheck:
-        check_type = "alignment_verification"
+        check_type = "linter_compliance"
 
         async def verify(self, file_path, params):
             return []
 
-    engine._checks["alignment_verification"] = SuccessfulCheck()
+    engine._checks["linter_compliance"] = SuccessfulCheck()
     try:
-        params = {"check_type": "alignment_verification"}
+        params = {"check_type": "linter_compliance"}
         findings = await engine.verify_context(context, params)
         assert len(findings) == 0
     finally:

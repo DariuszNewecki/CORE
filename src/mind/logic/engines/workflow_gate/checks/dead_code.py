@@ -63,8 +63,8 @@ class DeadCodeCheck(WorkflowCheck):
     async def verify(
         self, file_path: Path | None, params: dict[str, Any]
     ) -> list[str | StructuredViolation]:
-        # If a specific file is provided, check only that, otherwise check src/
-        target = str(file_path) if file_path else "src/"
+        # Context-level check: file_path is always None, src/ is always scanned.
+        target = "src/"
         kinds = set(params.get("report_kinds") or [])
         baseline: set[str] = set()
         if params.get("baseline"):

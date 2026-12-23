@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from mind.logic.engines.workflow_gate.checks.import_resolution import (
@@ -18,7 +17,7 @@ async def test_ImportResolutionCheck() -> None:
         "_run_tool",
         new=AsyncMock(return_value=[]),
     ) as mock_run_tool:
-        result = await check.verify(Path("src"), {"tools": specs})
+        result = await check.verify(None, {"tools": specs})
 
     assert list(result) == []
     mock_run_tool.assert_awaited_once()
@@ -40,7 +39,7 @@ def test_ImportResolutionCheck_verify():
 
     check._run_tool = AsyncMock(return_value=["violation one", "violation two"])
 
-    result = asyncio.run(check.verify(Path("src/foo.py"), params))
+    result = asyncio.run(check.verify(None, params))
 
     assert list(result) == ["violation one", "violation two"]
-    check._run_tool.assert_awaited_once_with(spec, "src/foo.py")
+    check._run_tool.assert_awaited_once_with(spec, "src")

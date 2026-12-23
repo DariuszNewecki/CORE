@@ -41,10 +41,9 @@ for the full rationale.
 ``WorkflowGateEngine._always_context_level = True`` still means the real
 dispatch path (``verify_context``) always calls
 ``check_logic.verify(None, params)`` -- ``file_path`` is unconditionally
-``None``, so ``target`` always resolves to the literal string ``"src"``,
-independent of the mapping's ``scope.applies_to``/``excludes``. That
-engine-level fact predates #855 and is unchanged by it; it is tracked
-separately as #869 (not fixed here).
+``None`` and the target is always the literal string ``"src"``,
+independent of the mapping's ``scope.applies_to``/``excludes``. The
+checks no longer carry a per-file branch (#869).
 
 Tool-absence handling changed too: a missing declared tool (ruff or
 mypy) now surfaces one aggregated ENFORCEMENT_UNAVAILABLE finding
@@ -86,6 +85,12 @@ def _as_str(violation: str | StructuredViolation) -> str:
     return violation
 
 
+def _write_src(root: Path, name: str, content: str) -> None:
+    """Put one module in ``root/src``, the tree the check always scans."""
+    (root / "src").mkdir(exist_ok=True)
+    (root / "src" / name).write_text(content, encoding="utf-8")
+
+
 async def _run_via_real_engine(params: dict) -> list:
     """Drive the real WorkflowGateEngine.verify_context -- the actual
     production dispatch path for every workflow_gate rule."""
@@ -104,7 +109,7 @@ async def _run_via_real_engine(params: dict) -> list:
 
 
 async def test_must_resolve_verify_context_always_targets_src() -> None:
-    """#869 (engine-level, unchanged by #855): the real dispatch path never
+    """#869: the real dispatch path never
     targets a specific file -- every declared tool's subprocess is invoked
     with the literal string "src" as its final positional argument,
     proven by capturing every actual subprocess argv through the real
@@ -135,20 +140,19 @@ async def test_must_resolve_verify_context_always_targets_src() -> None:
 async def test_must_resolve_fires_on_genuine_unresolvable_import(
     tmp_path: Path,
 ) -> None:
-    """#855 D-b fixed: with an explicit isolated file_path (bypassing the
-    verify_context discard proven above) and the rule's live mapping
-    params, a textbook-unresolvable import now produces a real BLOCK-shaped
-    finding -- mypy's import-not-found, not ruff's F821/F401 (which still
+    """#855 D-b fixed: with a small repository of its own and the rule's
+    live mapping params, a textbook-unresolvable import now produces a real
+    BLOCK-shaped finding -- mypy's import-not-found, not ruff's F821/F401 (which still
     cannot see this error class and correctly contributes nothing)."""
-    bad = tmp_path / "bad.py"
-    bad.write_text(
+    _write_src(
+        tmp_path,
+        "bad.py",
         "import this_module_does_not_exist_anywhere_xyz\n"
         "x = this_module_does_not_exist_anywhere_xyz.foo()\n",
-        encoding="utf-8",
     )
     params = _load_rule_params("code/imports.yaml", "code.imports.must_resolve")
-    check = ImportResolutionCheck()
-    result = await check.verify(bad, params)
+    check = ImportResolutionCheck(tmp_path)
+    result = await check.verify(None, params)
     assert len(result) == 1
     violation = _as_str(result[0])
     assert "import-not-found" in violation
@@ -160,11 +164,10 @@ async def test_must_resolve_produces_zero_findings_for_resolvable_import(
 ) -> None:
     """Compliant fixture: a file whose only import genuinely resolves
     produces zero findings through the same live-mapping path."""
-    clean = tmp_path / "clean.py"
-    clean.write_text("import os\n\nprint(os.getcwd())\n", encoding="utf-8")
+    _write_src(tmp_path, "clean.py", "import os\n\nprint(os.getcwd())\n")
     params = _load_rule_params("code/imports.yaml", "code.imports.must_resolve")
-    check = ImportResolutionCheck()
-    result = await check.verify(clean, params)
+    check = ImportResolutionCheck(tmp_path)
+    result = await check.verify(None, params)
     assert result == []
 
 
@@ -174,14 +177,14 @@ async def test_no_stale_namespace_fires_on_stale_features_reference(
     """#855 D-b fixed for the second rule: a textbook stale-namespace
     import (the retired features.* namespace) now produces a real finding
     via the rule's live mapping params (mypy + filter_all)."""
-    stale = tmp_path / "stale.py"
-    stale.write_text(
+    _write_src(
+        tmp_path,
+        "stale.py",
         "from features.old_module import legacy_thing\nx = legacy_thing()\n",
-        encoding="utf-8",
     )
     params = _load_rule_params("code/imports.yaml", "code.imports.no_stale_namespace")
-    check = ImportResolutionCheck()
-    result = await check.verify(stale, params)
+    check = ImportResolutionCheck(tmp_path)
+    result = await check.verify(None, params)
     assert len(result) == 1
     violation = _as_str(result[0])
     assert "import-not-found" in violation
@@ -191,11 +194,10 @@ async def test_no_stale_namespace_fires_on_stale_features_reference(
 async def test_no_stale_namespace_produces_zero_findings_for_resolvable_import(
     tmp_path: Path,
 ) -> None:
-    clean = tmp_path / "clean.py"
-    clean.write_text("import os\n\nprint(os.getcwd())\n", encoding="utf-8")
+    _write_src(tmp_path, "clean.py", "import os\n\nprint(os.getcwd())\n")
     params = _load_rule_params("code/imports.yaml", "code.imports.no_stale_namespace")
-    check = ImportResolutionCheck()
-    result = await check.verify(clean, params)
+    check = ImportResolutionCheck(tmp_path)
+    result = await check.verify(None, params)
     assert result == []
 
 
@@ -207,11 +209,11 @@ async def test_must_resolve_and_no_stale_namespace_are_no_longer_identical(
     genuinely unresolvable import OUTSIDE the retired features.* namespace
     fires must_resolve but not no_stale_namespace -- the two rules
     demonstrably differ in what they fire on."""
-    bad = tmp_path / "bad.py"
-    bad.write_text(
+    _write_src(
+        tmp_path,
+        "bad.py",
         "import this_module_does_not_exist_anywhere_xyz\n"
         "x = this_module_does_not_exist_anywhere_xyz.foo()\n",
-        encoding="utf-8",
     )
     must_resolve_params = _load_rule_params(
         "code/imports.yaml", "code.imports.must_resolve"
@@ -219,10 +221,10 @@ async def test_must_resolve_and_no_stale_namespace_are_no_longer_identical(
     no_stale_params = _load_rule_params(
         "code/imports.yaml", "code.imports.no_stale_namespace"
     )
-    check = ImportResolutionCheck()
+    check = ImportResolutionCheck(tmp_path)
 
-    must_resolve_result = await check.verify(bad, must_resolve_params)
-    no_stale_result = await check.verify(bad, no_stale_params)
+    must_resolve_result = await check.verify(None, must_resolve_params)
+    no_stale_result = await check.verify(None, no_stale_params)
 
     assert len(must_resolve_result) == 1
     assert no_stale_result == []
