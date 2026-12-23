@@ -177,7 +177,6 @@ async def test_QdrantService_scroll_all_points():
     )
 
 
-
 import pytest
 
 
@@ -211,3 +210,58 @@ async def test_QdrantService_search():
         query_filter=None,
         score_threshold=None,
     )
+
+
+
+
+
+# ID: 9efbd382-2cfe-41e8-bd06-ed57efe795ac
+async def test_QdrantService_upsert_symbol_vectors_bulk() -> None:
+    mock_client = MagicMock()
+    service = QdrantService(
+        url="http://qdrant:6333",
+        collection_name="symbols",
+        vector_size=4,
+        client=mock_client,
+    )
+    service.upsert_points = AsyncMock()
+
+    items = [
+        (
+            "point-1",
+            [0.1, 0.2, 0.3, 0.4],
+            {
+                "file_path": "a.py",
+                "source_path": "src/a.py",
+                "source_type": "python",
+                "chunk_id": "chunk-1",
+                "content_sha256": "a" * 64,
+            },
+        ),
+        (
+            "point-2",
+            [0.5, 0.6, 0.7, 0.8],
+            {
+                "file_path": "b.py",
+                "source_path": "src/b.py",
+                "source_type": "python",
+                "chunk_id": "chunk-2",
+                "content_sha256": "b" * 64,
+            },
+        ),
+    ]
+
+    result = await service.upsert_symbol_vectors_bulk(
+        items,
+        model="test-model",
+        model_rev="rev-1",
+        wait=True,
+    )
+
+    assert result == ["point-1", "point-2"]
+    service.upsert_points.assert_awaited_once()
+    args, kwargs = service.upsert_points.call_args
+    assert args[0] == "symbols"
+    points = args[1]
+    assert len(points) == 2
+    assert kwargs == {"wait": True}
