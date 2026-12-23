@@ -19,10 +19,10 @@ what your agent's code violates; [Known limits](https://dariusznewecki.github.io
 says where CORE gets it wrong.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://github.com/DariuszNewecki/CORE/blob/main/LICENSE)
-[![Release](https://img.shields.io/badge/Release-v3.4.4-blue)](https://github.com/DariuszNewecki/CORE/releases)
+[![Release](https://img.shields.io/badge/Release-v3.4.5-blue)](https://github.com/DariuszNewecki/CORE/releases)
 [![Docs](https://img.shields.io/badge/Docs-online-green)](https://dariusznewecki.github.io/CORE/)
 
-**Current Release:** v3.4.4 — see [CHANGELOG.md](https://github.com/DariuszNewecki/CORE/blob/main/CHANGELOG.md).
+**Current Release:** v3.4.5 — see [CHANGELOG.md](https://github.com/DariuszNewecki/CORE/blob/main/CHANGELOG.md).
 
 <!-- mcp-name: io.github.DariuszNewecki/core -->
 

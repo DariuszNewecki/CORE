@@ -8,6 +8,13 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.5] — 2026-12-24
+
+Patch release: CORE no longer lets you approve a submitted change that can no longer run. Consumers: everyone who runs
+CORE with an assistant that submits changes. One database migration (`20261223_896_blackboard_subject_prefix_index`):
+run `core-admin database migrate --write` after upgrading; writes to `core.blackboard_entries` wait while it builds an
+index.
+
 ### Added
 
 - **A proposal made from a goal carries the planner's reasons (#905).** CORE records why the planner chose its plan, also
@@ -20,6 +27,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **Looking up findings by the start of their subject uses an index (#896).** One database migration
   (`20261223_896_blackboard_subject_prefix_index`): it adds an index to `core.blackboard_entries`, and writes to that
   table wait while it is built.
+- **`agent_role` is no longer used in CORE's own phase and stage files (#906).** Nothing read it. The schema still accepts
+  it, so a project that has the field keeps validating.
 
 ### Fixed
 
@@ -27,6 +36,13 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   commit it was checked against. `core proposals approve` now refuses it with the reason. When the commit lands after the
   approval, `core proposals list` and `show` say that the change was not carried out, and what to do next. Nothing is
   rebased, submitted or approved again automatically. core-cli shows this from version 2.1.4.
+- **A coverage priority that never had an effect is refused (#816).** The API accepted `priority: high` and ignored it; it
+  now answers 422.
+- **A required call in a return expression counts (#858).** The rule check that demands a call no longer reports a function
+  that makes it in its `return`.
+- **Workflow checks lost a branch that never ran (#869).** A rule that names the `alignment_verification` check, which could
+  never report anything, now gets an error.
+- **Paths under `.specs/` in the namespace manifest must exist (#1329).** The reference check used to skip them.
 
 ## [3.4.4] — 2026-12-23
 
@@ -1760,7 +1776,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.4...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.5...HEAD
+[3.4.5]: https://github.com/DariuszNewecki/CORE/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/DariuszNewecki/CORE/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...v3.4.2
