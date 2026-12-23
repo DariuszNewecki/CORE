@@ -63,16 +63,11 @@ class ToolRunner:
         return proc.returncode == 0
 
     @staticmethod
-    # ID: 4f0c9e2a-7d1b-4c58-a3e6-9b2d5f8e1c47
-    def ruff_unfixable_errors(worktree: Path, rel_path: str, content: str) -> str:
-        """Lint *content* as if it were *rel_path* in *worktree*, nothing written.
-
-        Runs ``ruff check --fix --unsafe-fixes`` on stdin, so errors that the
-        later ``fix.format`` step repairs (import order, unused imports) do not
-        count. Returns ruff's report of the errors that remain, or "" when
-        none do — those are the ones CI's ``ruff check`` would fail on.
-        """
-        proc = subprocess.run(
+    def _ruff_fix(
+        worktree: Path, rel_path: str, content: str
+    ) -> subprocess.CompletedProcess[str]:
+        """``ruff check --fix`` on stdin as *rel_path*; nothing written."""
+        return subprocess.run(
             [
                 "ruff",
                 "check",
@@ -90,9 +85,32 @@ class ToolRunner:
             capture_output=True,
             check=False,
         )
+
+    @staticmethod
+    # ID: 4f0c9e2a-7d1b-4c58-a3e6-9b2d5f8e1c47
+    def ruff_unfixable_errors(worktree: Path, rel_path: str, content: str) -> str:
+        """Lint *content* as if it were *rel_path* in *worktree*, nothing written.
+
+        Errors that ``ruff_fixed`` repairs when the generated test is written
+        (import order, unused imports) do not count. Returns ruff's report of
+        the errors that remain, or "" when none do — those are the ones CI's
+        ``ruff check`` would fail on.
+        """
+        proc = ToolRunner._ruff_fix(worktree, rel_path, content)
         if proc.returncode == 0:
             return ""
         return proc.stderr.strip() or f"ruff exited {proc.returncode}"
+
+    @staticmethod
+    # ID: c1a5e0f7-3b92-4d68-8f14-6e7a9d2b5c03
+    def ruff_fixed(worktree: Path, rel_path: str, content: str) -> str:
+        """*content* with ruff's lint fixes, for a test CORE has just generated.
+
+        Unsafe fixes delete code, so this is only for a test file a generated
+        test is being written to. Returns *content* unchanged when ruff fails.
+        """
+        proc = ToolRunner._ruff_fix(worktree, rel_path, content)
+        return proc.stdout if proc.returncode in (0, 1) and proc.stdout else content
 
     @staticmethod
     # ID: 2da620be-9bda-496a-904b-34463fbaf6ac

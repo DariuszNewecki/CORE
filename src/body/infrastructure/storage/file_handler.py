@@ -14,7 +14,6 @@ import json
 import os
 import shutil
 import stat
-import uuid
 from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -24,7 +23,11 @@ from typing import Any, TextIO
 from body.governance.intent_guard import get_intent_guard
 from body.governance.metadata_proof import check_metadata_write
 from mind.governance.violation_report import ConstitutionalViolationError
-from shared.ast_utility import find_orphan_shadowed_symbols
+from shared.ast_utility import (
+    find_orphan_shadowed_symbols,
+    find_untagged_public_symbols,
+    insert_id_tag,
+)
 from shared.config import settings
 from shared.exceptions import RepositoryBoundaryViolationError
 from shared.governance_token import current_capability
@@ -171,51 +174,35 @@ class FileHandler:
     # Internal Logic: The Paperwork (Auto-ID Generation)
     # ---------------------------------------------------------------------
 
-    def _ensure_id_anchors(self, content: str) -> str:
-        """Injects missing # ID: tags for public symbols automatically.
+    def _ensure_id_anchors(self, content: str, previous: str = "") -> str:
+        """Add a ``# ID:`` line above each public symbol this write introduces.
 
-        linkage.no_orphan_ids: a public def whose anchor sits above it,
-        split off by a blank line or a decorator, is NOT given a fresh one
-        here -- that would regenerate the identity the orphan still carries.
-        Such symbols are left for manual re-attachment; the orphan's bytes
-        pass through untouched.
+        Symbols are found by parsing, so text that only looks like code (a
+        docstring, a template string) is never touched. A symbol that already
+        had no ID in ``previous``, the file as it is now, is left to fix.ids:
+        an unrelated edit changes only its own lines.
+
+        linkage.no_orphan_ids: a symbol whose anchor sits above it, split off
+        by a blank line or a decorator, gets no fresh one here -- that would
+        regenerate the identity the orphan still carries.
         """
-        lines = content.splitlines()
-        new_lines: list[str] = []
-        shadowed = {
-            sym.definition_line: sym for sym in find_orphan_shadowed_symbols(content)
-        }
-
-        for i, line in enumerate(lines):
-            stripped = line.strip()
-            is_def = (
-                stripped.startswith("def ")
-                or stripped.startswith("async def ")
-                or stripped.startswith("class ")
-            )
-            # Ignore private symbols
-            is_private = stripped.startswith("_") or " _" in stripped
-
-            if is_def and not is_private:
-                prev_line = lines[i - 1].strip() if i > 0 else ""
-                shadow = shadowed.get(i + 1)
-                if shadow is not None:
-                    logger.warning(
-                        "Not injecting an ID for '%s' (line %d): orphaned anchor "
-                        "at line %d shadows it; re-attach manually "
-                        "(linkage.no_orphan_ids)",
-                        shadow.name,
-                        shadow.definition_line,
-                        shadow.orphan_line,
-                    )
-                elif not prev_line.startswith("# ID:"):
-                    indent = " " * (len(line) - len(line.lstrip()))
-                    new_id = str(uuid.uuid4())
-                    new_lines.append(f"{indent}# ID: {new_id}")
-
-            new_lines.append(line)
-
-        return "\n".join(new_lines) + ("\n" if content.endswith("\n") else "")
+        shadowed = {s.definition_line: s for s in find_orphan_shadowed_symbols(content)}
+        known = {name for name, _ in find_untagged_public_symbols(previous)}
+        lines = content.split("\n")
+        for name, line in reversed(find_untagged_public_symbols(content)):
+            shadow = shadowed.get(line)
+            if shadow is not None:
+                logger.warning(
+                    "Not injecting an ID for '%s' (line %d): orphaned anchor "
+                    "at line %d shadows it; re-attach manually "
+                    "(linkage.no_orphan_ids)",
+                    name,
+                    line,
+                    shadow.orphan_line,
+                )
+            elif name not in known:
+                insert_id_tag(lines, line)
+        return "\n".join(lines)
 
     # ---------------------------------------------------------------------
     # Mutation APIs
@@ -287,7 +274,12 @@ class FileHandler:
                     raise ValueError(
                         f"Syntax Error in generated code for {rel_path}: {e}"
                     )
-                content = self._ensure_id_anchors(content)
+                previous = (
+                    abs_path.read_bytes().decode("utf-8", errors="replace")
+                    if abs_path.is_file()
+                    else ""
+                )
+                content = self._ensure_id_anchors(content, previous)
             content = ensure_trailing_newline(content)
             check_metadata_write(abs_path, rel_path, content)
             self._atomic_write_text(abs_path, content)

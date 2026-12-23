@@ -7,6 +7,7 @@ All mutations go through the canonical ActionExecutor Gateway.
 
 from __future__ import annotations
 
+import re
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,9 @@ if TYPE_CHECKING:
     from shared.context import CoreContext
 
 logger = getLogger(__name__)
+
+# A comment that is a path and nothing else; "# src/ holds ..." is prose.
+_PATH_HEADER = re.compile(r"# src/\S+\.py\s*")
 
 
 # ID: 4828affd-f7da-4995-9493-7037211b4144
@@ -50,26 +54,35 @@ async def _run_header_fix_cycle(
         Return (new_content, did_change) enforcing the path-header invariant:
         - Empty file            -> insert header
         - Line 1 == correct     -> no change
-        - Line 1 is a # src/.. -> wrong path, replace line 1
+        - Line 1 is only a path -> wrong path, replace line 1
+        - Line 1 is a shebang   -> no change: it only works on line 1, so
+                                   this file is left for a person
         - Anything else         -> prepend header, leave file content intact
         """
         if content == "":
             return expected_header + "\n", True
 
-        lines = content.splitlines(keepends=True)
-        first_line_text = lines[0].rstrip("\r\n")
+        first_line, newline, rest = content.partition("\n")
+        first_line_text = first_line.rstrip("\r")
+        ending = first_line[len(first_line_text) :] + (newline or "\n")
 
         if first_line_text == expected_header:
             return content, False
 
-        if first_line_text.startswith("# src/"):
+        if first_line_text.startswith("#!"):
+            logger.warning(
+                "%s starts with a shebang; its header is left to a person",
+                expected_header[2:],
+            )
+            return content, False
+
+        if _PATH_HEADER.fullmatch(first_line_text):
             # Wrong path header — replace only line 1
-            lines[0] = expected_header + "\n"
-            return "".join(lines), True
+            return expected_header + ending + rest, True
 
         # Not a path header (could be # ID:, docstring, code, anything)
         # Prepend and leave everything else intact
-        return expected_header + "\n" + content, True
+        return expected_header + ending + content, True
 
     for i, file_path_str in enumerate(all_py_files, 1):
         if i % 50 == 0:
@@ -77,7 +90,7 @@ async def _run_header_fix_cycle(
 
         file_path = context.git_service.repo_path / file_path_str
         try:
-            original_content = file_path.read_text(encoding="utf-8")
+            original_content = file_path.read_bytes().decode("utf-8")
             expected_header = f"# {Path(file_path_str).as_posix()}"
             corrected_code, changed = _enforce_line1_path_header(
                 original_content, expected_header
