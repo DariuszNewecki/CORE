@@ -2,6 +2,10 @@
 
 > **CORE is the rulebook your AI agent has to pass before its changes merge.**
 
+[![CORE says no, 42-second movie: an AI assistant puts an API key into the code; tests and code style pass, but CORE refuses the change, shows the rule it breaks, and nothing is committed](https://raw.githubusercontent.com/DariuszNewecki/CORE/main/docs/demo/core-says-no.gif)](https://youtu.be/JFUtcRQcP7M)
+
+*An AI assistant puts a secret key into the code. The tests pass, but CORE refuses the change. [Watch the movie](https://youtu.be/JFUtcRQcP7M): a real run of the full install, with the bad change planted on purpose and the wait sped up.*
+
 Not another swarm of agents: CORE is constitutional code governance for AI
 coding agents. Your rules are committed with your code in `.intent/`, checked
 by engines outside the agent, and a human decides what ships. With `pip
@@ -35,7 +39,7 @@ What CORE does not do yet: [Known limits](https://dariusznewecki.github.io/CORE/
 
 ![CORE terminal demo: a new project audits PASS, a bare except makes it FAIL on starter.no_bare_except line 9, naming the exception makes it PASS](https://raw.githubusercontent.com/DariuszNewecki/CORE/main/docs/demo/core-demo.gif)
 
-*The demo runs the "A new project" commands in [Install and first run](#install-and-first-run) on core-runtime 3.3.0 from PyPI.*
+*This demo runs the "A new project" commands in [Install and first run](#install-and-first-run) on core-runtime 3.3.0 from PyPI.*
 
 The `pip install` below gives you the offline audit, CORE's audit on every pull
 request (GitHub Action) and, for your AI assistant, the rules and a verdict on
