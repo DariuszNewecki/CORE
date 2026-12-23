@@ -1,0 +1,58 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+
+# ID: 8626f4e5-8a91-48de-8152-eb99c9def1be
+def test_ContextSerializer(tmp_path):
+    from shared.infrastructure.context.serializers import ContextSerializer
+
+    # to_yaml writes through the provided file_handler
+    packet = {"header": {"id": "abc"}, "phase": "build"}
+    mock_handler = MagicMock()
+    mock_handler.write_runtime_text = MagicMock(return_value=MagicMock(status="ok"))
+
+    with patch(
+        "shared.infrastructure.context.serializers._to_repo_relative_path",
+        return_value="relative/path.yaml",
+    ):
+        ContextSerializer.to_yaml(packet, "some/path.yaml", file_handler=mock_handler)
+
+    mock_handler.write_runtime_text.assert_called_once()
+    args, _ = mock_handler.write_runtime_text.call_args
+    assert args[0] == "relative/path.yaml"
+    assert "phase" in args[1]
+
+    # to_yaml without file_handler is a no-op
+    ContextSerializer.to_yaml(packet, "some/path.yaml", file_handler=None)
+
+    # from_yaml reads YAML from disk
+    yaml_file = tmp_path / "packet.yaml"
+    yaml_file.write_text("phase: build\nheader:\n  id: abc\n", encoding="utf-8")
+    loaded = ContextSerializer.from_yaml(str(yaml_file))
+    assert loaded["phase"] == "build"
+    assert loaded["header"]["id"] == "abc"
+
+    # empty file yields empty dict
+    empty_file = tmp_path / "empty.yaml"
+    empty_file.write_text("", encoding="utf-8")
+    assert ContextSerializer.from_yaml(str(empty_file)) == {}
+
+    # estimate_tokens is len // 4
+    assert ContextSerializer.estimate_tokens("abcdefgh") == 2
+    assert ContextSerializer.estimate_tokens("abc") == 0
+
+    # compute_packet_hash is deterministic and ignores unknown keys
+    h1 = ContextSerializer.compute_packet_hash(packet)
+    h2 = ContextSerializer.compute_packet_hash(dict(packet, ignored="value"))
+    assert h1 == h2
+    assert len(h1) == 64
+    assert h1 != ContextSerializer.compute_packet_hash({"phase": "other"})
+
+    # compute_cache_key is deterministic and ignores unrelated keys
+    payload = {"goal": "g", "phase": "build", "workflow_id": "wf1"}
+    k1 = ContextSerializer.compute_cache_key(payload)
+    k2 = ContextSerializer.compute_cache_key(dict(payload, unrelated="x"))
+    assert k1 == k2
+    assert len(k1) == 64
+    assert k1 != ContextSerializer.compute_cache_key(dict(payload, phase="review"))
