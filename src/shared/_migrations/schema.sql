@@ -4682,6 +4682,13 @@ CREATE INDEX idx_blackboard_status ON core.blackboard_entries USING btree (statu
 
 
 --
+-- Name: idx_blackboard_subject_prefix; Type: INDEX; Schema: core; Owner: -
+--
+
+CREATE INDEX idx_blackboard_subject_prefix ON core.blackboard_entries USING btree (subject text_pattern_ops, status);
+
+
+--
 -- Name: idx_blackboard_subject_status; Type: INDEX; Schema: core; Owner: -
 --
 
@@ -6667,4 +6674,5 @@ INSERT INTO core._migrations (id, reconciled) VALUES ('20261005c_adr169_changes_
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261012_approver_original.sql', false);
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261016_1105_remove_test_worker_rows.sql', false);
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261102_1390_system_config_row.sql', false);
+INSERT INTO core._migrations (id, reconciled) VALUES ('20261223_896_blackboard_subject_prefix_index.sql', false);
 -- CORE-LEDGER-SEED-END

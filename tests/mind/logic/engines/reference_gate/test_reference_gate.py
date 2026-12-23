@@ -82,8 +82,9 @@ def repo(tmp_path: Path) -> Path:
         ".intent/governance/namespace_manifest.yaml",
         "classifications:\n"
         "  - {path: .intent/workers/solo.yaml}\n"
-        "  - {path: .specs/local-only/gitignored.md}\n",
+        "  - {path: .specs/papers/kept.md}\n",
     )
+    _write(tmp_path, ".specs/papers/kept.md", "kept\n")
     return tmp_path
 
 
@@ -137,14 +138,18 @@ def test_worker_class_missing_fires_but_reexport_resolves(repo: Path) -> None:
     assert _refs(repo) == {("implementation.class", "RenamedWorker")}
 
 
-def test_manifest_checks_intent_paths_only(repo: Path) -> None:
+def test_manifest_checks_intent_and_specs_paths(repo: Path) -> None:
     _write(
         repo,
         ".intent/governance/namespace_manifest.yaml",
         "classifications:\n  - {path: .intent/packs/gone.yaml}\n"
-        "  - {path: .specs/local-only/gitignored.md}\n",
+        "  - {path: .specs/northstar/gone.md}\n"
+        "  - {path: docs/elsewhere.md}\n",
     )
-    assert _refs(repo) == {("classifications[].path", ".intent/packs/gone.yaml")}
+    assert _refs(repo) == {
+        ("classifications[].path", ".intent/packs/gone.yaml"),
+        ("classifications[].path", ".specs/northstar/gone.md"),
+    }
 
 
 async def test_engine_dispatches_context_level(repo: Path) -> None:
@@ -230,6 +235,7 @@ def law_beside(repo: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     law = repo.with_name(repo.name + "-law")
     law.mkdir()
     shutil.move(str(repo / ".intent"), str(law / ".intent"))
+    shutil.move(str(repo / ".specs"), str(law / ".specs"))
     monkeypatch.setattr(
         "shared.config.settings",
         Settings(REPO_PATH=repo, MIND=law / ".intent", SPECS=law / ".specs"),

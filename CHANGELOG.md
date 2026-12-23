@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Changed
+
+- **Looking up findings by the start of their subject uses an index (#896).** One database migration
+  (`20261223_896_blackboard_subject_prefix_index`): it adds an index to `core.blackboard_entries`, and writes to that
+  table wait while it is built.
+
 ### Fixed
 
 - **A submitted change that another commit overtook is no longer approved in vain (#1648):** such a change runs only on the

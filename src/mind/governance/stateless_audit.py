@@ -73,8 +73,7 @@ logger = getLogger(__name__)
 
 
 # Engines whose rules require the knowledge graph or an LLM provider
-# and therefore cannot run in stateless mode. Documented in
-# `.specs/papers/CORE-Features.md#F-10` (stateless subset).
+# and therefore cannot run in stateless mode.
 _STATELESS_SKIP_ENGINES: frozenset[str] = frozenset({"knowledge_gate", "llm_gate"})
 
 

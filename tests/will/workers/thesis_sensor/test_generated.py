@@ -14,7 +14,6 @@ async def test_ThesisSensor_run():
     sensor = ThesisSensor(core_context=MagicMock())
     sensor.post_heartbeat = AsyncMock()
 
-    # Tuesday (weekday 1) so the Monday evidence push branch is skipped.
     fixed_now = datetime(2024, 1, 2, 12, 0, 0, tzinfo=UTC)
 
     mock_datetime = MagicMock()
@@ -41,7 +40,7 @@ async def test_ThesisSensor_run():
     sensor.post_heartbeat.assert_awaited_once()
     daily_records.assert_awaited_once()
     sensor._measure.assert_not_awaited()
-    sensor._push_evidence.assert_not_awaited()
+    sensor._push_evidence.assert_awaited_once()
 
 
 from datetime import date
@@ -67,7 +66,6 @@ async def test_ThesisSensor():
     sensor._push_evidence = mock_push
 
     with patch("body.services.thesis.runtime", mock_runtime):
-        # Monday => weekday() == 0 triggers evidence push
         with patch("will.workers.thesis_sensor.datetime") as mock_dt:
             mock_dt.now.return_value.date.return_value = date(2024, 1, 1)
             await sensor.run()
@@ -78,11 +76,11 @@ async def test_ThesisSensor():
     mock_push.assert_awaited_once()
 
 
-from will.workers.thesis_sensor import week_records
+from will.workers.thesis_sensor import ended_weeks
 
 
 # ID: c8091408-95dd-45fb-80ba-a2aac55d4627
-def test_week_records() -> None:
+def test_ended_weeks() -> None:
     monday = date(2024, 3, 11)  # a Monday
     # previous week: 2024-03-04 .. 2024-03-10
     records = [
@@ -90,21 +88,18 @@ def test_week_records() -> None:
         {"day": "2024-03-07", "value": 2},
         {"day": "2024-03-10", "value": 3},
         {"day": "2024-03-11", "value": 99},  # current week, excluded
-        {"day": "2024-02-28", "value": 42},  # earlier week, excluded
+        {"day": "2024-02-28", "value": 42},  # an earlier week
         {"other": "key"},  # no day, excluded
     ]
 
-    label, filtered = week_records(records, monday)
+    weeks = ended_weeks(records, monday)
 
-    assert filtered == [
+    assert list(weeks) == ["2024-W09", "2024-W10"]
+    assert weeks["2024-W10"] == [
         {"day": "2024-03-04", "value": 1},
         {"day": "2024-03-07", "value": 2},
         {"day": "2024-03-10", "value": 3},
     ]
-    assert isinstance(label, str)
-    assert label.startswith("2024")
-    # label should reference the previous week's start date
-    assert "2024" in label
 
 
 # ID: 6342ff09-85c4-4e9e-8aae-4480adcdb4ae

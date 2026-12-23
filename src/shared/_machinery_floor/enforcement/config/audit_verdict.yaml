@@ -3,7 +3,7 @@
 # Authority:   policy
 # Phase:       audit
 # Rule ref:    .intent/phases/audit.yaml (declare_pass_fail permitted action)
-# ADR:         ADR-005 (.specs/decisions/ADR-005-govern-audit-verdict-policy.md)
+# ADR:         ADR-005 (.specs/DECISIONS.md)
 # Loader:      src/shared/infrastructure/intent/audit_verdict.py
 #
 # SUBSTRATE MINIMUM (ADR-005 Amendment 2026-10-06, #952). This copy, in

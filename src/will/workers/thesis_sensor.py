@@ -10,8 +10,9 @@ measure the four numbers, store them as the day's report
 (``thesis.measures::<date>``, with the governor's line and every
 unverified write ever found, so none is lost to a window), and raise one
 blocking finding per broken measure (``thesis.broken::<measure>``), resolved
-on the first day the measure holds again. On Mondays: append the week that
-just ended to the GitHub branch ``evidence`` (append-only, never main).
+on the first day the measure holds again. Once a week has ended: append it to
+the GitHub branch ``evidence`` (append-only, never main). A week whose push
+failed is tried again on every run until it is there (#1127).
 
 Constitutional standing:
 - Declaration: .intent/workers/thesis_sensor.yaml
@@ -85,11 +86,18 @@ async def guard_breaches(
 
 
 # ID: cfdc3f69-64f1-4bf1-9759-39b84ec78661
-def week_records(records: list[dict[str, Any]], monday: date) -> tuple[str, list]:
-    """The ISO week before *monday* and its stored daily records."""
-    start = monday - timedelta(days=7)
-    days = {(start + timedelta(days=i)).isoformat() for i in range(7)}
-    return week_label(start), [r for r in records if r.get("day") in days]
+def ended_weeks(records: list[dict[str, Any]], today: date) -> dict[str, list]:
+    """Each ISO week that ended before *today* and its stored daily records,
+    oldest first."""
+    this_monday = today - timedelta(days=today.weekday())
+    weeks: dict[str, list] = {}
+    for record in sorted(
+        (r for r in records if r.get("day")), key=lambda r: str(r["day"])
+    ):
+        day = date.fromisoformat(str(record["day"]))
+        if day < this_monday:
+            weeks.setdefault(week_label(day), []).append(record)
+    return weeks
 
 
 # ID: a6b33a16-1d6b-4e4b-832e-0dfcc665d838
@@ -104,7 +112,7 @@ class ThesisSensor(Worker):
 
     # ID: d55530ed-1851-41c2-a703-e4307e14148b
     async def run(self) -> None:
-        """Measure today once; on Mondays push last week's evidence once."""
+        """Measure today once; push each ended week's evidence once."""
         from body.services.thesis import runtime
 
         await self.post_heartbeat()
@@ -112,8 +120,7 @@ class ThesisSensor(Worker):
         records = await runtime.daily_records()
         if not any(r.get("day") == today.isoformat() for r in records):
             records.append(await self._measure(today, records))
-        if today.weekday() == 0:
-            await self._push_evidence(today, records)
+        await self._push_evidence(today, records)
 
     async def _measure(self, today: date, records: list[dict[str, Any]]) -> dict:
         from body.services.thesis import runtime
@@ -141,15 +148,19 @@ class ThesisSensor(Worker):
     async def _push_evidence(self, today: date, records: list[dict[str, Any]]) -> None:
         from body.services.thesis import runtime
 
-        week, days = week_records(records, today)
-        if not days or week in await runtime.evidence_weeks():
+        weeks = ended_weeks(records, today)
+        if not weeks:
             return
-        try:
-            sha = await runtime.push_week(week, days)
-        except Exception as exc:  # retried on the next hourly run
-            logger.warning("thesis: evidence push for %s failed: %s", week, exc)
-            return
-        await self.post_report(
-            subject=f"{EVIDENCE_SUBJECT}{week}",
-            payload={"week": week, "commit": sha, "days": len(days)},
-        )
+        pushed = await runtime.evidence_weeks()
+        for week, days in weeks.items():
+            if week in pushed:
+                continue
+            try:
+                sha = await runtime.push_week(week, days)
+            except Exception as exc:  # retried on the next hourly run
+                logger.warning("thesis: evidence push for %s failed: %s", week, exc)
+                continue
+            await self.post_report(
+                subject=f"{EVIDENCE_SUBJECT}{week}",
+                payload={"week": week, "commit": sha, "days": len(days)},
+            )

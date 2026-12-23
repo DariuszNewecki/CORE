@@ -96,7 +96,7 @@
                       "closure_adr": {
                           "type": "string",
                           "pattern": "^ADR-[0-9]+$",
-                          "description": "The .specs/decisions/ ADR naming the file, the rule it bypasses, why the bypass is temporarily accepted, and the planned refactor that removes it (ADR-049 D3). Required when closure_type is 'deadline'."
+                          "description": "The ADR in .specs/DECISIONS.md naming the file, the rule it bypasses, why the bypass is temporarily accepted, and the planned refactor that removes it (ADR-049 D3). Required when closure_type is 'deadline'."
                       },
                       "tracking_issue": {
                           "type": "string",
