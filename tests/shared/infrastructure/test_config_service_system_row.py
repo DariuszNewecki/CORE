@@ -31,7 +31,6 @@ async def test_missing_system_config_row_is_refused() -> None:
 async def test_row_values_reach_the_cache() -> None:
     row = {
         "llm_enabled": False,
-        "request_timeout_seconds": 300,
         "embed_model_revision": None,
     }
     config = await ConfigService.create(_db(row))

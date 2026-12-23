@@ -271,13 +271,9 @@ class LogMaintenanceConfig:
     - advance_months: how many future monthly partitions the maintenance
       action pre-creates ahead of ``today`` so inserts never hit a missing
       partition.
-    - default_retention_months: fallback retention horizon when a caller
-      does not pass an explicit value — partitions older than this are
-      detached and archived.
     """
 
     advance_months: int = 3
-    default_retention_months: int = 24
 
 
 @dataclass(frozen=True)

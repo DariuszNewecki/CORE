@@ -111,7 +111,6 @@ consequence_log:
 
 log_maintenance:
   advance_months: 3          # future monthly partitions pre-created ahead of today
-  default_retention_months: 24  # fallback archive horizon when caller omits one
 
 audit:
   llm_gate_verdict_cache_ttl_days: 30
