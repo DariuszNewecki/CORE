@@ -20,6 +20,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **Without a model, test proposals no longer block other work (#1633):** CORE queued hundreds of tests that could only
+  fail, and repairs waited behind them. It now proposes none until a model is configured; tests already queued wait.
 - **Repairs that run without a person change only the lines they are for:** `fix.headers` no longer writes IDs into
   docstrings and strings, and leaves a file with a shebang alone. `fix.ids` now works on files with such text and
   keeps line endings. `fix.format` only formats: it used to delete unused imports, assignments and comments too. For

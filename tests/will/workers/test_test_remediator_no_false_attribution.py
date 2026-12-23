@@ -58,6 +58,9 @@ def _patch_operations(
         "covered_count": 0,
     }
     defaults = {
+        "will.workers.test_remediator.worker._can_generate_tests": AsyncMock(
+            return_value=True
+        ),
         "will.workers.test_remediator.worker._get_active_symbol_proposals": AsyncMock(
             return_value=active_symbol_proposals or set()
         ),

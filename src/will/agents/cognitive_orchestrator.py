@@ -98,7 +98,9 @@ class CognitiveOrchestrator:
             )
         self._system_operating_mode = system_config.operating_mode
 
-        self._loaded = True
+        # An empty Mind is not kept: a model configured later must work without
+        # a restart (#1633).
+        self._loaded = bool(self._roles or self._resources)
         logger.info(
             "Loaded %s resources, %s roles, %s assignments, operating_mode='%s'",
             len(self._resources),

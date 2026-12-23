@@ -97,21 +97,44 @@ async def test_what_counts_as_the_governors_work(queue, pending, expected) -> No
     assert waits is expected
 
 
-async def test_tests_stopped_by_the_daily_cap_do_not_block_other_work() -> None:
+@pytest.mark.parametrize(
+    ("no_model", "over_cap", "findings"),
+    [(None, "cap", 1), ("no model is configured", None, 0)],
+)
+async def test_tests_that_cannot_run_do_not_block_other_work(
+    no_model: str | None, over_cap: str | None, findings: int
+) -> None:
+    """#1633, ADR-172: they wait; only the cap is something to tell a person."""
     worker = _make_worker_instance()
     worker.post_finding = AsyncMock()
     test = _p("t", actions=[SimpleNamespace(ref_id="flow.build_test_for_symbol")])
     repo, session = _database([test, _p("fix")])
-    refusal = GovernanceInstrumentError(instrument="daily_spend_cap", reason="cap")
+
+    def refusal(instrument: str, reason: str | None) -> AsyncMock:
+        return AsyncMock(
+            side_effect=reason
+            and GovernanceInstrumentError(instrument=instrument, reason=reason)
+        )
+
     with (
         repo,
         session,
         patch.object(
+            module, "refuse_when_no_model", refusal("test_generation_model", no_model)
+        ),
+        patch.object(
             module,
             "refuse_when_daily_spend_cap_reached",
-            AsyncMock(side_effect=refusal),
+            refusal("daily_spend_cap", over_cap),
         ),
     ):
         loaded = await worker._load_approved_proposals()
     assert [p["proposal_id"] for p in loaded] == ["fix"]
-    worker.post_finding.assert_awaited_once()
+    assert worker.post_finding.await_count == findings
+
+
+async def test_a_waiting_test_does_not_count_as_the_governors_work() -> None:
+    test = _p("t", GOV, actions=[SimpleNamespace(ref_id="flow.build_test_for_symbol")])
+    repo, session = _database([test])
+    with repo, session:
+        assert not await _make_worker_instance()._governor_work_waits(set())

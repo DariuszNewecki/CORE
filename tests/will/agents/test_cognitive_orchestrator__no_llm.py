@@ -66,3 +66,19 @@ async def test_missing_system_config_row_is_refused_not_defaulted() -> None:
 
     with pytest.raises(RuntimeError, match=r"core\.system_config has no row"):
         await orch.initialize()
+
+
+async def test_a_model_configured_later_works_without_a_restart() -> None:
+    """#1633: the empty configuration read at start is not kept."""
+    orch = _orch(roles=[], resources=[])
+    with pytest.raises(NoLLMConfiguredError):
+        await orch.get_client_for_role("Coder")
+
+    role = MagicMock(role="Coder", required_capabilities=[])
+    model = MagicMock(
+        provided_capabilities=[], performance_metadata={}, locality="local"
+    )
+    orch._mind_state_service.get_cognitive_roles.return_value = [role]
+    orch._mind_state_service.get_llm_resources.return_value = [model]
+
+    assert await orch.get_client_for_role("Coder")

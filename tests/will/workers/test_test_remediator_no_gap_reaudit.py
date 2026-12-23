@@ -142,3 +142,24 @@ async def test_service_transition_carries_the_reaudit_guard() -> None:
     assert "SET status = 'awaiting_reaudit'" in sql
     assert "resolution_mechanism = 'reaudit'" in sql
     assert "status = 'claimed'" in sql
+
+
+async def test_without_a_model_nothing_is_proposed_and_findings_stay_open() -> None:
+    """#1633: every such proposal would fail at once and fill the queue."""
+    worker = _make_worker()
+    patches = _patch_operations(
+        **{
+            "will.workers.test_remediator.worker._can_generate_tests": AsyncMock(
+                return_value=False
+            )
+        }
+    )
+    with contextlib.ExitStack() as stack:
+        for target, mock in patches.items():
+            stack.enter_context(patch(target, mock))
+        await worker.run()  # type: ignore[attr-defined]
+
+    module = "will.workers.test_remediator.worker"
+    patches[f"{module}._create_symbol_proposal"].assert_not_awaited()
+    patches[f"{module}._delegate_capped_findings"].assert_not_awaited()
+    patches[f"{module}._release_entries"].assert_awaited_once()
