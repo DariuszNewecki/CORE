@@ -76,3 +76,23 @@ def test_release_metadata_path():
     assert result == Path("/opt/venv") / RELEASE_METADATA_NAME
     assert result.name == RELEASE_METADATA_NAME
     assert isinstance(result, Path)
+
+
+import json
+
+from shared.infrastructure.code_identity import read_release_identity
+
+
+# ID: 6da84210-96e3-4497-b799-df2b0b483a16
+def test_read_release_identity():
+    sha = "a" * 40
+    wheel_sha = "b" * 64
+    payload = {"sha": sha, "wheel_sha256": wheel_sha}
+
+    mock_path = MagicMock(spec=Path)
+    mock_path.read_text.return_value = json.dumps(payload)
+
+    result = read_release_identity(mock_path)
+
+    assert result == f"release:{sha}:{wheel_sha}"
+    mock_path.read_text.assert_called_once_with(encoding="utf-8")
