@@ -250,6 +250,8 @@ class ProposalResponse(BaseModel):
     approved_at: str | None = None
     approval_authority: str | None = None
     failure_reason: str | None = None
+    # Set when the change can no longer run, with what to do next (#1648).
+    notice: str | None = None
 
 
 # ── Lane (Assisted Remediation) ───────────────────────────────────────────────

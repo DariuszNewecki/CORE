@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any
 
 from body.services.service_registry import service_registry
@@ -109,6 +110,11 @@ class ProposalService:
     ) -> list[Proposal]:
         """List proposals by status."""
         return await self._repository.list_by_status(status, limit)
+
+    # ID: 94b1d7f3-2e60-4c5a-8b79-e5f02a6d8c13
+    async def submitted_changes_failed_since(self, since: datetime) -> list[Proposal]:
+        """Submitted changes that were approved and failed after *since*."""
+        return await self._repository.submitted_changes_failed_since(since)
 
     # ID: bcb4b219-9c8e-4309-ab02-8fcdf3d35ecb
     async def list_by_status_paginated(

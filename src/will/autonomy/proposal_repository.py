@@ -13,9 +13,10 @@ CONSTITUTIONAL FIX (V2.3):
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import datetime
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import Text, cast, or_, select
 
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.infrastructure.principal_binding import GOVERNOR
@@ -28,6 +29,9 @@ from will.autonomy.proposal_mapper import ProposalMapper
 logger = getLogger(__name__)
 
 _CFG_PR = load_operational_config().proposals
+
+# The parameter that binds a submitted change to the commit it was checked on.
+BASE_SHA_PARAMETER = "validated_base_sha"
 
 
 # ID: 265ff56b-f1a1-45ba-853b-fd4c97d54f72
@@ -96,6 +100,27 @@ class ProposalRepository:
             .order_by(AutonomousProposal.created_at.desc())
             .limit(limit)
             .with_for_update(skip_locked=True)
+        )
+        result = await self._session.execute(stmt)
+        return [ProposalMapper.from_db_model(p) for p in result.scalars().all()]
+
+    # ID: 0c72e5d9-b146-4a83-9fe0-3d81a6c4f7b2
+    async def submitted_changes_failed_since(self, since: datetime) -> list[Proposal]:
+        """Failed proposals that ended after *since* and carry a change bound to
+        the commit it was checked against (``validated_base_sha``)."""
+        from shared.infrastructure.database.models.autonomous_proposals import (
+            AutonomousProposal,
+        )
+
+        stmt = (
+            select(AutonomousProposal)
+            .where(
+                AutonomousProposal.status == ProposalStatus.FAILED.value,
+                AutonomousProposal.execution_completed_at.op(">=")(since),
+                cast(AutonomousProposal.actions, Text).contains(BASE_SHA_PARAMETER),
+            )
+            .order_by(AutonomousProposal.execution_completed_at.desc())
+            .limit(_CFG_PR.list_limit)
         )
         result = await self._session.execute(stmt)
         return [ProposalMapper.from_db_model(p) for p in result.scalars().all()]

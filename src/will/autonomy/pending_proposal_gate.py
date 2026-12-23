@@ -64,6 +64,7 @@ async def screen_pending_proposals(
 ) -> ScreenOutcome:
     """Expire old pending proposals and dry-run the unscreened ones."""
     from body.services.service_registry import service_registry
+    from will.autonomy.outdated_change import failed_outdated
     from will.autonomy.proposal import ProposalStatus
     from will.autonomy.proposal_executor import ProposalExecutor
     from will.autonomy.proposal_repository import ProposalRepository
@@ -106,7 +107,10 @@ async def screen_pending_proposals(
                 await session.commit()
                 outcome.passed.append(pid)
             else:
-                reason = str(result.get("error") or "unknown error")[:300]
+                reason = (
+                    failed_outdated(result.get("action_results"))
+                    or str(result.get("error") or "unknown error")[:300]
+                )
                 await ProposalService(session).reject(
                     pid, f"Failed its pre-approval run: {reason}"
                 )
