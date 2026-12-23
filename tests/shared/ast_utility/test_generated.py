@@ -123,7 +123,6 @@ def test_find_orphan_shadowed_symbols():
     assert result[0].definition_line == 2
 
 
-
 from shared.ast_utility import extract_docstring
 
 
@@ -147,3 +146,18 @@ def sample():
     # Non-supported node returns None
     expr = ast.Expr(value=ast.Constant(value="not a docstring owner"))
     assert extract_docstring(expr) is None
+
+
+from shared.ast_utility import extract_base_classes
+
+
+# ID: 9a7c113b-6191-41f6-ad58-64a814e2c889
+def test_extract_base_classes():
+    source = "class Child(Base, module.Other):\n    pass\n"
+    tree = ast.parse(source)
+    class_node = tree.body[0]
+    assert isinstance(class_node, ast.ClassDef)
+
+    result = extract_base_classes(class_node)
+
+    assert result == ["Base", "module.Other"]
