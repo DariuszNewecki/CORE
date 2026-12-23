@@ -31,8 +31,6 @@ def test_AuditRun():
     assert isinstance(generated, uuid.UUID)
 
 
-
-
 # ID: d761b48d-d12d-46f4-ba43-caf006b85179
 def test_FixRun():
     from shared.infrastructure.database.models.governance import FixRun
@@ -61,3 +59,56 @@ def test_FixRun():
     session.flush()
     session.add.assert_called_once_with(run)
     session.flush.assert_called_once()
+
+
+
+from shared.infrastructure.database.models.governance import CoverageRun
+
+
+# ID: 614618e4-57b7-4cff-abf3-4dc90ec8257f
+def test_CoverageRun():
+    # A fresh, unsaved ORM instance uses column defaults (no DB involved).
+    run = CoverageRun()
+
+    # Primary key default callable is uuid.uuid4
+    assert CoverageRun.id.default is not None
+    default_id = CoverageRun.id.default.arg(None)
+    assert default_id is not None
+
+    # Column-level happy-path attributes
+    assert run.target_file is None
+    assert run.batch_priority is None
+    assert run.started_at is None
+    assert run.finished_at is None
+    assert run.result is None
+    assert run.error is None
+
+    # Required / server-defaulted columns expose expected defaults
+    assert CoverageRun.write.nullable is False
+    assert CoverageRun.status.nullable is False
+    assert CoverageRun.status.server_default is not None
+    assert CoverageRun.requested_by.nullable is False
+    assert CoverageRun.requested_at.nullable is False
+
+    # Table metadata
+    assert CoverageRun.__tablename__ == "coverage_runs"
+    assert CoverageRun.__table_args__ == ({"schema": "core"},)
+
+    # Assigning values should work without hitting a database
+    run.target_file = "src/foo/bar.py"
+    run.batch_priority = "high"
+    run.requested_by = "ci-bot"
+    run.status = "pending"
+    run.write = False
+    run.result = {"covered": 10, "missed": 2}
+
+    assert run.target_file == "src/foo/bar.py"
+    assert run.batch_priority == "high"
+    assert run.requested_by == "ci-bot"
+    assert run.status == "pending"
+    assert run.write is False
+    assert run.result == {"covered": 10, "missed": 2}
+
+    # Ensure the class is a proper declarative model with the expected table
+    assert CoverageRun.__table__ is not None
+    assert CoverageRun.__table__.name == "coverage_runs"
