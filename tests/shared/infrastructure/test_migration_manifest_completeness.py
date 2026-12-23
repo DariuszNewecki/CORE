@@ -217,6 +217,7 @@ def test_baselines_cover_every_tagged_release_from_v2_9_1() -> None:
         "20261012_approver_original.sql",  # one approver principal
         "20261016_1105_remove_test_worker_rows.sql",  # #1105 test rows out
         "20261102_1390_system_config_row.sql",  # #1390 singleton row
+        "20261223_896_blackboard_subject_prefix_index.sql",  # #896
     ]
     # v2.12.0 released ADR-169's state ledger; entries added after it are
     # unreleased until the next release's baseline.
@@ -226,6 +227,7 @@ def test_baselines_cover_every_tagged_release_from_v2_9_1() -> None:
         "20261012_approver_original.sql",
         "20261016_1105_remove_test_worker_rows.sql",
         "20261102_1390_system_config_row.sql",
+        "20261223_896_blackboard_subject_prefix_index.sql",
     ]
     # v2.10.1 shipped every entry before the 20260919 ledger column — including
     # the two 20260722 files, which its schema.sql already carried.

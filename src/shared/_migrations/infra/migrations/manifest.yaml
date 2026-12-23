@@ -84,6 +84,7 @@ migrations:
     - 20261012_approver_original.sql
     - 20261016_1105_remove_test_worker_rows.sql
     - 20261102_1390_system_config_row.sql
+    - 20261223_896_blackboard_subject_prefix_index.sql
 
   # -- per-migration verification probes (ADR-162 D3/D6/D12 §2) --------------
   # Each `verify` returns one boolean. Structural probes read the catalog;
@@ -317,6 +318,14 @@ migrations:
                  'a6394ac9-e816-40bc-8b1f-1790133d996a'))
     20261102_1390_system_config_row.sql:
       verify: select exists (select 1 from core.system_config)
+    20261223_896_blackboard_subject_prefix_index.sql:
+      verify: >-
+        select exists (select 1 from pg_index
+                       where indexrelid = to_regclass('core.idx_blackboard_subject_prefix')
+                         and indrelid = to_regclass('core.blackboard_entries')
+                         and indisvalid
+                         and pg_get_indexdef(indexrelid)
+                             like '%(subject text_pattern_ops, status)')
 
   # -- declared baselines (ADR-162 D3/D4) ----------------------------------
   # `status` suggests the LATEST baseline whose probes all hold (read-only);
