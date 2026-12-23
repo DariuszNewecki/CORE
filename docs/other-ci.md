@@ -12,7 +12,7 @@ Add CORE to the repository's `.pre-commit-config.yaml`:
 ```yaml
 repos:
   - repo: https://github.com/DariuszNewecki/CORE
-    rev: v3.4.3          # a released tag
+    rev: v3.4.4          # a released tag
     hooks:
       - id: core-audit
 ```

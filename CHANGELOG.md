@@ -8,6 +8,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.4] — 2026-12-23
+
+Patch release: the audit now tells you when a change loosens your rules. Consumers: everyone who runs the GitHub Action
+on pull requests, and the movie "The AI changes the rules". No database migration.
+
 ### Added
 
 - **The audit lists the rules a change loosens (#1640):** `core-admin code audit --offline --base <branch, tag or commit>`
@@ -22,7 +27,7 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   length limit raised from 400 to 4000), as "may narrow what it finds". A rule or mapping moved to another file is no
   longer listed as removed.
 
-## [3.4.3] — 2026-12-24
+## [3.4.3] — 2026-12-23
 
 Patch release: a normal full install now finds violations by itself, and the repairs it makes without a person change
 only the lines they are for. Consumers: everyone who follows the full install guide (on 3.4.2 these repairs can damage
@@ -1726,7 +1731,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.3...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.4...HEAD
+[3.4.4]: https://github.com/DariuszNewecki/CORE/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...v3.4.1
