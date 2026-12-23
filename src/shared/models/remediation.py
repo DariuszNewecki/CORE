@@ -8,7 +8,7 @@ check IDs to autonomous fix actions. It is used by:
   - will.self_healing.remediation_pattern_matcher (pattern list)
 
 The authoritative remediation map lives in:
-  .intent/enforcement/mappings/remediation/auto_remediation.yaml
+  .intent/enforcement/remediation/auto_remediation.yaml
 
 This dataclass is a runtime transfer object only — not a source of truth.
 """

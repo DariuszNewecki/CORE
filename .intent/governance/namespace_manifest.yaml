@@ -180,8 +180,6 @@ classifications:
     governance_namespace: framework
   # ---------------------------------------------------------------------
 
-  - path: .specs/northstar/CORE - What It Does.md
-    governance_namespace: framework
   - path: .specs/papers/CORE-BYOR.md
     governance_namespace: framework
   - path: .specs/papers/CORE-OEM-API.md
@@ -429,8 +427,6 @@ classifications:
   - path: .intent/enforcement/contracts/EmbeddingPayload.json
     governance_namespace: project::core
   - path: .intent/enforcement/contracts/ExecutionTask.json
-    governance_namespace: project::core
-  - path: .intent/enforcement/contracts/FeatureIssue.json
     governance_namespace: project::core
   - path: .intent/enforcement/contracts/FixResult.json
     governance_namespace: project::core

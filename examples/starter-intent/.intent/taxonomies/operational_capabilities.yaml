@@ -8,9 +8,8 @@ description: >
   cognitive capability per CORE-Capability-Taxonomy.md, which describes what an
   LLM model can do. This file is the authoritative source of the operational-
   capability name set and the filesystem profile per capability used by the
-  runtime chokepoint to authorize writes. Framework authority:
-  .specs/papers/CORE-Capability-Scoped-Filesystem-Authority.md. Schema declared
-  by ADR-078.
+  runtime chokepoint to authorize writes. Schema declared by
+  ADR-078.
 
   This file is the LIVE-AUTHORIZATION SURFACE — it enumerates capabilities the
   chokepoint will authorize, not the complete @atomic_action / @register_action
