@@ -291,3 +291,40 @@ async def test_QdrantService_get_vector_by_id():
         with_vectors=True,
         with_payload=False,
     )
+
+
+
+
+
+# ID: 63d22c82-92a4-4cc1-bdcb-4616a63a3f60
+async def test_QdrantService_search_similar():
+    mock_client = MagicMock()
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=4,
+        client=mock_client,
+    )
+
+    hit_one = MagicMock()
+    hit_one.score = 0.95
+    hit_one.payload = {"text": "alpha"}
+    hit_two = MagicMock()
+    hit_two.score = 0.80
+    hit_two.payload = {"text": "beta"}
+
+    mock_search = AsyncMock(return_value=[hit_one, hit_two])
+    service.search = mock_search
+
+    results = await service.search_similar([1, 2, 3, 4], limit=2)
+
+    mock_search.assert_awaited_once_with(
+        collection_name="test_collection",
+        query_vector=[1.0, 2.0, 3.0, 4.0],
+        limit=2,
+        query_filter=None,
+    )
+    assert results == [
+        {"score": 0.95, "payload": {"text": "alpha"}},
+        {"score": 0.80, "payload": {"text": "beta"}},
+    ]
