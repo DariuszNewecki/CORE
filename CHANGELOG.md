@@ -8,11 +8,18 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.3] — 2026-12-24
+
+Patch release: a normal full install now finds violations by itself, and the repairs it makes without a person change
+only the lines they are for. Consumers: everyone who follows the full install guide (on 3.4.2 these repairs can damage
+files, and the approval screen can leave out part of a change). No database migration.
+
 ### Changed
 
 - **A normal install finds violations by itself (#1632):** `make daemon-start` and `start.sh` now also start the audit
   sensors, all in one extra process (`core-admin daemon start --sensors`). CORE then repairs what the rules call safe
   and commits it to your branch without asking. `daemon-stop`, `daemon-status` and `stop.sh` cover the new process.
+  After a `--bare` install, re-run the installer to get the new `start.sh` and `stop.sh`.
 - **`fix.logging` waits for your approval (#1631):** it is now rated `moderate`, also in the law a new project starts
   with. The repair damaged files; the rating can go back to `safe` once the rewritten repair has proven itself.
 - **The installer brings core-cli 2.1.2:** `core proposals show` and `approve` print a proposal exactly as it is. Before,
@@ -1705,7 +1712,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.3...HEAD
+[3.4.3]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...v3.4.3
 [3.4.2]: https://github.com/DariuszNewecki/CORE/compare/v3.4.1...v3.4.2
 [3.4.1]: https://github.com/DariuszNewecki/CORE/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/DariuszNewecki/CORE/compare/v3.3.0...v3.4.0
