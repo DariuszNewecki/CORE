@@ -105,3 +105,25 @@ def test_redact_packet():
     # Report exposes applied events.
     assert len(report.applied) == 1
     assert report.touched_sensitive is True
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.context.redactor import ContextRedactor
+
+
+# ID: 0cd92c26-615b-490c-8683-5f2a8fc94a11
+def test_ContextRedactor():
+    packet = {"user": "alice", "secret": "s3cr3t"}
+    redacted = {"user": "alice", "secret": "***"}
+
+    redactor = ContextRedactor(policy={"secret": "redact"})
+
+    with patch(
+        "shared.infrastructure.context.redactor.redact_packet",
+        return_value=(redacted, []),
+    ) as mock_redact_packet:
+        result = redactor.redact(packet)
+
+    mock_redact_packet.assert_called_once_with(packet, {"secret": "redact"})
+    assert result == redacted
