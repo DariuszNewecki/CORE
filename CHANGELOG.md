@@ -12,7 +12,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 - **A proposal made from a goal carries the planner's reasons (#905).** CORE records why the planner chose its plan, also
   when the plan is refused. The proposal names the run that holds the reasons, and `GET /v1/proposals/{id}` returns them
-  as `planner_reasons`.
+  as `planner_reasons`. The installer brings core-cli 2.1.5, which prints them in `core proposals show` and `approve`.
+  Tested with simulated plans only; not yet seen in a real run with a model.
 
 ### Changed
 
@@ -25,7 +26,7 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **A submitted change that another commit overtook is no longer approved in vain (#1648):** such a change runs only on the
   commit it was checked against. `core proposals approve` now refuses it with the reason. When the commit lands after the
   approval, `core proposals list` and `show` say that the change was not carried out, and what to do next. Nothing is
-  rebased, submitted or approved again automatically. The installer brings core-cli 2.1.4, which shows this.
+  rebased, submitted or approved again automatically. core-cli shows this from version 2.1.4.
 
 ## [3.4.4] — 2026-12-23
 
