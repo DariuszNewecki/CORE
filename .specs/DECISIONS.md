@@ -1056,6 +1056,8 @@ Enforced by: not enforced
 D1 — The GRC catalog is law-as-data; it never lives in src/ and is never CORE's .intent/; D2 — One
 unified corpus root, tiered by IP/license; D3 — licensed/ is population-method-agnostic; absent tier
 is honest, not an error …  
+Amended: 2026-12-23, governor — D1: the public catalogs live in `src/shared/_grc_catalogs/`, their only
+copy; this replaces "never lives in src/".  
 Enforced by: src/body/services/grc/catalog_resolver.py,
   src/body/services/grc/gap_analysis_service.py, src/mind/logic/engines/grc_judge.py (+3 more src/
   files)
