@@ -107,9 +107,9 @@ async def test_generate_write_false_returns_422_without_touching_db():
     background_tasks.add_task.assert_not_called()
 
 
-async def test_generate_batch_high_priority_inserts_and_schedules():
-    """POST /coverage/generate:batch with priority='high' inserts a row
-    (batch_priority='high', target_file=NULL) and schedules background
+async def test_generate_batch_inserts_and_schedules():
+    """POST /coverage/generate:batch inserts a row
+    (batch_priority='all', target_file=NULL) and schedules background
     execution. Closes ADR-057 verification #2 batch path."""
     request = _mock_request_with_context()
     response = MagicMock(spec=Response)
@@ -124,7 +124,7 @@ async def test_generate_batch_high_priority_inserts_and_schedules():
     session.execute = AsyncMock(return_value=result_obj)
     session.commit = AsyncMock()
 
-    payload = GenerateBatchRequest(priority="high", write=True)
+    payload = GenerateBatchRequest(priority="all", write=True)
 
     out = await generate_coverage_batch(
         request=request,
@@ -139,14 +139,15 @@ async def test_generate_batch_high_priority_inserts_and_schedules():
     background_tasks.add_task.assert_called_once()
 
 
-async def test_generate_batch_unknown_priority_returns_422():
-    """Unknown priority raises 422 without touching DB."""
+@pytest.mark.parametrize("priority", ["bogus", "high"])
+async def test_generate_batch_unsupported_priority_returns_422(priority: str):
+    """Unknown, or never implemented (#816): 422 without touching the DB."""
     request = _mock_request_with_context()
     response = MagicMock(spec=Response)
     background_tasks = MagicMock(spec=BackgroundTasks)
     session = AsyncMock()
 
-    payload = GenerateBatchRequest(priority="bogus")
+    payload = GenerateBatchRequest(priority=priority, write=True)
 
     with pytest.raises(HTTPException) as exc:
         await generate_coverage_batch(
@@ -169,7 +170,7 @@ async def test_generate_batch_write_false_returns_422_without_touching_db():
     background_tasks = MagicMock(spec=BackgroundTasks)
     session = AsyncMock()
 
-    payload = GenerateBatchRequest(priority="high", write=False)
+    payload = GenerateBatchRequest(priority="all", write=False)
 
     with pytest.raises(HTTPException) as exc:
         await generate_coverage_batch(
