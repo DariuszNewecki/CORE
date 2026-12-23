@@ -725,7 +725,7 @@ nohup poetry run python -m api.serve \
 echo $! > var/run/core-api.pid
 echo "  API PID $(cat var/run/core-api.pid) — logs: var/logs/core-api.log"
 
-# The daemon and the worker that carries out proposals; fails when one does.
+# The daemon, the proposal worker and the audit sensors; fails when one does.
 if ! CORE_DAEMON_LOG_DIR=var/logs infra/scripts/core-daemon.sh start; then
   echo "CORE did NOT start. Stopping the API again." >&2
   ./stop.sh

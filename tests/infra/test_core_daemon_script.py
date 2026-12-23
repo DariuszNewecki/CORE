@@ -1,7 +1,7 @@
-"""#1609: the daemon and the proposal worker start and stop together.
+"""#1609, #1632: daemon, proposal worker and sensors start and stop together.
 
 The real infra/scripts/core-daemon.sh runs with a fake `poetry` that stands in
-for the two processes: it writes its PID file and its log line as they do.
+for the three processes: it writes its PID file and its log line as they do.
 """
 
 from __future__ import annotations
@@ -17,11 +17,13 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 MAIN = "var/run/core-daemon.pid"
+SENSORS = "var/run/core-daemon-sensors.pid"
 WORKER = "var/run/core-daemon-worker-proposal_consumer_worker.pid"
 _POETRY = """#!/bin/bash
-# called as: poetry run core-admin daemon start [--only proposal_consumer_worker]
+# called as: poetry run core-admin daemon start [--only <worker> | --sensors]
 name=daemon; pid=var/run/core-daemon.pid
 if [ "$5" = --only ]; then name=worker; pid="var/run/core-daemon-worker-$6.pid"; fi
+if [ "$5" = --sensors ]; then name=sensors; pid=var/run/core-daemon-sensors.pid; fi
 echo $$ > "$pid"
 if [ "$FAKE_FAILS" = "$name" ]; then echo "no worker could be loaded"; rm "$pid"; exit 1; fi
 [ "$FAKE_HANGS" = "$name" ] || echo "CORE daemon: 1 worker(s) started"
@@ -67,23 +69,29 @@ def _processes(ws: Path) -> list[int]:
     return found
 
 
-def test_both_start_and_both_stop(ws: Path) -> None:
+def test_all_start_and_all_stop(ws: Path) -> None:
     code, out = _control(ws, "start")
     assert code == 0, out
     assert "Daemon started" in out and "Proposal worker started" in out
+    assert "Audit sensors started" in out
     assert sorted(_processes(ws)) == sorted(
-        int((ws / pid).read_text()) for pid in (MAIN, WORKER)
+        int((ws / pid).read_text()) for pid in (MAIN, WORKER, SENSORS)
     )
     code, out = _control(ws, "status")
-    assert out.count("RUNNING") == 2
+    assert out.count("RUNNING") == 3
     code, out = _control(ws, "stop")
     assert code == 0, out
     assert _processes(ws) == []
-    assert not (ws / MAIN).exists() and not (ws / WORKER).exists()
+    assert list((ws / "var/run").glob("*.pid")) == []
 
 
 @pytest.mark.parametrize(
-    ("fails", "title"), [("worker", "Proposal worker"), ("daemon", "Daemon")]
+    ("fails", "title"),
+    [
+        ("worker", "Proposal worker"),
+        ("daemon", "Daemon"),
+        ("sensors", "Audit sensors"),
+    ],
 )
 def test_one_that_does_not_start_is_said_and_fails(
     ws: Path, fails: str, title: str
@@ -92,7 +100,7 @@ def test_one_that_does_not_start_is_said_and_fails(
     assert code != 0
     assert f"{title} failed to start" in out and "no worker could be loaded" in out
     assert "did NOT start" in out
-    assert _processes(ws) == [], "the other one was left running"
+    assert _processes(ws) == [], "another one was left running"
 
 
 def test_one_that_never_gets_ready_is_not_reported_as_started(ws: Path) -> None:
@@ -108,7 +116,7 @@ def test_a_second_start_starts_only_what_is_missing(ws: Path) -> None:
     code, out = _control(ws, "start")
     assert code == 0 and f"Daemon already running (PID {main})" in out
     assert "Proposal worker started" in out
-    assert len(_processes(ws)) == 2
+    assert len(_processes(ws)) == 3
 
 
 def test_a_stale_pid_never_hits_another_program(ws: Path) -> None:
@@ -130,7 +138,7 @@ def test_a_process_that_is_gone_is_no_error_message(ws: Path) -> None:
     (ws / "var/run").mkdir(parents=True)
     (ws / MAIN).write_text(f"{gone.pid}\n")
     code, out = _control(ws, "status")
-    assert code == 0 and out.count("STOPPED") == 2
+    assert code == 0 and out.count("STOPPED") == 3
     assert "/proc/" not in out, out
 
 
