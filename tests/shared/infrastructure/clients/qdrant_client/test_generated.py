@@ -150,9 +150,6 @@ async def test_QdrantService_upsert_points():
     )
 
 
-
-
-
 # ID: c2bac2f0-ccb6-4a80-9e91-85db3fce7439
 async def test_QdrantService_scroll_all_points():
     mock_client = MagicMock()
@@ -177,4 +174,40 @@ async def test_QdrantService_scroll_all_points():
         offset=None,
         with_payload=True,
         with_vectors=False,
+    )
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 4e2a176d-92f2-44d9-af8f-373c33b789f1
+async def test_QdrantService_search():
+    client = MagicMock()
+    point = MagicMock()
+    result = MagicMock()
+    result.points = [point]
+    client.query_points = AsyncMock(return_value=result)
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=4,
+        client=client,
+    )
+
+    points = await service.search(
+        collection_name="test_collection",
+        query_vector=[0.1, 0.2, 0.3, 0.4],
+        limit=3,
+    )
+
+    assert points == [point]
+    client.query_points.assert_awaited_once_with(
+        collection_name="test_collection",
+        query=[0.1, 0.2, 0.3, 0.4],
+        limit=3,
+        query_filter=None,
+        score_threshold=None,
     )
