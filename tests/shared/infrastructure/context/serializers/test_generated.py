@@ -105,10 +105,49 @@ def test_ContextSerializer_from_yaml():
         os.unlink(temp_path)
 
 
-
-
 # ID: c6fdbe5a-f6bc-4f70-80aa-37c74c453154
 def test_ContextSerializer_estimate_tokens():
     serializer = ContextSerializer()
     result = serializer.estimate_tokens("a" * 400)
     assert result == 100
+
+
+import hashlib
+import json
+
+
+# ID: a7f678c0-32b2-41f5-8d59-a25ceb53aece
+def test_ContextSerializer_compute_packet_hash():
+    assert hasattr(ContextSerializer, "compute_packet_hash")
+
+    compute_packet_hash = ContextSerializer.compute_packet_hash
+
+    packet = {
+        "header": {"id": "pkt-1"},
+        "phase": "plan",
+        "constitution": {"version": 1},
+        "policy": {"retention": "30d"},
+        "constraints": {"max_tokens": 100},
+        "evidence": [{"source": "doc"}],
+        "runtime": {"env": "test"},
+        "extra_ignored": "should not affect hash",
+    }
+
+    result = compute_packet_hash(packet)
+
+    expected_canonical = {
+        "header": packet["header"],
+        "phase": packet["phase"],
+        "constitution": packet["constitution"],
+        "policy": packet["policy"],
+        "constraints": packet["constraints"],
+        "evidence": packet["evidence"],
+        "runtime": packet["runtime"],
+    }
+    expected = hashlib.sha256(
+        json.dumps(expected_canonical, sort_keys=True, default=str).encode()
+    ).hexdigest()
+
+    assert isinstance(result, str)
+    assert result == expected
+    assert len(result) == 64
