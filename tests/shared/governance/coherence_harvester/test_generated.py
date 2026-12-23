@@ -164,9 +164,6 @@ def test_GovernanceClaimHarvester(tmp_path: Path):
     intent_repo.iter_documents.assert_called_once_with(skip_components={"META"})
 
 
-
-
-
 # ID: 53ce2ec4-0570-43c8-b7b2-3ee8a5b4548b
 def test_GovernanceClaimHarvester_harvest(tmp_path: Path):
     repo_root = tmp_path / "repo"
@@ -204,3 +201,12 @@ def test_GovernanceClaimHarvester_harvest(tmp_path: Path):
     assert claims == [adr_claim]
     harvester._extract_markdown.assert_called_once_with(decisions_file, "adr")
     intent_repo.iter_documents.assert_called_once_with(skip_components={"META"})
+
+
+from shared.governance.coherence_harvester import document_status
+
+
+# ID: 56e0b635-a738-41dd-a493-54155da7e4fe
+def test_document_status():
+    content = "---\nstatus: Active\ntitle: hello\n---\nbody text\n"
+    assert document_status(content) == "active"
