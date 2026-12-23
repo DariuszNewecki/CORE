@@ -30,3 +30,28 @@ def test_SymbolIdResult():
     assert result.uuid == "abc-123"
     assert result.id_tag_line_num == 42
     assert result.definition_line_num == 7
+
+
+from unittest.mock import patch
+
+from shared.ast_utility import find_symbol_id_and_def_line
+
+
+# ID: a4fd677e-75c3-4ef1-8bcd-8aa6af67f384
+def test_find_symbol_id_and_def_line():
+    import ast
+
+    source = [
+        "# ID: 123e4567-e89b-12d3-a456-426614174000",
+        "def foo():",
+        "    pass",
+    ]
+    node = ast.parse("\n".join(source)).body[0]
+
+    with patch("shared.ast_utility.find_definition_line", return_value=2):
+        result = find_symbol_id_and_def_line(node, source)
+
+    assert result.has_id is True
+    assert result.uuid == "123e4567-e89b-12d3-a456-426614174000"
+    assert result.id_tag_line_num == 1
+    assert result.definition_line_num == 2
