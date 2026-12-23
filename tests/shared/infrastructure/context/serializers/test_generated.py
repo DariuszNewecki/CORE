@@ -56,3 +56,27 @@ def test_ContextSerializer(tmp_path):
     assert k1 == k2
     assert len(k1) == 64
     assert k1 != ContextSerializer.compute_cache_key(dict(payload, phase="review"))
+
+
+
+from shared.infrastructure.context.serializers import ContextSerializer
+
+
+# ID: ccc3f4d1-9f32-44af-bb99-241fa6eafd75
+def test_ContextSerializer_to_yaml():
+    packet = {"key": "value", "nested": {"a": 1}}
+    output_path = "context/packet.yaml"
+
+    mock_handler = MagicMock()
+    mock_handler.write_runtime_text.return_value = MagicMock(status="ok")
+
+    with patch(
+        "shared.infrastructure.context.serializers._to_repo_relative_path",
+        return_value="context/packet.yaml",
+    ):
+        ContextSerializer.to_yaml(packet, output_path, file_handler=mock_handler)
+
+    mock_handler.write_runtime_text.assert_called_once()
+    call_args = mock_handler.write_runtime_text.call_args
+    assert call_args[0][0] == "context/packet.yaml"
+    assert "key: value" in call_args[0][1]
