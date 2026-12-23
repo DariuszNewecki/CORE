@@ -98,7 +98,6 @@ def test_read_release_identity():
     mock_path.read_text.assert_called_once_with(encoding="utf-8")
 
 
-
 from shared.infrastructure.code_identity import capture_loaded_code_identity
 
 
@@ -130,3 +129,14 @@ def test_capture_loaded_code_identity(tmp_path: Path) -> None:
     assert result == "abc123identity"
     mock_git_service_cls.assert_called_once_with(repo_root)
     mock_compute.assert_called_once_with(mock_git)
+
+
+
+from shared.infrastructure.code_identity import loaded_code_identity
+
+
+# ID: 7831eaab-d516-40d2-be14-35ba7f4a65c8
+def test_loaded_code_identity():
+    with patch("shared.infrastructure.code_identity._ProcessIdentity") as mock_identity:
+        mock_identity.loaded_identity = "abc123"
+        assert loaded_code_identity() == "abc123"
