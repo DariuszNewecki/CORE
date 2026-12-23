@@ -25,3 +25,32 @@ def test_Source_as_dict():
     result = Source.as_dict(source)
 
     assert result == {"path": "laws/section_1.md", "locator": "line:10"}
+
+
+
+from shared.infrastructure.assistant_surface.law_facts import Answer
+
+
+# ID: d887275d-09a0-4272-98c2-c2c5ec131d86
+def test_Answer():
+    source = MagicMock()
+    source.as_dict.return_value = {"id": "src-1", "title": "Law 101"}
+
+    answer = Answer(
+        question="What is the filing deadline?",
+        fact_class="deadline",
+        answer={"value": "30 days"},
+        sources=(source,),
+        limits=("does not cover extensions",),
+    )
+
+    result = answer.as_dict()
+
+    assert result == {
+        "question": "What is the filing deadline?",
+        "class": "deadline",
+        "answer": {"value": "30 days"},
+        "sources": [{"id": "src-1", "title": "Law 101"}],
+        "limits": ["does not cover extensions"],
+    }
+    source.as_dict.assert_called_once()
