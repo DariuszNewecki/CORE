@@ -102,9 +102,6 @@ def test_Component():
     assert result == {"status": "ok"}
 
 
-
-
-
 # ID: ab4b3e98-0a60-40f2-93fc-401f46ccb563
 def test_Component_component_id():
     # ID: 36b06f52-2656-485e-a618-4c8145fc6ec7
@@ -113,3 +110,18 @@ def test_Component_component_id():
 
     comp = MySampleComponent()
     assert comp.component_id == "mysamplecomponent"
+
+
+import pytest
+
+
+# ID: 0c6e8b06-c72e-470d-827b-ca6f85ae76ad
+def test_Component_phase():
+    # ID: 45888ed9-d9fa-4e6f-ac3b-45cedf76c230
+    class DummyComponent(Component):
+        def __init__(self):
+            pass
+
+    comp = DummyComponent()
+    with pytest.raises(NotImplementedError, match="must declare its phase"):
+        _ = comp.phase
