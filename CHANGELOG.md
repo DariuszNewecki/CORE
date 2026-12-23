@@ -8,6 +8,13 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A submitted change that another commit overtook is no longer approved in vain (#1648):** such a change runs only on the
+  commit it was checked against. `core proposals approve` now refuses it with the reason. When the commit lands after the
+  approval, `core proposals list` and `show` say that the change was not carried out, and what to do next. Nothing is
+  rebased, submitted or approved again automatically. The installer brings core-cli 2.1.4, which shows this.
+
 ## [3.4.4] — 2026-12-23
 
 Patch release: the audit now tells you when a change loosens your rules, and CORE tells you when its work is paused.
