@@ -50,3 +50,17 @@ def test_bundled_packs_as_path():
 
         mock_root.assert_called_once_with()
         mock_as_file.assert_called_once_with(fake_root)
+
+
+
+from shared.infrastructure.bundled_packs import pack_registry_dir
+
+
+# ID: 43ee6827-9b46-45ef-8083-8087e92aee29
+def test_pack_registry_dir(tmp_path):
+    repo_root = Path(tmp_path)
+    packs_dir = repo_root / "packs"
+    packs_dir.mkdir()
+
+    with pack_registry_dir(repo_root) as result:
+        assert result == packs_dir
