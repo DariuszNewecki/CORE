@@ -106,8 +106,6 @@ def test_ShadowedSymbol():
     assert symbol.orphan_line == 2
 
 
-
-
 # ID: 839515c9-2a5c-454a-b388-18b50293551e
 def test_find_orphan_shadowed_symbols():
     from shared.ast_utility import find_orphan_shadowed_symbols
@@ -123,3 +121,29 @@ def test_find_orphan_shadowed_symbols():
     assert len(result) == 1
     assert result[0].name == "public_symbol"
     assert result[0].definition_line == 2
+
+
+
+from shared.ast_utility import extract_docstring
+
+
+# ID: 4aab1004-0b8a-4097-bb84-2cc677c53722
+def test_extract_docstring():
+    code = '''
+"""Module docstring."""
+
+# ID: 2f1c5ecb-a54b-4d83-96ae-4f5f22e23615
+def sample():
+    """Function docstring."""
+    pass
+'''
+    module = ast.parse(code)
+    assert extract_docstring(module) == "Module docstring."
+
+    func = module.body[1]
+    assert isinstance(func, ast.FunctionDef)
+    assert extract_docstring(func) == "Function docstring."
+
+    # Non-supported node returns None
+    expr = ast.Expr(value=ast.Constant(value="not a docstring owner"))
+    assert extract_docstring(expr) is None
