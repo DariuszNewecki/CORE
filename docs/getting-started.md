@@ -362,6 +362,20 @@ Three processes start:
 If one does not start, the command says so, shows why, stops the others and fails. What you approved goes ahead of what CORE approved
 itself, the oldest first.
 
+**After a change to CORE's own `src/`, the work pauses until you restart it.** CORE does not
+act on old code: once a file in `src/` differs from what the background work loaded at
+start, it carries out nothing more, and approved proposals wait. A change CORE committed
+itself counts too, so this is normal on an install where CORE works on its own repository.
+`make daemon-status` and `poetry run core proposals approve` say so. Resume with:
+
+```bash
+make daemon-restart          # after a --bare install: ./stop.sh && ./start.sh
+```
+
+After the restart CORE takes up the approved proposals. A change an assistant submitted runs
+only on the commit it was checked against: if another commit landed since, it fails, and the
+assistant has to check and submit it again.
+
 **CORE repairs small violations on its own.** For a repair the rules call safe, such as a
 missing ID, a missing header or the order of imports, it does not ask: it approves the
 repair itself and commits it to the branch you are on. Everything else waits for you:

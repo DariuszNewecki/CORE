@@ -9,7 +9,8 @@
 # (requires_dedicated_process), so nothing would be found and no change could
 # be approved. On a server every sensor has a unit of its own.
 #
-# Each process writes and removes its own PID file.
+# Each process writes and removes its own PID file: its PID, then the identity
+# of the code it loaded, which `status` uses to say that work is paused.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -49,7 +50,7 @@ alive() {
 # PID of the running process $1, or empty.
 running() {
   local pid
-  pid="$(cat "$(pid_file "$1")" 2>/dev/null)" || return 0
+  pid="$(head -n 1 "$(pid_file "$1")" 2>/dev/null)" || return 0
   if [[ "$pid" =~ ^[0-9]+$ ]] && alive "$pid"; then echo "$pid"; fi
 }
 
@@ -145,16 +146,25 @@ stop() {
 }
 
 status() {
-  local name pid
+  local name pid notice any=0
   for name in "${NAMES[@]}"; do
     pid="$(running "$name")"
     if [[ -n "$pid" ]]; then
+      any=1
       echo "🟢 $(title "$name") is RUNNING (PID ${pid}) — logs: $(log_file "$name")"
     else
       echo "🔴 $(title "$name") is STOPPED"
       rm -f "$(pid_file "$name")"
     fi
   done
+  # Running is not working: after a change to src/ the workers wait for a
+  # restart (ADR-030). A failed check is said, never read as "not paused".
+  [[ "$any" -eq 1 ]] || return 0
+  if notice="$("$POETRY" run core-admin daemon paused 2>/dev/null)"; then
+    [[ -z "$notice" ]] || echo "⚠️  ${notice}"
+  else
+    echo "⚠️  Could not check whether CORE's work is paused"
+  fi
 }
 
 case "${1:-}" in

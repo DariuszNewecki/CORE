@@ -467,6 +467,19 @@ def units() -> None:
         typer.echo(unit if unit.endswith(".service") else f"{unit}.service")
 
 
+@daemon_app.command("paused", hidden=True)
+# ID: 3b7f9d12-6ac4-4e58-91b0-e2d8475a0c6f
+def paused() -> None:
+    """Say so when running background work is paused, and how to resume it;
+    print nothing otherwise (read by infra/scripts/core-daemon.sh status)."""
+    from shared.infrastructure.background_pause import paused_notice
+    from shared.infrastructure.bootstrap_registry import BootstrapRegistry
+
+    notice = paused_notice(BootstrapRegistry.get_repo_path())
+    if notice:
+        typer.echo(notice)
+
+
 @daemon_app.command("status")
 # ID: ad62cbef-7f06-4d8e-9c3c-1b8d0f5a4c52
 def status() -> None:
@@ -706,7 +719,7 @@ def _acquire_singleton_lock(pid_file_rel: Path) -> int:
     except BlockingIOError:
         try:
             with open(pid_file) as f:
-                holder_pid = f.read().strip() or "<unknown>"
+                holder_pid = f.readline().strip() or "<unknown>"
         except OSError:
             holder_pid = "<unknown>"
         os.close(fd)
@@ -848,9 +861,29 @@ async def _run_daemon(only: str | None = None, sensors: bool = False) -> None:
     pid_file_rel = _pid_file_for(only, sensors=sensors)
     lock_fd = _acquire_singleton_lock(pid_file_rel)
     try:
+        _record_loaded_code(lock_fd)
         await _run_daemon_locked(only=only, sensors=sensors)
     finally:
         _release_singleton_lock(lock_fd, pid_file_rel)
+
+
+def _record_loaded_code(lock_fd: int) -> None:
+    """ADR-169 D3 / ADR-030: fingerprint src/ before anything else, in every
+    process (main and --only): this is the code the process is loading. An
+    acting worker suspends itself while it differs from src/ on disk
+    (shared.workers.base._suspended_for_stale_code). A capture failure is
+    not fatal, but fails closed: the process is "unknown", never "match".
+
+    The identity also goes in the PID file, so that `daemon-status` and an
+    approval can say that work is paused."""
+    from shared.infrastructure.background_pause import pid_file_text
+    from shared.infrastructure.bootstrap_registry import BootstrapRegistry
+    from shared.infrastructure.code_identity import capture_loaded_code_identity
+
+    identity = capture_loaded_code_identity(BootstrapRegistry.get_repo_path())
+    os.ftruncate(lock_fd, 0)
+    os.pwrite(lock_fd, pid_file_text(os.getpid(), identity).encode(), 0)
+    os.fsync(lock_fd)
 
 
 # ID: be19aae3-d399-4955-8ff7-f65aa5267aaf
@@ -880,15 +913,6 @@ async def _run_daemon_locked(only: str | None = None, sensors: bool = False) -> 
     watchdog_task: asyncio.Task[None] = asyncio.create_task(
         _watchdog_pinger(), name="watchdog_pinger"
     )
-
-    # ADR-169 D3 / ADR-030: fingerprint src/ before anything else, in every
-    # process (main and --only): this is the code the process is loading. An
-    # acting worker suspends itself while it differs from src/ on disk
-    # (shared.workers.base._suspended_for_stale_code). A capture failure is
-    # not fatal, but fails closed: the process is "unknown", never "match".
-    from shared.infrastructure.code_identity import capture_loaded_code_identity
-
-    capture_loaded_code_identity(BootstrapRegistry.get_repo_path())
 
     # Law-root gate (ADR-132 D10 · D2): never start workers judging against
     # the machinery floor or a missing law root. Exit 78, like the schema gate.

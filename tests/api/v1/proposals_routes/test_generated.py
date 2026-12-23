@@ -114,6 +114,7 @@ async def test_approve_proposal():
         "approved_by": "governor",
         "approved_by_original": "os-account-123",
         "approval_authority": "governor",
+        "notice": None,
     }
 
 
