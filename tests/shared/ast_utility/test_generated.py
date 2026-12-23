@@ -55,3 +55,14 @@ def test_find_symbol_id_and_def_line():
     assert result.uuid == "123e4567-e89b-12d3-a456-426614174000"
     assert result.id_tag_line_num == 1
     assert result.definition_line_num == 2
+
+
+from shared.ast_utility import is_symbol_id_tag
+
+
+# ID: 89f18def-a2cc-4315-bce1-38a07f9a5796
+def test_is_symbol_id_tag():
+    assert is_symbol_id_tag("# ID: 123e4567-e89b-12d3-a456-426614174000") is True
+    assert is_symbol_id_tag("  # ID: ABCDEF12-3456-7890-ABCD-EF1234567890  ") is True
+    assert is_symbol_id_tag("# regular comment") is False
+    assert is_symbol_id_tag("x = 1  # ID: 1234") is False
