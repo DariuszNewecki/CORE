@@ -66,3 +66,29 @@ def test_is_symbol_id_tag():
     assert is_symbol_id_tag("  # ID: ABCDEF12-3456-7890-ABCD-EF1234567890  ") is True
     assert is_symbol_id_tag("# regular comment") is False
     assert is_symbol_id_tag("x = 1  # ID: 1234") is False
+
+
+from shared.ast_utility import find_orphan_id_lines
+
+
+# ID: eda29681-a3ef-4acb-9578-d6f40b17d238
+def test_find_orphan_id_lines():
+    source = (
+        "# ID: 1\n"
+        "def attached_func():\n"
+        "    pass\n"
+        "# ID: 2\n"
+        "\n"
+        "def other():\n"
+        "    pass\n"
+        "# ID: 3\n"
+        "class MyClass:\n"
+        "    pass\n"
+        "# ID: 4\n"
+        "async def async_fn():\n"
+        "    pass\n"
+    )
+
+    result = find_orphan_id_lines(source)
+
+    assert result == [(4, "# ID: 2")]
