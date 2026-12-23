@@ -58,3 +58,40 @@ def test_ConstitutionalEnvelope_build():
     mock_resolve_layers.assert_called_once_with(["src/core/app.py"])
     mock_repo.list_policy_rules.assert_called_once()
     mock_format.assert_called_once()
+
+
+
+
+# ID: 7c897215-4663-4ee9-a6df-657521f2419c
+def test_ConstitutionalEnvelope():
+    from shared.ai.constitutional_envelope import ConstitutionalEnvelope
+
+    rule = {
+        "id": "R-001",
+        "authority": "policy",
+        "title": "No secrets",
+        "text": "Do not leak secrets.",
+    }
+    mock_repo = MagicMock()
+    mock_repo.list_policy_rules.return_value = [
+        {"rule": rule, "policy_name": "security/policy.md"},
+    ]
+
+    with (
+        patch(
+            "shared.infrastructure.intent.intent_repository.get_intent_repository",
+            return_value=mock_repo,
+        ),
+        patch(
+            "shared.ai.constitutional_envelope._is_relevant",
+            return_value=True,
+        ),
+    ):
+        envelope = ConstitutionalEnvelope.build(
+            ["src/shared/ai/constitutional_envelope.py"]
+        )
+
+    assert isinstance(envelope, ConstitutionalEnvelope)
+    assert envelope.rule_count == 1
+    assert envelope.text
+    mock_repo.list_policy_rules.assert_called_once()
