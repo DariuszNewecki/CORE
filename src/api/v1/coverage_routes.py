@@ -83,6 +83,11 @@ _WRITE_FALSE_UNSUPPORTED = (
     "public symbols exist. Pass write=true to run generation."
 )
 
+_PRIORITY_HIGH_UNSUPPORTED = (
+    "priority='high' is unsupported: it was documented to raise the coverage "
+    "target, but it never changed what is selected. Pass priority='all'."
+)
+
 
 ROUTER_EXPOSURE = "user-facing"
 router = APIRouter(prefix="/coverage")
@@ -125,8 +130,9 @@ class GenerateRequest(BaseModel):
 class GenerateBatchRequest(BaseModel):
     """Body for POST /coverage/generate:batch.
 
-    `priority` ∈ {'high', 'all'} per ADR-057 D1. 'high' raises the target
-    coverage; 'all' uses the default constitutional target.
+    `priority` is 'all': the default constitutional target. 'high' (ADR-057
+    D1, "raises the target") was never implemented, so it is rejected with a
+    422 rather than silently ignored (#816).
 
     `write` must be `true` (#809): the underlying generator has no
     dry-run contract and writes unconditionally, so `write=false` is
@@ -461,10 +467,12 @@ async def generate_coverage_batch(
     session: AsyncSession = Depends(get_api_session),
 ) -> dict:
     """Dispatch prioritised batch adaptive test generation."""
-    if payload.priority not in {"high", "all"}:
+    if payload.priority == "high":
+        raise HTTPException(status_code=422, detail=_PRIORITY_HIGH_UNSUPPORTED)
+    if payload.priority != "all":
         raise HTTPException(
             status_code=422,
-            detail=f"Unknown priority: {payload.priority!r}. Allowed: ['high', 'all']",
+            detail=f"Unknown priority: {payload.priority!r}. Allowed: ['all']",
         )
     if not payload.write:
         raise HTTPException(status_code=422, detail=_WRITE_FALSE_UNSUPPORTED)
@@ -496,7 +504,6 @@ async def generate_coverage_batch(
                 core_context,
                 bg_session,
                 run_id=run_id,
-                batch_priority=payload.priority,
                 write=payload.write,
             )
 

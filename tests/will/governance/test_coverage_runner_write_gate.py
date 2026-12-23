@@ -59,7 +59,6 @@ async def test_batch_write_false_fails_closed_without_remediating():
         context,
         session,
         run_id=run_id,
-        batch_priority="all",
         write=False,
     )
 

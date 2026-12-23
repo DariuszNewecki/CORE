@@ -423,13 +423,12 @@ async def run_and_persist_coverage_batch(
     session: Any,
     *,
     run_id: UUID,
-    batch_priority: str,
     write: bool,
 ) -> None:
     """Execute prioritised batch adaptive test generation.
 
     The row has already been INSERTed by the route handler with kind
-    'batch' (target_file NULL, batch_priority='high'|'all'). This
+    'batch' (target_file NULL, batch_priority='all'). This
     function transitions it through executing → completed | failed.
     """
     await _update_coverage_run_status(session, run_id, "executing", started=True)
@@ -443,14 +442,6 @@ async def run_and_persist_coverage_batch(
             error=_WRITE_FALSE_UNSUPPORTED,
         )
         return
-
-    # batch_priority ("high" raises the target coverage percentage per
-    # ADR-057 D1 / coverage_routes.py's documented contract) is accepted and
-    # persisted on the run row but not threaded into selection here — it
-    # never was: the pre-#814 BatchRemediationService.process_batch() also
-    # never received a target_coverage argument from its caller, only a
-    # hardcoded count=5. Pre-existing drift between the documented API
-    # contract and the implementation, not introduced by this change.
 
     if context.cognitive_service is None:
         await _update_coverage_run_status(
@@ -492,9 +483,8 @@ async def run_and_persist_coverage_batch(
     )
 
     logger.info(
-        "coverage_runner: batch %s completed priority=%s ok=%s summary=%s",
+        "coverage_runner: batch %s completed ok=%s summary=%s",
         run_id,
-        batch_priority,
         ok,
         result.get("summary") if isinstance(result, dict) else None,
     )

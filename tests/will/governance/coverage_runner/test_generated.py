@@ -150,7 +150,6 @@ async def test_run_and_persist_coverage_batch():
             context,
             session,
             run_id=run_id,
-            batch_priority="high",
             write=True,
         )
 

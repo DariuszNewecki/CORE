@@ -100,7 +100,7 @@ async def test_batch_completed_status_persists_as_completed_regardless_of_per_fi
         ),
     ):
         await run_and_persist_coverage_batch(
-            context, session, run_id=run_id, batch_priority="all", write=True
+            context, session, run_id=run_id, write=True
         )
 
     last_params = session.execute.await_args_list[-1].args[1]
@@ -127,7 +127,7 @@ async def test_batch_no_candidates_status_persists_as_completed():
         ),
     ):
         await run_and_persist_coverage_batch(
-            context, session, run_id=run_id, batch_priority="all", write=True
+            context, session, run_id=run_id, write=True
         )
 
     last_params = session.execute.await_args_list[-1].args[1]
@@ -146,7 +146,7 @@ async def test_batch_unrecognized_status_persists_as_failed():
         new=AsyncMock(return_value={"raw": "unexpected shape"}),
     ):
         await run_and_persist_coverage_batch(
-            context, session, run_id=run_id, batch_priority="all", write=True
+            context, session, run_id=run_id, write=True
         )
 
     last_params = session.execute.await_args_list[-1].args[1]

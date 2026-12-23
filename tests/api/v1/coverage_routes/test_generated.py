@@ -95,7 +95,7 @@ from api.v1.coverage_routes import generate_coverage_batch
 async def test_generate_coverage_batch():
     from api.v1.coverage_routes import GenerateBatchRequest
 
-    payload = GenerateBatchRequest(priority="high", write=True, requested_by="tester")
+    payload = GenerateBatchRequest(priority="all", write=True, requested_by="tester")
 
     request = MagicMock()
     request.app.state.core_context = MagicMock()
@@ -383,9 +383,9 @@ from api.v1.coverage_routes import GenerateBatchRequest
 
 # ID: 17ff4c71-c52f-409b-9d3d-fed9b894f941
 def test_GenerateBatchRequest():
-    request = GenerateBatchRequest(priority="high", write=True, requested_by="tester")
+    request = GenerateBatchRequest(priority="all", write=True, requested_by="tester")
 
-    assert request.priority == "high"
+    assert request.priority == "all"
     assert request.write is True
     assert request.requested_by == "tester"
 
@@ -395,7 +395,7 @@ def test_GenerateBatchRequest():
     assert defaults.requested_by == "api"
 
     dumped = request.model_dump()
-    assert dumped == {"priority": "high", "write": True, "requested_by": "tester"}
+    assert dumped == {"priority": "all", "write": True, "requested_by": "tester"}
 
 
 # ID: 10699ea6-55a9-4a07-ac19-8742e1fba943
