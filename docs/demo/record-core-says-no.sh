@@ -13,7 +13,8 @@
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 cd "${CORE_DIR:-$here/../..}"
-export PATH="$(poetry env info -p)/bin:$PATH" GIT_PAGER=cat
+venv=$(poetry env info -p)
+export PATH="$venv/bin:$PATH" GIT_PAGER=cat
 stty cols 72 rows 18
 mkdir -p var/tmp
 cp "$here/core-says-no.patch" var/tmp/change.patch
