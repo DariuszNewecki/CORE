@@ -150,3 +150,35 @@ def test_RefactorRun():
         "error",
     ):
         assert expected in columns
+
+
+# ID: 852f09e2-ba28-4a43-a9c2-582ad7952cfb
+def test_AuditRemediationRun():
+    from shared.infrastructure.database.models.governance import AuditRemediationRun
+
+    run = AuditRemediationRun(
+        audit_run_id=None,
+        mode="dry_run",
+        requested_by="tester",
+    )
+
+    assert run.mode == "dry_run"
+    assert run.requested_by == "tester"
+    assert run.__tablename__ == "audit_remediation_runs"
+    assert run.__table_args__ == ({"schema": "core"},)
+
+    columns = AuditRemediationRun.__table__.columns
+    for col_name in (
+        "id",
+        "audit_run_id",
+        "mode",
+        "write",
+        "status",
+        "requested_by",
+        "requested_at",
+        "started_at",
+        "finished_at",
+        "result",
+        "error",
+    ):
+        assert col_name in columns
