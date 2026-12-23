@@ -21,3 +21,11 @@ def test_authorize_execution():
         assert _executor_token.get() == "action-123"
     # Token is reset after exiting the context manager
     assert _executor_token.get() is None
+
+
+from shared.governance_token import current_capability
+
+
+# ID: 9685b1bc-e4a5-4eb3-81db-926e7a5baf74
+def test_current_capability():
+    assert current_capability() is None
