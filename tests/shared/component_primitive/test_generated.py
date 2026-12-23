@@ -127,8 +127,6 @@ def test_Component_phase():
         _ = comp.phase
 
 
-
-
 # ID: 5b73801f-846b-4609-8a6f-8509a311020c
 def test_Component_description():
     # ID: b318c4c2-0246-4b98-8769-2270ecc1317b
@@ -145,3 +143,22 @@ def test_Component_description():
         else component.description
     )
     assert result == "Handles sample processing for the pipeline."
+
+
+
+
+
+@pytest.mark.asyncio
+# ID: caea1e2e-74bc-4c12-b13f-af67948b5a85
+async def test_Component_execute():
+    # ID: 5fc2967f-39a3-4b88-8d72-22a63b73a297
+    class ConcreteComponent(Component):
+        # ID: 0ec92188-d3fd-4bf6-af35-c283d9c2d60b
+        async def execute(self, *args, **kwargs):
+            return await super().execute(*args, **kwargs)
+
+    component = ConcreteComponent()
+    with pytest.raises(
+        NotImplementedError, match="ConcreteComponent must implement execute\\(\\)"
+    ):
+        await component.execute()
