@@ -186,8 +186,6 @@ def test_PromptModel_load(tmp_path: Path) -> None:
     assert instance._artifact is fake_artifact
 
 
-
-
 # ID: 49c2e27d-15b1-4c94-be70-0243b5415928
 def test_PromptModel_manifest():
     from shared.ai.prompt_model import PromptModel
@@ -199,3 +197,52 @@ def test_PromptModel_manifest():
     result = model.manifest
 
     assert result is model._artifact.manifest
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 90039d69-db8f-4285-b88c-bc45f1a20234
+async def test_PromptModel_invoke():
+    model = object.__new__(PromptModel)
+
+    manifest = MagicMock()
+    manifest.id = "test-model"
+    manifest.role = "analyst"
+    manifest.scope_layers = ["core"]
+    manifest.model_max_tokens = 1024
+    manifest.output_format = "text"
+    manifest.output_contract = None
+
+    artifact = MagicMock()
+    artifact.manifest = manifest
+    artifact.user_template = "Hello {name}"
+
+    model._artifact = artifact
+    model._validate_inputs = MagicMock(return_value=None)
+    model._build_system_prompt = MagicMock(return_value="SYSTEM_PROMPT")
+    model._build_response_format = MagicMock(return_value=None)
+    model._validate_output = MagicMock(return_value="validated response")
+
+    client = MagicMock()
+    client.make_request_with_system_async = AsyncMock(return_value="raw response")
+
+    result = await model.invoke(
+        context={"name": "World"},
+        client=client,
+        user_id="tester",
+        target_files=["src/app.py"],
+    )
+
+    assert result == "validated response"
+    client.make_request_with_system_async.assert_awaited_once_with(
+        prompt="Hello World",
+        system_prompt="SYSTEM_PROMPT",
+        user_id="tester",
+        max_tokens=1024,
+        response_format=None,
+        cognitive_role="analyst",
+    )
+    model._validate_inputs.assert_called_once()
+    model._validate_output.assert_called_once_with("raw response", manifest)
