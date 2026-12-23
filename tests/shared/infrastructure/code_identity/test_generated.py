@@ -28,8 +28,6 @@ def test_CodeDrift():
     assert drift.reason == "disk differs"
 
 
-
-
 # ID: 45fa4151-5e78-4ddd-aa00-dc30a378c684
 def test_CodeDrift_suspends_autonomy() -> None:
     drift = CodeDrift(state="stale")
@@ -40,3 +38,23 @@ def test_CodeDrift_suspends_autonomy() -> None:
 
     drift = CodeDrift(state="fresh")
     assert drift.suspends_autonomy is False
+
+
+from unittest.mock import MagicMock, patch
+
+
+# ID: 4d433ffb-a0e1-42b6-a0ae-b3cc0307c7e7
+def test_compute_code_identity():
+    from shared.infrastructure.code_identity import compute_code_identity
+
+    git = MagicMock()
+    git.hash_working_paths.return_value = "abc123"
+
+    with patch(
+        "shared.infrastructure.code_identity.law_digest", return_value="digest-value"
+    ) as mock_law_digest:
+        result = compute_code_identity(git)
+
+    assert result == "digest-value"
+    git.hash_working_paths.assert_called_once_with("src")
+    mock_law_digest.assert_called_once_with("abc123")
