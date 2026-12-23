@@ -127,3 +127,22 @@ def test_ContextRedactor():
 
     mock_redact_packet.assert_called_once_with(packet, {"secret": "redact"})
     assert result == redacted
+
+
+
+
+
+# ID: 6c759748-f924-4533-abeb-78c2b07a0cf4
+def test_ContextRedactor_redact():
+    redactor = ContextRedactor(policy={"fields": ["secret"]})
+    input_packet = {"user": "alice", "secret": "top-secret-value"}
+    redacted_packet = {"user": "alice", "secret": "[REDACTED]"}
+
+    with patch(
+        "shared.infrastructure.context.redactor.redact_packet",
+        return_value=(redacted_packet, ["secret"]),
+    ) as mock_redact:
+        result = redactor.redact(input_packet)
+
+    mock_redact.assert_called_once_with(input_packet, {"fields": ["secret"]})
+    assert result == redacted_packet
