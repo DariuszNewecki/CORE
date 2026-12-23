@@ -98,7 +98,6 @@ async def test_QdrantService_drop_and_recreate_collection():
     assert call_kwargs["vectors_config"].size == 768
 
 
-
 import pytest
 
 
@@ -125,3 +124,30 @@ async def test_QdrantService_list_collections():
 
     assert result == ["alpha", "beta"]
     mock_client.get_collections.assert_awaited_once_with()
+
+
+
+
+
+# ID: b52a49ef-b60b-4482-a70e-f46d1565e75b
+async def test_QdrantService_upsert_points():
+    mock_client = MagicMock()
+    mock_client.upsert = AsyncMock(return_value=None)
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=384,
+        client=mock_client,
+    )
+
+    points = [{"id": 1, "vector": [0.1, 0.2, 0.3], "payload": {"key": "value"}}]
+
+    result = await service.upsert_points(
+        collection_name="test_collection", points=points
+    )
+
+    assert result is None
+    mock_client.upsert.assert_awaited_once_with(
+        collection_name="test_collection", points=points, wait=True
+    )
