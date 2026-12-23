@@ -15,6 +15,24 @@ Every step names who runs it:
   deploy pipeline). These accounts act on their own, through the units and scripts, once the host
   admin has set them up.
 
+## Which account for which task
+
+The accounts are separate on purpose: the one that writes code cannot change the law or approve its
+own work. Use the account in this table; another one is refused.
+
+| Task | Log in as | Command |
+|---|---|---|
+| Anything that needs root: setup scripts, `core-deploy`, reading a settings or secrets file | host admin | `sudo <command>` |
+| Approve or reject a change that CORE proposes | the governor's account (`core-darek`) | `core proposals approve <id>`, `core proposals reject <id>` |
+| Approve a law proposal | the governor's account | `sudo -u core-law /opt/core-law/venv/bin/core-admin law apply <id> --write` |
+| Start, stop or restart CORE's services | the governor's account | `sudo -u core /usr/local/bin/core-services restart <unit>` |
+| See whether the services run | the governor's account or the assistant's (`core-claude`) | `sudo -u core /usr/local/bin/core-services status <unit>` |
+| Work on the code in `/opt/dev/CORE`: branches, tests, pull requests | the assistant's account | `git`, `gh`, `core-admin code audit --offline` |
+
+Nobody logs in as `core`, `core-law`, `core-runner`, `core-build` or `core-sandbox`: they belong to
+services and scripts. In Claude Code, a command typed after `!` runs as the assistant's account, so
+it cannot do the first four tasks.
+
 ## The backup: Proxmox nightly VM backup
 
 - **What:** the Proxmox backup job for VM 200, the CORE VM. It runs every night at 02:30 and makes a

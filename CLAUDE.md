@@ -86,6 +86,8 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
 - Change tests together with the code they cover.
 - Stage files by name; don't commit other people's uncommitted work.
 - Temporary files go in `var/tmp/`.
+- A host command for the governor names its account: `docs/recovery.md`, "Which account for
+  which task".
 
 ## Working rules
 
