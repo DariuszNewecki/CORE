@@ -161,3 +161,18 @@ def test_extract_base_classes():
     result = extract_base_classes(class_node)
 
     assert result == ["Base", "module.Other"]
+
+
+from shared.ast_utility import extract_parameters
+
+
+# ID: 2b4fc682-7769-473a-b21a-0239492b03ae
+def test_extract_parameters():
+    source = "def add(x, y, z=10):\n    return x + y + z\n"
+    tree = ast.parse(source)
+    func_node = tree.body[0]
+    assert isinstance(func_node, ast.FunctionDef)
+
+    result = extract_parameters(func_node)
+
+    assert result == ["x", "y", "z"]
