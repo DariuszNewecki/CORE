@@ -250,3 +250,29 @@ def test_calculate_structural_hash():
 
     expected = hashlib.sha256(b"defadd(a,b):returna+b").hexdigest()
     assert hash_one == expected
+
+
+from shared.ast_utility import normalize_ast
+
+
+# ID: 1b4d26ef-9a35-4aa1-9a02-a9d724896f8b
+def test_normalize_ast():
+    # Function with a docstring, string constant, and variable names
+    source = "def foo(x, y):\n    'this is a docstring'\n    z = x + y\n    return z\n"
+    tree = ast.parse(source)
+
+    result = normalize_ast(tree)
+
+    # Docstrings/string constants are erased
+    assert "'this is a docstring'" not in result
+    assert "''" in result
+
+    # The assigned variable name is normalized to v0
+    assert "v0" in result
+    assert "name='z'" not in result
+
+    # Deterministic: same input yields identical result
+    assert result == normalize_ast(ast.parse(source))
+
+    # Original node is not mutated (deep copy inside)
+    assert any(isinstance(n, ast.Name) and n.id == "z" for n in ast.walk(tree))
