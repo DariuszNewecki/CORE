@@ -40,3 +40,26 @@ def test_AgentDecision():
         confidence=0.5,
     )
     assert default_decision.id is None or isinstance(default_decision.id, uuid.UUID)
+
+
+
+
+# ID: a2dae476-0339-4745-8bf6-f5dfd76656c9
+def test_AgentMemory():
+    from shared.infrastructure.database.models.learning import AgentMemory
+
+    memory = AgentMemory(
+        cognitive_role="planner",
+        resource_name="resource-1",
+        memory_type="fact",
+        content="The sky is blue",
+        relevance_score=0.75,
+    )
+
+    assert memory.cognitive_role == "planner"
+    assert memory.resource_name == "resource-1"
+    assert memory.memory_type == "fact"
+    assert memory.content == "The sky is blue"
+    assert memory.relevance_score == 0.75
+    assert AgentMemory.__tablename__ == "agent_memory"
+    assert AgentMemory.__table_args__ == ({"schema": "core"},)
