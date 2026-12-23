@@ -8,8 +8,6 @@ status: experimental
 phase: parse
 description: Derive a deterministic action plan, workflow route, and planning context from normalized intent.
 
-agent_role: WorkflowPlanner
-
 inputs:
   required:
     - normalized_intent

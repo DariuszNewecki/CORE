@@ -8,8 +8,6 @@ status: experimental
 phase: audit
 description: Evaluate candidate changes against applicable constitutional rules.
 
-agent_role: ChangeValidator
-
 inputs:
   required:
     - candidate_change_set

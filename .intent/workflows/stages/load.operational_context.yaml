@@ -8,8 +8,6 @@ status: experimental
 phase: load
 description: Resolve the planned workflow into an executable operational context.
 
-agent_role: ContextLoader
-
 inputs:
   required:
     - action_plan

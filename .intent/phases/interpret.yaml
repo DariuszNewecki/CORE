@@ -23,7 +23,6 @@ failure_modes:
   ambiguity: clarify
   contradiction: block
 max_retries: 3
-agent_role: IntentInterpreter
 llm_tier: high
 permitted_actions:
 - parse_natural_language

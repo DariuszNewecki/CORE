@@ -8,8 +8,6 @@ status: experimental
 phase: audit
 description: Run existing tests against candidate changes to detect behavioral regressions and compatibility breaks.
 
-agent_role: CanaryValidator
-
 inputs:
   required:
     - candidate_change_set

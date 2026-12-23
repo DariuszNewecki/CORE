@@ -8,8 +8,6 @@ status: experimental
 phase: interpret
 description: Normalize a raw goal into a bounded operational intent.
 
-agent_role: IntentInterpreter
-
 inputs:
   required:
     - raw_goal

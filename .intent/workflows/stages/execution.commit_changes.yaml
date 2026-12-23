@@ -8,8 +8,6 @@ status: experimental
 phase: execution
 description: Apply validated changes through the governed execution surface.
 
-agent_role: CommitExecutor
-
 inputs:
   required:
     - validation_report

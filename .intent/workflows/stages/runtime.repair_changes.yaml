@@ -8,8 +8,6 @@ status: experimental
 phase: runtime
 description: Repair candidate changes in response to audit findings.
 
-agent_role: RepairAgent
-
 inputs:
   required:
     - candidate_change_set

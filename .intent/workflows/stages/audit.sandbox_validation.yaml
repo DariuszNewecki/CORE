@@ -8,8 +8,6 @@ status: experimental
 phase: audit
 description: Validate generated tests in isolated execution before promotion into governed test assets.
 
-agent_role: TestValidator
-
 inputs:
   required:
     - test_code

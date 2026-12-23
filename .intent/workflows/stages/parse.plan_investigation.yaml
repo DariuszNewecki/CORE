@@ -11,8 +11,6 @@ description: >
   normalized intent and a reconnaissance report. The symmetric counterpart to
   parse.plan_actions: that stage plans mutations, this one plans only looking.
 
-agent_role: Planner
-
 inputs:
   required:
     - normalized_intent

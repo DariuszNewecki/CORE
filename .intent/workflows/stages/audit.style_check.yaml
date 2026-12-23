@@ -8,8 +8,6 @@ status: experimental
 phase: audit
 description: Validate candidate code against deterministic style, import, and type-check standards.
 
-agent_role: StyleValidator
-
 inputs:
   required:
     - generated_code

@@ -8,8 +8,6 @@ status: experimental
 phase: runtime
 description: Generate candidate tests for new or modified code to improve behavioral coverage.
 
-agent_role: TestGenerator
-
 inputs:
   required:
     - generated_code
