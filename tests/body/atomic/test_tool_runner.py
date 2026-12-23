@@ -109,3 +109,13 @@ def test_ruff_unfixable_errors_ignores_fixable_reports_the_rest(
     report = ToolRunner.ruff_unfixable_errors(tmp_path, "tests/test_g.py", unfixable)
     assert "F821" in report
     assert not (tmp_path / "tests").exists()  # stdin only, nothing written
+
+
+def test_ruff_fixed_repairs_a_generated_test_and_survives_a_ruff_error(
+    tmp_path: Path,
+) -> None:
+    clean = "def test_x() -> None:\n    assert True\n"
+    fixed = ToolRunner.ruff_fixed(tmp_path, "tests/test_g.py", "import os\n" + clean)
+    assert fixed == clean
+    (tmp_path / "ruff.toml").write_text("not valid")
+    assert ToolRunner.ruff_fixed(tmp_path, "tests/test_g.py", clean) == clean
