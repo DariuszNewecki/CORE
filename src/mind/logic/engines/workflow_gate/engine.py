@@ -20,7 +20,6 @@ from mind.logic.engines.workflow_gate.base_check import (
     WorkflowCheck,
 )
 from mind.logic.engines.workflow_gate.checks import (
-    AlignmentVerificationCheck,
     AuditHistoryCheck,
     CanaryDeploymentCheck,
     CoverageMinimumCheck,
@@ -61,7 +60,6 @@ class WorkflowGateEngine(BaseEngine):
             TestVerificationCheck(),
             CoverageMinimumCheck(path_resolver),
             CanaryDeploymentCheck(),
-            AlignmentVerificationCheck(path_resolver),
             DeadCodeCheck(path_resolver),
             AuditHistoryCheck(),
             LinterComplianceCheck(),

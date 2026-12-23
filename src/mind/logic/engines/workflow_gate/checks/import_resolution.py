@@ -100,13 +100,7 @@ class ImportResolutionCheck(WorkflowCheck):
         Run every tool declared in `params["tools"]` and aggregate.
 
         Args:
-            file_path: Optional specific file to check (None = checks src/).
-                WorkflowGateEngine._always_context_level makes this
-                unconditionally None on every real dispatch today, so
-                scope.applies_to/excludes declared in the mapping has no
-                effect here -- same engine-level gap as the rest of
-                workflow_gate. Tracked separately as #869; not addressed
-                by this check.
+            file_path: Unused (context-level check, always None)
             params: Rule-specific parameters from the enforcement mapping.
                 Required key: "tools" -- a list of {tool, args, filter?}
                 entries. must_resolve and no_stale_namespace declare
@@ -120,7 +114,7 @@ class ImportResolutionCheck(WorkflowCheck):
             blocking rule's verdict, never silently pass it (#855 D-d,
             mirrors QualityGateCheck.verify in checks/quality.py).
         """
-        target = str(file_path) if file_path else "src"
+        target = "src"
         tool_specs = params.get("tools")
         if not tool_specs:
             return [

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from mind.logic.engines.workflow_gate.checks.linter import LinterComplianceCheck
@@ -19,12 +18,12 @@ async def test_LinterComplianceCheck_verify():
             return_value=SubprocessResult(stdout="", stderr="", returncode=0)
         ),
     ) as mock_run:
-        violations = await check.verify(Path("src/foo.py"), {})
+        violations = await check.verify(None, {})
 
     assert violations == []
     assert [c.args[0] for c in mock_run.await_args_list] == [
-        ["ruff", "check", "src/foo.py"],
-        ["black", "--check", "src/foo.py"],
+        ["ruff", "check", "src", "tests"],
+        ["black", "--check", "src", "tests"],
     ]
 
 
@@ -44,7 +43,7 @@ async def test_LinterComplianceCheck():
         "mind.logic.engines.workflow_gate.checks.linter.asyncio.create_subprocess_exec",
         new=AsyncMock(side_effect=[ruff_process, black_process]),
     ) as mock_exec:
-        violations = await check.verify(Path("src/foo.py"), {})
+        violations = await check.verify(None, {})
 
     assert violations == []
     assert mock_exec.await_count == 2

@@ -46,18 +46,15 @@ class RuffFormatCheck(WorkflowCheck):
         Run ruff format --check asynchronously.
 
         Args:
-            file_path: Optional specific file to check (None = checks src/)
+            file_path: Unused (context-level check, always None)
             params: Check parameters; supports 'exclude_pattern' regex
 
         Returns:
             List of violation messages (empty = all files formatted correctly)
         """
-        target = str(file_path) if file_path else "src"
+        target = "src"
         exclude_pattern = params.get("exclude_pattern", r"^(scripts|dev-scripts)/")
         violations: list[str] = []
-
-        if file_path and re.search(exclude_pattern, str(file_path)):
-            return violations
 
         try:
             result = await asyncio.wait_for(
