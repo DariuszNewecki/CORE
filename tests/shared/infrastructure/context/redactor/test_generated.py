@@ -50,3 +50,17 @@ def test_RedactionReport_add():
     RedactionReport.add(report, event)
 
     assert report.applied == [event]
+
+
+
+
+
+# ID: f04ea56c-7a39-4841-a2a7-e954d19ef9eb
+def test_RedactionReport_touched_sensitive():
+    report = RedactionReport()
+    report.applied = [MagicMock(kind="content_masked")]
+    assert report.touched_sensitive is True
+
+    clean_report = RedactionReport()
+    clean_report.applied = [MagicMock(kind="content_allowed")]
+    assert clean_report.touched_sensitive is False
