@@ -1,6 +1,6 @@
 # src/body/atomic/fix/format_code.py
 
-"""fix.format — format code with ruff format and ruff check.
+"""fix.format — format code with ruff format.
 
 Split from body/atomic/fix_actions.py (one action per module, #806).
 """
@@ -25,7 +25,7 @@ logger = getLogger(__name__)
 
 @register_action(
     action_id="fix.format",
-    description="Format code with ruff format and ruff check",
+    description="Format code with ruff format",
     category=ActionCategory.FIX,
     policies=["rules/code/purity"],
     remediates=["style.formatter_required", "workflow.ruff_format_check"],
@@ -43,7 +43,7 @@ async def action_format_code(
     write: bool = False,
     **kwargs,
 ) -> ActionResult:
-    """Format code using ruff format and ruff check.
+    """Format code using ruff format.
 
     Runs ruff inside the execution context's repo_path so that when the
     action executes within a hermetic flow worktree (ADR-106) the format

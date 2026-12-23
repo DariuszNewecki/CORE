@@ -121,7 +121,7 @@ def find_orphan_id_lines(source: str) -> list[tuple[int, str]]:
 
     Line numbers are 1-based; text is the line without its newline.
     """
-    lines = source.splitlines()
+    lines = source.split("\n")
     attached: set[int] = set()
     for i, line in enumerate(lines):
         if line.lstrip().startswith(_SYMBOL_KEYWORDS) and i > 0:
@@ -192,7 +192,7 @@ def find_orphan_shadowed_symbols(source: str) -> list[ShadowedSymbol]:
         tree = ast.parse(source)
     except SyntaxError:
         return []
-    lines = source.splitlines()
+    lines = source.split("\n")
     shadowed: list[ShadowedSymbol] = []
     for node in ast.walk(tree):
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
@@ -389,3 +389,43 @@ def normalize_ast(node: ast.AST) -> str:
 
     normalized = Normalizer().visit(copy.deepcopy(node))
     return ast.dump(normalized, indent=0)
+
+
+# ID: 6b0d7c1e-52a4-4f0b-9b0e-3a8c6d1f7e25
+def find_untagged_public_symbols(source: str) -> list[tuple[str, int]]:
+    """``(qualified name, definition line)`` of public symbols without an ID.
+
+    In file order; lines are 1-based. Unparseable source yields an empty list.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError:
+        return []
+    lines = source.split("\n")
+    found: list[tuple[str, int]] = []
+
+    def _visit(node: ast.AST, prefix: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            name = prefix
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                name = f"{prefix}{child.name}."
+                result = find_symbol_id_and_def_line(child, lines)
+                if not child.name.startswith("_") and not result.has_id:
+                    found.append((name[:-1], result.definition_line_num))
+            _visit(child, name)
+
+    _visit(tree, "")
+    return sorted(found, key=lambda item: item[1])
+
+
+# ID: 0f4b9a63-8e17-4d2c-a5c9-71d2e6b3f840
+def insert_id_tag(lines: list[str], definition_line: int) -> None:
+    """Insert a fresh ``# ID:`` line above the 1-based ``definition_line``.
+
+    ``lines`` is the source split on ``"\\n"``. The new line copies the
+    definition's indentation and line ending; no other line changes.
+    """
+    line = lines[definition_line - 1]
+    indent = line[: len(line) - len(line.lstrip())]
+    ending = "\r" if line.endswith("\r") else ""
+    lines.insert(definition_line - 1, f"{indent}# ID: {uuid.uuid4()}{ending}")

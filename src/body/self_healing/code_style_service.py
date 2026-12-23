@@ -4,7 +4,7 @@
 Provides the service logic for formatting code according to constitutional style rules.
 
 CONSTITUTIONAL FIX: Added 'write' parameter support to respect Dry Run intent.
-Ensures that external tools (ruff format/ruff check) do not mutate the disk unless authorized.
+Ensures that external tools (ruff format) do not mutate the disk unless authorized.
 """
 
 from __future__ import annotations
@@ -19,7 +19,10 @@ def format_code(
     path: str | None = None, write: bool = True, cwd: Path | str | None = None
 ) -> None:
     """
-    Format code using ruff format and ruff check.
+    Format code using ruff format. Layout only: no statement or comment changes.
+
+    Lint fixes do not belong here. ``ruff check --fix --unsafe-fixes`` deleted
+    imports, assignments and comments in files CORE was asked only to format.
 
     Args:
         path: Optional specific target. Defaults to src and tests.
@@ -40,45 +43,14 @@ def format_code(
         ruff_format_args.append("--check")
     ruff_format_args.extend(targets)
 
-    # --- Ruff Check (Linter) Configuration ---
-    ruff_check_args = ["check"]
-    if write:
-        ruff_check_args.extend(["--fix", "--unsafe-fixes"])
-    else:
-        # In dry-run, we just want to see what would happen
-        pass
-    ruff_check_args.extend(targets)
-
-    # Execute. #660: ruff exits 1 to report findings (would-reformat in
-    # --check mode, lint findings, or residual unfixable issues after --fix) and
-    # reserves 2 for a genuine tool error. Both ruff steps are advisory to the
-    # format action's purpose, so (0, 1) count as success; only exit 2+ raises.
-    # Without this, every formattable file failed as "poetry command failed".
-    #
-    # Both phases run via run_direct_command, not run_poetry_command:
-    # `poetry run ruff ...` requires Poetry to resolve a pyproject.toml
-    # from cwd upward, which a cwd outside CORE's own tree (e.g. a
-    # sandboxed worktree of an externally-bound governed target) need not
-    # have. Poetry's own project-discovery failure exits 1 -- the same
-    # code ruff itself uses for "would reformat" / lint findings -- so
-    # allowed_returncodes=(0, 1) silently accepted a Poetry bootstrap
-    # failure as a clean ruff pass. The format phase was corrected first
-    # (ADR-159 Notes); the check/fix phase carried the identical latent
-    # defect -- reporting complete success while never actually invoking
-    # ruff -- until this correction. Resolving and launching ruff
-    # directly for both phases removes Poetry from the path entirely, so
-    # any exit code either phase returns unambiguously belongs to ruff.
+    # #660: ruff exits 1 to report files it would reformat and reserves 2 for a
+    # genuine tool error, so (0, 1) count as success. Ruff is launched directly:
+    # `poetry run` needs a pyproject.toml, which a governed target need not
+    # have, and its own failure also exits 1 (ADR-159 Notes).
     run_direct_command(
         f"✨ Ruff Format ({'Write' if write else 'Check'}): {' '.join(targets)}",
         "ruff",
         ruff_format_args,
-        cwd=cwd,
-        allowed_returncodes=(0, 1),
-    )
-    run_direct_command(
-        f"✨ Ruff Check ({'Fix' if write else 'Check'}): {' '.join(targets)}",
-        "ruff",
-        ruff_check_args,
         cwd=cwd,
         allowed_returncodes=(0, 1),
     )

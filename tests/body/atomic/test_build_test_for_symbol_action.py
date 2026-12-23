@@ -189,12 +189,16 @@ async def test_action_write_true_calls_file_handler(mock_core_context, source_se
             source_file=source_setup,
             symbol_name="do_work",
             symbol_kind="function",
-            generated_code=_GOOD_CODE,
+            generated_code="import os\n\n" + _GOOD_CODE,
             core_context=mock_core_context,
             write=True,
         )
 
     assert result.ok
+    # Lint fixes happen here: fix.format, later in the flow, only formats.
+    assert (
+        "import os" not in mock_core_context.file_handler.write.call_args_list[0][0][1]
+    )
     files_produced = result.data["files_produced"]
     assert "tests/mypkg/service/test_generated.py" in files_produced
     # Every write call must be declared in files_produced (test file + __init__.py files).

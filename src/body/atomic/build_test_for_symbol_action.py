@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from body.atomic.registry import ActionCategory, register_action
+from body.atomic.tool_runner import ToolRunner
 from body.governance.intent_guard import get_intent_guard
 from shared.action_types import ActionImpact, ActionResult
 from shared.atomic_action import atomic_action
@@ -190,6 +191,10 @@ async def action_build_test_for_symbol(
             full_content = (
                 "from __future__ import annotations\n\n\n" + snippet_body + "\n"
             )
+
+        # The candidate was accepted on the promise that these fixes follow
+        # (ToolRunner.ruff_unfixable_errors); fix.format changes layout only.
+        full_content = ToolRunner.ruff_fixed(Path(repo_root), test_file, full_content)
 
         try:
             core_context.file_handler.write(test_file, full_content)

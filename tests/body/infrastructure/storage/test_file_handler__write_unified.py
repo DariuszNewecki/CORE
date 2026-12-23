@@ -94,6 +94,19 @@ def test_repo_source_py_injects_id_anchor(fh: FileHandler, repo_root: Path) -> N
     assert any(line.strip().startswith("# ID:") for line in written.splitlines())
 
 
+def test_repo_source_edit_tags_only_what_it_adds(
+    fh: FileHandler, repo_root: Path
+) -> None:
+    """An edit adds IDs for its own new symbols, not for older untagged ones."""
+    old = 'T = """\ndef text():\n"""\n\n\ndef old():\n    return 1\n'
+    (repo_root / "src").mkdir(exist_ok=True)
+    (repo_root / "src" / "foo.py").write_text(old)
+    fh.write("src/foo.py", old + "\n\ndef new():\n    return 2\n")
+    lines = (repo_root / "src" / "foo.py").read_text().splitlines()
+    tagged = [lines[i + 1] for i, x in enumerate(lines) if x.startswith("# ID:")]
+    assert tagged == ["def new():"]
+
+
 def test_repo_source_py_invalid_syntax_raises(fh: FileHandler, repo_root: Path) -> None:
     """Syntax-invalid .py under repo-source raises; file not written."""
     with pytest.raises(ValueError, match="Syntax Error"):

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import ast
 import time
-import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -21,6 +20,7 @@ from shared.ast_utility import (
     find_orphan_id_lines,
     find_orphan_shadowed_symbols,
     find_symbol_id_and_def_line,
+    insert_id_tag,
 )
 from shared.atomic_action import atomic_action
 from shared.logger import getLogger
@@ -107,8 +107,8 @@ async def assign_missing_ids(
     # 1. Discovery Phase (AST scan + orphan detection, read-only)
     for file_path in src_dir.rglob("*.py"):
         try:
-            content = file_path.read_text("utf-8")
-            source_lines = content.splitlines()
+            content = file_path.read_bytes().decode("utf-8")
+            source_lines = content.split("\n")
             rel_path = str(file_path.relative_to(repo_path))
 
             orphans = {
@@ -170,18 +170,13 @@ async def assign_missing_ids(
 
         try:
             rel_path = str(file_path.relative_to(repo_path))
-            lines = file_path.read_text("utf-8").splitlines()
+            # Bytes, not text mode: line endings and form feeds stay as they are.
+            lines = file_path.read_bytes().decode("utf-8").split("\n")
 
             for fix in fixes:
-                line_index = int(fix["line_number"]) - 1
-                original_line = lines[line_index]
-                indentation = len(original_line) - len(original_line.lstrip(" "))
-                new_id = str(uuid.uuid4())
-                tag_line = f"{' ' * indentation}# ID: {new_id}"
-                lines.insert(line_index, tag_line)
-                report.ids_assigned += 1
+                insert_id_tag(lines, int(fix["line_number"]))
 
-            final_code = "\n".join(lines) + "\n"
+            final_code = "\n".join(lines)
 
             result = await executor.execute(
                 action_id="file.tag_metadata",
@@ -192,6 +187,7 @@ async def assign_missing_ids(
             )
 
             if result.ok:
+                report.ids_assigned += len(fixes)
                 mode_str = "Fixed" if write else "Proposed"
                 logger.info("   -> [%s] %d IDs in %s", mode_str, len(fixes), rel_path)
             else:
