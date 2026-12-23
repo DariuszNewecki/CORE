@@ -69,7 +69,6 @@ def test_CliCommand() -> None:
     assert CliCommand.__table_args__ == ({"schema": "core"},)
 
 
-
 from shared.infrastructure.database.models.system import ContextPacket
 
 
@@ -91,3 +90,34 @@ def test_ContextPacket():
     assert packet.builder_version == "1.0.0"
     assert ContextPacket.__tablename__ == "context_packets"
     assert ContextPacket.__table_args__ == ({"schema": "core"},)
+
+
+import uuid
+from unittest.mock import patch
+
+from shared.infrastructure.database.models.system import Northstar
+
+
+# ID: 74610f5b-7018-4cb0-96af-da960c8c54a0
+def test_Northstar():
+    with (
+        patch(
+            "shared.infrastructure.database.models.system.func.gen_random_uuid",
+            return_value="gen_random_uuid()",
+        ),
+        patch(
+            "shared.infrastructure.database.models.system.func.now",
+            return_value="now()",
+        ),
+    ):
+        instance = Northstar(
+            id=uuid.uuid4(),
+            mission="test mission",
+            updated_at=None,
+        )
+
+        assert isinstance(instance, Northstar)
+        assert instance.mission == "test mission"
+        assert instance.id is not None
+        assert Northstar.__tablename__ == "northstar"
+        assert Northstar.__table_args__ == ({"schema": "core"},)
