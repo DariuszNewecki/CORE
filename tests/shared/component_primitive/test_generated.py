@@ -125,3 +125,23 @@ def test_Component_phase():
     comp = DummyComponent()
     with pytest.raises(NotImplementedError, match="must declare its phase"):
         _ = comp.phase
+
+
+
+
+# ID: 5b73801f-846b-4609-8a6f-8509a311020c
+def test_Component_description():
+    # ID: b318c4c2-0246-4b98-8769-2270ecc1317b
+    class SampleComponent(Component):
+        """Handles sample processing for the pipeline.
+
+        Additional detail line that should not appear in the description.
+        """
+
+    component = SampleComponent()
+    result = (
+        component.description()
+        if callable(component.description)
+        else component.description
+    )
+    assert result == "Handles sample processing for the pipeline."
