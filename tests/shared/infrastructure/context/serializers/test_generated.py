@@ -58,7 +58,6 @@ def test_ContextSerializer(tmp_path):
     assert k1 != ContextSerializer.compute_cache_key(dict(payload, phase="review"))
 
 
-
 from shared.infrastructure.context.serializers import ContextSerializer
 
 
@@ -80,3 +79,27 @@ def test_ContextSerializer_to_yaml():
     call_args = mock_handler.write_runtime_text.call_args
     assert call_args[0][0] == "context/packet.yaml"
     assert "key: value" in call_args[0][1]
+
+
+import os
+import tempfile
+
+
+# ID: 10c436a0-3dfe-4c00-aff0-82ffc7866a4d
+def test_ContextSerializer_from_yaml():
+    yaml_content = "key: value\nnumber: 42\n"
+    with tempfile.NamedTemporaryFile(
+        "w", suffix=".yaml", delete=False, encoding="utf-8"
+    ) as f:
+        f.write(yaml_content)
+        temp_path = f.name
+
+    try:
+        with patch("shared.infrastructure.context.serializers.logger") as mock_logger:
+            result = ContextSerializer.from_yaml(temp_path)
+            assert result == {"key": "value", "number": 42}
+            mock_logger.debug.assert_called_once_with(
+                "Loaded context packet from %s", temp_path
+            )
+    finally:
+        os.unlink(temp_path)
