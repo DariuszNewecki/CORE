@@ -138,6 +138,15 @@ def _prime_service_registry() -> None:
 
 
 @pytest.fixture(autouse=True)
+def _a_model_is_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test database names no model; without one, test work waits (#1633)."""
+    monkeypatch.setattr(
+        "will.autonomy.test_generation_model.has_test_generation_model",
+        AsyncMock(return_value=True),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _neutralize_intent_guard_path_check(monkeypatch: pytest.MonkeyPatch) -> None:
     """This bare temp repo carries no real .intent/ vocabulary projection —
     IntentGuard's tier-1 path invariant loads that from each FileHandler's

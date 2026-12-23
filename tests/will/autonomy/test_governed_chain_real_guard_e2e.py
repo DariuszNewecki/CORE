@@ -89,6 +89,15 @@ def _prime_service_registry() -> None:
 
 
 @pytest.fixture(autouse=True)
+def _a_model_is_configured(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The test database names no model; without one, test work waits (#1633)."""
+    monkeypatch.setattr(
+        "will.autonomy.test_generation_model.has_test_generation_model",
+        AsyncMock(return_value=True),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _healthy_vocabulary_projection(monkeypatch: pytest.MonkeyPatch) -> None:
     """The ONLY guard seam touched: an empty-but-healthy vocabulary
     projection for the bare temp repo. FileHandler._guard_paths and

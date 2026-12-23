@@ -1,13 +1,8 @@
-"""Tests for code_style_service.format_code's Ruff invocation shape
-(ADR-159 Notes, 2026-09-07: Unit D's final Ruff-runtime correction).
+"""Tests for code_style_service.format_code's Ruff invocation shape.
 
-Both the format and check/fix phases must resolve and launch Ruff
-directly via run_direct_command -- neither may go through Poetry, since a
-governed external target need not have a pyproject.toml of its own. The
-format phase was corrected first; the check/fix phase carried the
-identical latent defect (reporting complete success while Poetry's own
-project-discovery failure silently absorbed the exit code, so ruff never
-actually ran) until this correction.
+Ruff is launched directly, never through Poetry: a governed external target
+need not have a pyproject.toml of its own (ADR-159 Notes). Only ``ruff format``
+runs: ``ruff check --fix`` changes more than the layout.
 """
 
 from __future__ import annotations
@@ -21,60 +16,21 @@ from body.self_healing.code_style_service import format_code
 from shared.utils.subprocess_utils import SubprocessCommandError, SubprocessResult
 
 
-def test_both_phases_use_run_direct_command_with_ruff_no_poetry() -> None:
-    """Neither Ruff phase invokes Poetry: both calls resolve/launch 'ruff'
-    directly, and neither command list contains a 'poetry' or 'run' token."""
+@pytest.mark.parametrize(
+    ("write", "args"),
+    [(True, ["format", "pkg/mod.py"]), (False, ["format", "--check", "pkg/mod.py"])],
+)
+def test_runs_only_ruff_format(write: bool, args: list[str]) -> None:
     with patch(
         "body.self_healing.code_style_service.run_direct_command",
         return_value=SubprocessResult(stdout="", stderr="", returncode=0),
     ) as mock_run:
-        format_code(path="pkg/mod.py", write=True, cwd="/tmp/sandbox")
+        format_code(path="pkg/mod.py", write=write, cwd="/tmp/sandbox")
 
-    assert mock_run.call_count == 2
-    for call in mock_run.call_args_list:
-        executable = call.args[1]
-        command_args = call.args[2]
-        assert executable == "ruff"
-        assert "poetry" not in command_args
-        assert "run" not in command_args
-
-
-def test_format_phase_shape() -> None:
-    with patch(
-        "body.self_healing.code_style_service.run_direct_command",
-        return_value=SubprocessResult(stdout="", stderr="", returncode=0),
-    ) as mock_run:
-        format_code(path="pkg/mod.py", write=True, cwd="/tmp/sandbox")
-
-    format_call = mock_run.call_args_list[0]
-    assert format_call.args[2] == ["format", "pkg/mod.py"]
-    assert format_call.kwargs["cwd"] == "/tmp/sandbox"
-    assert format_call.kwargs["allowed_returncodes"] == (0, 1)
-
-
-def test_check_fix_phase_shape() -> None:
-    with patch(
-        "body.self_healing.code_style_service.run_direct_command",
-        return_value=SubprocessResult(stdout="", stderr="", returncode=0),
-    ) as mock_run:
-        format_code(path="pkg/mod.py", write=True, cwd="/tmp/sandbox")
-
-    check_call = mock_run.call_args_list[1]
-    assert check_call.args[2] == ["check", "--fix", "--unsafe-fixes", "pkg/mod.py"]
-    assert check_call.kwargs["cwd"] == "/tmp/sandbox"
-    assert check_call.kwargs["allowed_returncodes"] == (0, 1)
-
-
-def test_check_only_phase_shape_when_not_writing() -> None:
-    with patch(
-        "body.self_healing.code_style_service.run_direct_command",
-        return_value=SubprocessResult(stdout="", stderr="", returncode=0),
-    ) as mock_run:
-        format_code(path="pkg/mod.py", write=False, cwd="/tmp/sandbox")
-
-    format_call, check_call = mock_run.call_args_list
-    assert format_call.args[2] == ["format", "--check", "pkg/mod.py"]
-    assert check_call.args[2] == ["check", "pkg/mod.py"]
+    mock_run.assert_called_once()
+    assert mock_run.call_args.args[1:] == ("ruff", args)
+    assert mock_run.call_args.kwargs["cwd"] == "/tmp/sandbox"
+    assert mock_run.call_args.kwargs["allowed_returncodes"] == (0, 1)
 
 
 def test_missing_ruff_fails_closed() -> None:
