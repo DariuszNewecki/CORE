@@ -4,7 +4,7 @@
 
 Same file format and the same ADR-174 checks as any catalog (``check_catalog``:
 format schemas, provenance beside it, known engine ids), read from a path
-rather than resolved under ``grc-catalogs/``: a record catalog lives with the
+rather than resolved under the GRC catalog root: a record catalog lives with the
 engine module that runs it (D15) and has no inventory entry. Warn mode as in
 ADR-174: warnings are logged and the catalog still loads.
 

@@ -156,7 +156,7 @@ async def gap_analysis(
         "nist_800_171",
         "--catalog",
         "-c",
-        help="Requirements catalog to check against (a framework under grc-catalogs/).",
+        help="Requirements catalog to check against (a framework id, e.g. cfr_part_11).",
     ),
     assume_applicable: bool = typer.Option(
         False,

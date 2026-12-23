@@ -1,7 +1,7 @@
 # tests/body/services/grc/test_catalog_resolver__served_tiers.py
 """#1336 — discovery serves only the licensed and public tiers, never internal/.
 
-``grc-catalogs/internal/`` is the licence-gated audit corpus (ADR-116 D9). A
+``internal/`` is the licence-gated audit corpus (ADR-116 D9). A
 ``catalog.yaml`` placed there must not be discovered: ``internal`` sorts
 before ``licensed`` and ``public``, so it would otherwise win over a public
 catalog of the same name.

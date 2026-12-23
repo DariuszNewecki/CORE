@@ -17,7 +17,7 @@ mandate:
     Reads the configured document corpus against one or more requirements
     catalogs and posts gap findings to the blackboard (ADR-121 D2). Domain
     is expressed through catalog selection: GRC projects configure
-    catalog_names pointing at grc-catalogs/; other domains supply their
+    catalog_names from the shipped GRC catalogs; other domains supply their
     own catalog_root. Project-authored configuration required (ADR-121 D3):
     corpus_root must be set before findings are produced.
   phase: audit
@@ -32,7 +32,7 @@ mandate:
 
 config:
   corpus_root: ""          # REQUIRED: project configures path to document library
-  catalog_root: ""         # optional: empty uses grc-catalogs/ default
+  catalog_root: ""         # optional: empty uses the shipped GRC catalogs
   catalog_names: []        # optional: empty = all available catalogs at catalog_root
 
 implementation:

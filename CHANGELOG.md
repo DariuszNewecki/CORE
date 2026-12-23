@@ -12,6 +12,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 - **The installer brings core-cli 2.1.1:** `core proposals reject --not-a-problem` says the finding itself is wrong; CORE
   then stops reporting that rule on that file (#920).
+- **One copy of the GRC catalogs:** the root folder `grc-catalogs/` is gone; the repository and the installed package
+  both read `src/shared/_grc_catalogs/`. A `grc-catalogs/` folder in your own repository is no longer read: add catalogs
+  as a plug-in. The licence-gated text for `core-admin grc ingest` now goes in `var/grc-internal/`.
 
 ## [3.4.2] — 2026-12-23
 

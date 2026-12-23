@@ -1,4 +1,4 @@
-# grc-catalogs/public/cfr_part_11/catalog.yaml
+# src/shared/_grc_catalogs/public/cfr_part_11/catalog.yaml
 #
 # A maintained, regulation-derived GRC requirements catalog (minimal subset).
 # Public tier (ADR-116): 21 CFR Part 11 is committed in the public CORE repo. The

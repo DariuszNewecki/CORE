@@ -1947,7 +1947,7 @@ README, the repository's About text and the research directories saying the same
   segment.
 - **D7 — Searchable phrase.** "constitutional code governance for AI coding agents": once in
   the README's first paragraph and in the repository's About text, not in the headline.
-- **D8 — Research, not supported.** `grc-catalogs/` and `examples/pharma-demo/` serve the
+- **D8 — Research, not supported.** `src/shared/_grc_catalogs/` and `examples/pharma-demo/` serve the
   engines that leave CORE at 4.0 (ADR-178 D2). Their READMEs say so; they get no support.
 
 Enforced by: not enforced.

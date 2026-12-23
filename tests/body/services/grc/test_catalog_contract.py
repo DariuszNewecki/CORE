@@ -174,9 +174,8 @@ def test_d8_passive_alias_is_a_known_engine(tmp_path: Path) -> None:
 
 
 # ID: 4f8d2b6e-9a3c-4e1f-8c7a-5d0b2e9f4a36
-@pytest.mark.parametrize("root", ["grc-catalogs", "src/shared/_grc_catalogs"])
-def test_bundled_catalogs_have_no_warnings(root: str) -> None:
-    base = _REPO / root
+def test_bundled_catalogs_have_no_warnings() -> None:
+    base = _REPO / "src" / "shared" / "_grc_catalogs"
     catalogs = sorted(base.glob("public/*/catalog.yaml"))
     assert len(catalogs) == 4
     warnings = check_catalog_root(base)

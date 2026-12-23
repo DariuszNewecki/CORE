@@ -54,8 +54,8 @@ marked published are:
 
 Each catalog records its provenance and never reproduces copyrighted text. Catalogs
 derived from licensed standards are not part of the open product; a deployment that is
-entitled to them mounts them alongside the public ones, and they take precedence on a
-name clash (ADR-116).
+entitled to them adds them as a plug-in, and CORE refuses to run if two catalogs share a
+name (ADR-177).
 
 ## Limits
 

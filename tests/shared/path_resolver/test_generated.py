@@ -407,15 +407,9 @@ def test_PathResolver_workflows_dir(tmp_path: Path):
 
 
 # ID: c2bef5d4-87c7-4669-8442-efb4139d5d95
-def test_PathResolver_grc_catalogs_dir(tmp_path: Path):
+def test_PathResolver_grc_internal_dir(tmp_path: Path):
     resolver = PathResolver(repo_root=tmp_path)
-    result = resolver.grc_catalogs_dir
-    if callable(result):
-        result = result()
-    assert isinstance(result, Path)
-    assert result == tmp_path.resolve() / "grc-catalogs"
-    assert result.name == "grc-catalogs"
-    assert result.parent == tmp_path.resolve()
+    assert resolver.grc_internal_dir == tmp_path.resolve() / "var" / "grc-internal"
 
 
 # ID: 4b80f2a7-31b1-4b1d-8e83-bd3ce6b3b7c2
@@ -520,7 +514,7 @@ def test_PathResolver(tmp_path: Path):
     assert resolver.var_dir == repo_root.resolve() / "var"
     assert resolver.logs_dir == repo_root.resolve() / "var" / "logs"
     assert resolver.tmp_dir == repo_root.resolve() / "var" / "tmp"
-    assert resolver.grc_catalogs_dir == repo_root.resolve() / "grc-catalogs"
+    assert resolver.grc_internal_dir == resolver.var_dir / "grc-internal"
 
     # intent_root lazily resolved via law_roots
     with patch(
