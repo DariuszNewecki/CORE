@@ -8,6 +8,8 @@
 
 import ast
 
+import pytest
+
 from mind.logic.engines.ast_gate.checks.generic_checks import GenericASTChecks
 
 
@@ -202,6 +204,26 @@ class TestGenericASTChecksValidateRequirement:
             result
             == "missing mandatory call(s): ['required_func', 'self.tracer.record']"
         )
+
+    @pytest.mark.parametrize(
+        ("source", "covered"),
+        [
+            ("def f(x):\n    return check(x)\n", True),
+            ("def f(x):\n    return [check(i) for i in x]\n", True),
+            ("def f(x):\n    if x:\n        return check(x)\n    return x\n", False),
+            (
+                "def f(x):\n    if x:\n        return check(x)\n    return check(0)\n",
+                True,
+            ),
+            ("def f(x):\n    return other(x)\n", False),
+        ],
+    )
+    def test_a_required_call_in_the_return_expression_counts(self, source, covered):
+        """It runs on that exit path (#858); the other paths still need it."""
+        requirement = {"check_type": "required_calls", "calls": ["check"]}
+        node = ast.parse(source).body[0]
+        result = GenericASTChecks.validate_requirement(node, requirement)
+        assert (result is None) is covered
 
     def test_validate_requirement_forbidden_imports_no_violation(self):
         """Should return None when no forbidden imports found"""

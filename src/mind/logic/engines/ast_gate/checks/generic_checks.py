@@ -62,6 +62,16 @@ def _has_explicit_return(stmts: list[ast.stmt]) -> bool:
     return False
 
 
+def _calls_in(stmt: ast.stmt, required: set[str]) -> set[str]:
+    """The required calls that appear anywhere in one simple statement."""
+    return {
+        name
+        for node in ast.walk(stmt)
+        if isinstance(node, ast.Call)
+        and (name := ASTHelpers.full_attr_name(node.func)) in required
+    }
+
+
 def _stmts_missing_calls(
     stmts: list[ast.stmt],
     required: set[str],
@@ -88,7 +98,8 @@ def _stmts_missing_calls(
         if isinstance(stmt, _NESTED_DEFS):
             continue
         if isinstance(stmt, ast.Return):
-            return required - seen
+            # A call in the return expression runs on this exit path.
+            return required - seen - _calls_in(stmt, required)
         if isinstance(stmt, _COMPOUND_STMTS):
             sub_missing: set[str] = set()
             for sub_body in _iter_sub_bodies(stmt):
@@ -98,11 +109,7 @@ def _stmts_missing_calls(
             if sub_missing:
                 return sub_missing
         else:
-            for sub_node in ast.walk(stmt):
-                if isinstance(sub_node, ast.Call):
-                    name = ASTHelpers.full_attr_name(sub_node.func)
-                    if name in required:
-                        seen.add(name)
+            seen |= _calls_in(stmt, required)
     if _is_top:
         return required - seen
     return set()
