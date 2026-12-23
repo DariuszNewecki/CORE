@@ -8,6 +8,10 @@
 # (PASS / DEGRADED / FAIL / ERROR -- see outputs below), never from the exit
 # code alone (#907).
 #
+# On a pull request it also lists every rule the change loosens compared with
+# the base branch (#1640), as warnings and in the job summary. That list never
+# changes the verdict.
+#
 # Per ADR-086 D1+D7, this is the Audit-tier slice of CORE's installation
 # architecture: no daemon, no database, no Qdrant — just the stateless
 # audit (F-10.1a) running against the consumer repository's .intent/.

@@ -242,3 +242,138 @@ def test_audit_runs_with_the_workspace_trusted_by_git(tmp_path: Path) -> None:
         (tmp_path / "bin" / "git_env").read_text(encoding="utf-8").splitlines()
     )
     assert (count, key, value) == ("1", "safe.directory", str(tmp_path / "workspace"))
+
+
+# --- #1640: the base commit of a pull request -------------------------------
+
+
+def _git(cwd: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+        cwd=cwd,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _pull_request(tmp_path: Path, *, depth: int | None) -> tuple[Path, str, str]:
+    """A checkout of GitHub's test merge: (workspace, base sha, merge sha).
+
+    The base moved on after the branch left it, so the event's own base and
+    the merge's first parent are told apart from the fork point."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    _git(origin, "init", "-q", "-b", "main")
+    _git(origin, "config", "uploadpack.allowAnySHA1InWant", "true")
+    (origin / ".intent" / "rules").mkdir(parents=True)
+    rule = origin / ".intent" / "rules" / "r.json"
+    rule.write_text('{"rules": [{"id": "r.one", "enforcement": "blocking"}]}')
+    _git(origin, "add", "-A")
+    _git(origin, "commit", "-qm", "base")
+    _git(origin, "checkout", "-qb", "change")
+    rule.write_text('{"rules": [{"id": "r.one", "enforcement": "reporting"}]}')
+    _git(origin, "commit", "-qam", "lower")
+    _git(origin, "checkout", "-q", "main")
+    (origin / "other.txt").write_text("x")
+    _git(origin, "add", "-A")
+    _git(origin, "commit", "-qm", "base moves on")
+    base = _git(origin, "rev-parse", "main")
+    _git(origin, "checkout", "-q", "--detach", "main")
+    _git(origin, "merge", "-q", "--no-ff", "-m", "test merge", "change")
+    _git(origin, "branch", "pr-merge")
+    merge = _git(origin, "rev-parse", "HEAD")
+    workspace = tmp_path / "workspace"
+    limit = [f"--depth={depth}"] if depth else []
+    _git(
+        tmp_path,
+        *("clone", "-q", *limit, "--branch", "pr-merge"),
+        *(origin.as_uri(), str(workspace)),
+    )
+    return workspace, base, merge
+
+
+def _run_pr(
+    tmp_path: Path, workspace: Path, merge: str, base: str, **extra: str
+) -> tuple[int, str, str]:
+    """The entrypoint on a pull request, with a core-admin that runs the real
+    comparison and reports PASS. Returns (exit, output, job summary)."""
+    shim_dir = tmp_path / "bin"
+    shim_dir.mkdir()
+    shim = shim_dir / "core-admin"
+    shim.write_text(
+        f"#!{sys.executable}\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        "from body.governance.law_custody.loosened_rules import loosened_rules\n"
+        "base = [a[7:] for a in sys.argv if a.startswith('--base=')]\n"
+        "r = {'verdict': 'PASS', 'passed': True, 'findings': []}\n"
+        "if base: r['loosened_rules'] = loosened_rules(Path.cwd(), base[0])\n"
+        "print(json.dumps(r))\n",
+        encoding="utf-8",
+    )
+    shim.chmod(shim.stat().st_mode | stat.S_IEXEC)
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"base": {"sha": base}}}))
+    summary = tmp_path / "summary.md"
+    runner_temp = tmp_path / "runner_temp"
+    runner_temp.mkdir()
+    env = {
+        **os.environ,
+        "PATH": os.pathsep.join(
+            [str(shim_dir), str(Path(sys.executable).parent), os.environ["PATH"]]
+        ),
+        "PYTHONPATH": str(REPO / "src"),
+        "GITHUB_ACTIONS": "true",
+        "GITHUB_WORKSPACE": str(workspace),
+        "GITHUB_EVENT_NAME": "pull_request",
+        "GITHUB_EVENT_PATH": str(event),
+        "GITHUB_BASE_REF": "main",
+        "GITHUB_SHA": merge,
+        "GITHUB_OUTPUT": str(tmp_path / "out"),
+        "GITHUB_STEP_SUMMARY": str(summary),
+        "RUNNER_TEMP": str(runner_temp),
+        **extra,
+    }
+    proc = subprocess.run(
+        ["bash", str(ENTRYPOINT)], capture_output=True, text=True, env=env, check=False
+    )
+    text = summary.read_text(encoding="utf-8") if summary.exists() else ""
+    return proc.returncode, proc.stdout + proc.stderr, text
+
+
+@pytest.mark.parametrize("depth", [1, None])
+def test_pull_request_lists_the_loosened_rule(
+    tmp_path: Path, depth: int | None
+) -> None:
+    """Also from the one-commit checkout actions/checkout makes by default,
+    whose git folder stays as it was."""
+    workspace, base, merge = _pull_request(tmp_path, depth=depth)
+    before = sorted(p for p in (workspace / ".git").rglob("*"))
+    code, out, summary = _run_pr(tmp_path, workspace, merge, base)
+    assert code == 0
+    assert "::warning file=.intent/rules/r.json,line=1,title=Rule loosened::" in out
+    assert "rule r.one: blocking -> reporting" in summary
+    assert base[:12] in summary
+    assert "Verdict: PASS (exit 0" in out
+    assert sorted(p for p in (workspace / ".git").rglob("*")) == before
+
+
+def test_unreachable_base_is_not_compared_and_the_audit_stands(
+    tmp_path: Path,
+) -> None:
+    workspace, base, merge = _pull_request(tmp_path, depth=1)
+    _git(workspace, "remote", "set-url", "origin", (tmp_path / "gone").as_uri())
+    code, out, summary = _run_pr(tmp_path, workspace, merge, base)
+    assert code == 0
+    assert "Loosened rules: not compared with" in out
+    assert "not compared" in summary and "none" not in summary
+
+
+def test_a_push_compares_nothing(tmp_path: Path) -> None:
+    workspace, base, merge = _pull_request(tmp_path, depth=1)
+    code, out, summary = _run_pr(
+        tmp_path, workspace, merge, base, GITHUB_BASE_REF="", GITHUB_EVENT_NAME="push"
+    )
+    assert (code, summary) == (0, "")
+    assert "oosened" not in out

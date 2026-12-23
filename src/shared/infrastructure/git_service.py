@@ -305,6 +305,23 @@ class GitService:
             )
         return shown.stdout
 
+    # ID: 6b1f0c52-93de-4a7b-8f14-2d5c7e90ab36
+    def resolve_commit(self, ref: str) -> str | None:
+        """The commit id *ref* names; None when this checkout does not hold it
+        (no such branch, or a shallow checkout without that commit)."""
+        try:
+            return self._run_raw(
+                [
+                    "rev-parse",
+                    "--verify",
+                    "--quiet",
+                    "--end-of-options",
+                    f"{ref}^{{commit}}",
+                ]
+            ).strip()
+        except RuntimeError:
+            return None
+
     # ID: 715fe14e-e905-4032-9721-35bc67639ed7
     def status_porcelain(self) -> str:
         """Return the porcelain status output with all untracked files listed

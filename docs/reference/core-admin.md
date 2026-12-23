@@ -262,6 +262,7 @@ Without it: asks a running core-api to run the audit.
 | `--offline` | off | Run the audit without core-api, core-daemon, PostgreSQL or Qdrant: the mode for CI and pre-commit hooks. Rules that need the knowledge graph or an LLM (knowledge_gate, llm_gate) are skipped, each with its reason, and listed in skipped_rules. |
 | `--target` |  | Path to another repository to audit. Requires --offline. The repo must have a .intent/ directory (produced by `core-admin project new` or `core-admin project init`). When omitted, the audit runs against the repo found by walking up from the current directory. |
 | `--format` | `text` | Output format. `text` (default) is the human-readable output. `json` prints the full audit result on stdout. `github-annotations` prints GitHub Actions workflow commands so findings show inline in a pull request's diff. `codeclimate` prints CodeClimate JSON for GitLab merge request quality reports (`artifacts: reports: codequality:`). Non-text formats require --offline; the daemon-driven path has a different result shape. |
+| `--base` |  | Also list the rules this version of .intent/ loosens compared with a branch, tag or commit: a rule removed or lowered, an exclusion added, a scope narrowed, a check changed. Information only: the verdict and the exit code stay the same. Requires --offline. |
 
 ### `core-admin code clarity` {#code-clarity}
 

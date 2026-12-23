@@ -7,13 +7,18 @@ Computed from the bytes alone, old against new -- no repository code runs:
 - a rule's enforcement level changed, lowering marked as weakening;
 - a ``scope.excludes`` or ``governed_exclusions`` entry added, or
   ``applies_to`` narrowed (``.intent/enforcement/mappings/**/*.yaml``);
+- a rule's check changed (``engine``, ``params`` or
+  ``requires_findings_from``), whose direction bytes cannot tell (#1541
+  for the bundled packs, #1640 for the repository's own mappings);
 - a symbol added to the dead-code baseline (#1392: an exemption by
   another name);
 - the constitutional core touched (always flagged);
 - for the bundled rule packs (``src/shared/_packs/``, what adopters
-  install), the same rule and scope checks, plus a changed check
-  (``engine``/``params``), whose direction bytes cannot tell (#1541);
+  install), the same rule, scope and check comparison (#1541);
 - ``CLAUDE.md`` or ``.claude/`` changed: the assistant's own contract.
+
+A rule or mapping moved to another file is compared with what it was in the
+old file: a move alone is no warning, a rule lowered on the way is (#1640).
 
 Meaning-level consequences cannot be computed; the proposer declares them
 (``proposal.declared_warnings``), and ``law apply`` shows both lists.
@@ -45,18 +50,21 @@ DEAD_CODE_BASELINE = ".intent/enforcement/config/dead_code_baseline.yaml"
 PACKS_DIR = "src/shared/_packs/"
 
 
+def _is_rules(path: str) -> bool:
+    return path.startswith(".intent/rules/") and path.endswith(".json")
+
+
+def _is_mapping(path: str) -> bool:
+    return path.startswith(".intent/enforcement/mappings/") and path.endswith(
+        (".yaml", ".yml")
+    )
+
+
 # ID: 3f9c2b7e-6a41-4d8e-9b25-7c0e1d4a8f63
 def judged(path: str) -> bool:
     """Whether compute_warnings judges *path*'s content (rules, enforcement
     mappings, the dead-code baseline), not only that it changed."""
-    return (
-        (path.startswith(".intent/rules/") and path.endswith(".json"))
-        or (
-            path.startswith(".intent/enforcement/mappings/")
-            and path.endswith((".yaml", ".yml"))
-        )
-        or path == DEAD_CODE_BASELINE
-    )
+    return _is_rules(path) or _is_mapping(path) or path == DEAD_CODE_BASELINE
 
 
 @dataclass(frozen=True)
@@ -106,38 +114,42 @@ def _mapping_entries(node: Any) -> Iterator[tuple[str, dict[str, Any]]]:
                 yield from _mapping_entries(value)
 
 
-def _scopes(data: bytes | None) -> dict[str, tuple[set[str], set[str]]]:
-    """Map rule id -> (applies_to, excludes) for an enforcement mapping.
-
-    A ``governed_exclusions`` entry's ``file`` counts as an exclude: the
-    audit honours it exactly like one (enforcement_mapping.schema.json)."""
+def _mappings(data: bytes | None) -> dict[str, dict[str, Any]]:
+    """Map rule id -> its mapping entry for an enforcement-mapping document."""
     if data is None:
         return {}
     try:
-        doc = yaml.safe_load(data)
+        return dict(_mapping_entries(yaml.safe_load(data)))
     except (yaml.YAMLError, UnicodeDecodeError):
         return {}
-    out: dict[str, tuple[set[str], set[str]]] = {}
-    for rule_id, mapping in _mapping_entries(doc):
-        raw_scope = mapping.get("scope")
-        scope: dict[str, Any] = raw_scope if isinstance(raw_scope, dict) else {}
-        applies = scope.get("applies_to") or []
-        excludes = scope.get("excludes") or []
-        governed = mapping.get("governed_exclusions") or []
-        excluded = {str(x) for x in excludes} if isinstance(excludes, list) else set()
-        if isinstance(governed, list):
-            excluded |= {
-                str(e["file"]) for e in governed if isinstance(e, dict) and "file" in e
-            }
-        out[rule_id] = (
-            {str(x) for x in applies} if isinstance(applies, list) else set(),
-            excluded,
-        )
-    return out
 
 
-def _rule_warnings(path: str, old: bytes | None, new: bytes | None) -> list[LawWarning]:
-    return _level_warnings(path, _rules(old), _rules(new))
+def _scope(mapping: dict[str, Any]) -> tuple[set[str], set[str]]:
+    """(applies_to, excludes) of one mapping entry.
+
+    A ``governed_exclusions`` entry's ``file`` counts as an exclude: the
+    audit honours it exactly like one (enforcement_mapping.schema.json)."""
+    raw_scope = mapping.get("scope")
+    scope: dict[str, Any] = raw_scope if isinstance(raw_scope, dict) else {}
+    applies = scope.get("applies_to") or []
+    excludes = scope.get("excludes") or []
+    governed = mapping.get("governed_exclusions") or []
+    excluded = {str(x) for x in excludes} if isinstance(excludes, list) else set()
+    if isinstance(governed, list):
+        excluded |= {
+            str(e["file"]) for e in governed if isinstance(e, dict) and "file" in e
+        }
+    return {str(x) for x in applies} if isinstance(applies, list) else set(), excluded
+
+
+def _check(mapping: dict[str, Any]) -> tuple[Any, Any, Any]:
+    """What the check looks for: engine, params, and the rules whose findings
+    pre-select its files (a file they do not flag is not examined)."""
+    return (
+        mapping.get("engine"),
+        mapping.get("params") or {},
+        mapping.get("requires_findings_from") or [],
+    )
 
 
 def _level_warnings(
@@ -173,14 +185,16 @@ def _level_warnings(
     return found
 
 
-def _scope_warnings(
-    path: str, old: bytes | None, new: bytes | None
+def _mapping_warnings(
+    path: str, before: dict[str, dict[str, Any]], after: dict[str, dict[str, Any]]
 ) -> list[LawWarning]:
-    before, after = _scopes(old), _scopes(new)
+    """Scopes narrowed or excluded, mappings removed, and checks changed. A
+    changed check is listed as weakening because the bytes cannot say which
+    way it went."""
     found: list[LawWarning] = []
     for rule_id in sorted(after):
-        old_applies, old_excludes = before.get(rule_id, (set(), set()))
-        new_applies, new_excludes = after[rule_id]
+        old_applies, old_excludes = _scope(before.get(rule_id, {}))
+        new_applies, new_excludes = _scope(after[rule_id])
         for entry in sorted(new_excludes - old_excludes):
             found.append(
                 LawWarning(
@@ -197,6 +211,16 @@ def _scope_warnings(
                         "applies_to_narrowed",
                         path,
                         f"{rule_id}: applies_to loses {entry}",
+                        weakening=True,
+                    )
+                )
+            if _check(before[rule_id]) != _check(after[rule_id]):
+                found.append(
+                    LawWarning(
+                        "check_changed",
+                        path,
+                        f"{rule_id}: check changed (engine or params); "
+                        "may narrow what it finds",
                         weakening=True,
                     )
                 )
@@ -253,6 +277,29 @@ def _baseline_warnings(
     return found
 
 
+def _follow_moves[T](
+    before: dict[str, dict[str, T]], after: dict[str, dict[str, T]]
+) -> None:
+    """Carry each id that left one file and arrived in another to its new file
+    in *before*, so a move is compared entry against entry, not reported as
+    a removal and an addition (#1640). Both map path -> {rule id: entry}."""
+    left: dict[str, list[str]] = {}
+    for path in sorted(before):
+        for rule_id in before[path].keys() - after[path].keys():
+            left.setdefault(rule_id, []).append(path)
+    arrivals = [
+        (path, rule_id)
+        for path in after
+        for rule_id in after[path].keys() - before[path].keys()
+        if rule_id in left
+    ]
+    for path, rule_id in arrivals:
+        before[path][rule_id] = before[left[rule_id][0]][rule_id]
+    for rule_id in {rule_id for _, rule_id in arrivals}:
+        for path in left[rule_id]:
+            del before[path][rule_id]
+
+
 # ID: 40b31086-08ea-42a0-ad42-1d56aa0f181c
 def compute_warnings(
     old: Mapping[str, bytes | None], new: Mapping[str, bytes | None]
@@ -266,10 +313,16 @@ def compute_warnings(
     core: list[LawWarning] = []
     contract: list[LawWarning] = []
     changes: list[LawWarning] = []
-    for path in sorted(new):
-        before, after = old.get(path), new[path]
-        if before == after:
-            continue
+    changed = [p for p in sorted(new) if old.get(p) != new[p]]
+    rule_files = [p for p in changed if _is_rules(p)]
+    mapping_files = [p for p in changed if _is_mapping(p)]
+    old_rules = {p: _rules(old.get(p)) for p in rule_files}
+    new_rules = {p: _rules(new[p]) for p in rule_files}
+    old_mappings = {p: _mappings(old.get(p)) for p in mapping_files}
+    new_mappings = {p: _mappings(new[p]) for p in mapping_files}
+    _follow_moves(old_rules, new_rules)
+    _follow_moves(old_mappings, new_mappings)
+    for path in changed:
         if path.startswith(_CONSTITUTIONAL_CORE):
             core.append(
                 LawWarning("constitutional_core", path, "constitutional core changed")
@@ -280,15 +333,27 @@ def compute_warnings(
                     "assistant_contract", path, "the assistant's own contract or hook"
                 )
             )
-        if path.startswith(".intent/rules/") and path.endswith(".json"):
-            changes.extend(_rule_warnings(path, before, after))
-        if path.startswith(".intent/enforcement/mappings/") and path.endswith(
-            (".yaml", ".yml")
-        ):
-            changes.extend(_scope_warnings(path, before, after))
+        if path in old_rules:
+            changes.extend(_level_warnings(path, old_rules[path], new_rules[path]))
+        if path in old_mappings:
+            changes.extend(
+                _mapping_warnings(path, old_mappings[path], new_mappings[path])
+            )
         if path == DEAD_CODE_BASELINE:
-            changes.extend(_baseline_warnings(path, before, after))
+            changes.extend(_baseline_warnings(path, old.get(path), new[path]))
     return core + contract + changes
+
+
+# ID: 0d7a5e31-4c86-4f2b-b8d9-61e3f7a2c054
+def readable(path: str, data: bytes) -> bool:
+    """Whether *data*, a file ``judged`` accepts, can be parsed. The warnings
+    read an unparsable file as empty; a caller that must not say "nothing
+    changed" about one asks this first."""
+    try:
+        json.loads(data) if _is_rules(path) else yaml.safe_load(data)
+    except (ValueError, yaml.YAMLError):
+        return False
+    return True
 
 
 # ID: bb1ed920-e9d3-4ecc-a689-1c112f40d428
@@ -316,14 +381,6 @@ def _pack_levels(doc: dict[str, Any]) -> dict[str, str]:
     }
 
 
-def _pack_checks(doc: dict[str, Any]) -> dict[str, Any]:
-    """Map rule id -> (engine, params): what the check looks for."""
-    return {
-        rule_id: (mapping.get("engine"), mapping.get("params"))
-        for rule_id, mapping in _mapping_entries(doc.get("enforcement_mappings"))
-    }
-
-
 # ID: dc5952ff-e15b-46b3-9ae3-1b7c8897a9f2
 def pack_warnings(path: str, old: bytes | None, new: bytes | None) -> list[LawWarning]:
     """Warnings for one bundled rule pack, live (*old*) against candidate
@@ -334,17 +391,8 @@ def pack_warnings(path: str, old: bytes | None, new: bytes | None) -> list[LawWa
         return []
     before, after = _pack(old), _pack(new)
     found = _level_warnings(path, _pack_levels(before), _pack_levels(after))
-    found += _scope_warnings(path, old, new)
-    was, now = _pack_checks(before), _pack_checks(after)
-    for rule_id in sorted(was.keys() & now.keys()):
-        if was[rule_id] != now[rule_id]:
-            found.append(
-                LawWarning(
-                    "check_changed",
-                    path,
-                    f"{rule_id}: check changed (engine or params); "
-                    "may narrow what it finds",
-                    weakening=True,
-                )
-            )
-    return found
+    return found + _mapping_warnings(
+        path,
+        dict(_mapping_entries(before.get("enforcement_mappings"))),
+        dict(_mapping_entries(after.get("enforcement_mappings"))),
+    )

@@ -8,6 +8,20 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **The audit lists the rules a change loosens (#1640):** `core-admin code audit --offline --base <branch, tag or commit>`
+  compares `.intent/` with that version and lists every rule removed, lowered, narrowed or given a new exclusion, in
+  every output format. On a pull request the GitHub Action does this by itself: a warning per rule, and the list in the
+  job summary. It is information for a person: the verdict and the exit code stay the same. When nothing was loosened it
+  says "none"; when the base cannot be read it says "not compared" and why.
+
+### Changed
+
+- **`law apply` and the promotion summary also list a changed check** in the repository's own enforcement mappings (a
+  length limit raised from 400 to 4000), as "may narrow what it finds". A rule or mapping moved to another file is no
+  longer listed as removed.
+
 ## [3.4.3] — 2026-12-24
 
 Patch release: a normal full install now finds violations by itself, and the repairs it makes without a person change

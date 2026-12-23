@@ -21,6 +21,7 @@ import typer
 from rich.console import Console
 
 from api.cli.client import CoreApiClient
+from body.governance.law_custody.loosened_rules import loosened_rules, not_compared
 from body.services.coherence_service import CoherenceService
 from body.services.representation_coherence_service import (
     RepresentationCoherenceService,
@@ -34,7 +35,9 @@ from cli.commands.check.formatters import (
 )
 from cli.logic.audit_renderer import AuditStats, render_overview, to_audit_finding
 from cli.utils import core_command
+from cli.utils.annotation_formatter import format_loosened as github_loosened
 from cli.utils.annotation_formatter import format_payload as format_github_payload
+from cli.utils.codeclimate_formatter import format_loosened as codeclimate_loosened
 from cli.utils.codeclimate_formatter import format_payload as format_codeclimate_payload
 from cli.utils.exit_codes import (
     EXIT_CONFIG_ERROR,
@@ -42,6 +45,7 @@ from cli.utils.exit_codes import (
     EXIT_INTERNAL_ERROR,
     EXIT_OK,
 )
+from cli.utils.loosened_text import loosened_lines
 from mind.governance.stateless_audit import run_stateless_audit
 from shared.infrastructure.database.session_manager import get_session
 from shared.infrastructure.intent.intent_repository import (
@@ -127,6 +131,17 @@ async def audit_command(
             "daemon-driven path has a different result shape."
         ),
     ),
+    base: str | None = typer.Option(
+        None,
+        "--base",
+        help=(
+            "Also list the rules this version of .intent/ loosens compared "
+            "with a branch, tag or commit: a rule removed or lowered, an "
+            "exclusion added, a scope narrowed, a check changed. Information "
+            "only: the verdict and the exit code stay the same. Requires "
+            "--offline."
+        ),
+    ),
 ) -> None:
     """Audit the code against the rules in .intent/.
 
@@ -157,6 +172,10 @@ async def audit_command(
         )
         raise typer.Exit(EXIT_CONFIG_ERROR)
 
+    if base is not None and not offline:
+        console.print("[bold red]--base requires --offline[/bold red]")
+        raise typer.Exit(EXIT_CONFIG_ERROR)
+
     if offline:
         await _run_offline_audit(
             files=list(files),
@@ -164,6 +183,7 @@ async def audit_command(
             output_format=output_format,
             target=target,
             verbose=verbose,
+            base=base,
         )
         return
 
@@ -245,6 +265,7 @@ async def _run_offline_audit(
     output_format: str,
     target: str | None = None,
     verbose: bool = False,
+    base: str | None = None,
 ) -> None:
     """F-10.1b / F-10.2 — execute the stateless audit + render per format.
 
@@ -278,6 +299,10 @@ async def _run_offline_audit(
 
     target: when set, audits the given directory instead of the cwd-derived
     repo (#688). Must be a path containing a .intent/ tree.
+
+    base: when set, the rules loosened since that commit are listed under
+    ``loosened_rules`` in every format (#1640), whatever the verdict. The
+    list is added to the finished result and never read by the exit code.
     """
     try:
         if target is not None:
@@ -291,10 +316,16 @@ async def _run_offline_audit(
             intent_repo = get_intent_repository()
             repo_path = get_repo_root()
     except Exception as exc:
-        _emit_error(output_format, "configuration error", exc)
+        loosened = (
+            not_compared(base, "the audit could not start")
+            if base is not None
+            else None
+        )
+        _emit_error(output_format, "configuration error", exc, loosened)
         raise typer.Exit(EXIT_CONFIG_ERROR) from exc
 
     min_severity = parse_min_severity(min_severity_str)
+    loosened = loosened_rules(repo_path, base) if base is not None else None
 
     try:
         result = await run_stateless_audit(
@@ -304,8 +335,10 @@ async def _run_offline_audit(
         )
     except Exception as exc:
         logger.exception("Stateless audit crashed")
-        _emit_error(output_format, "internal error", exc)
+        _emit_error(output_format, "internal error", exc, loosened)
         raise typer.Exit(EXIT_INTERNAL_ERROR) from exc
+    if loosened is not None:
+        result["loosened_rules"] = loosened
 
     # ADR-108 D4: governance collapse fails closed with a distinct ERROR
     # verdict (the gate could enforce nothing). This is operator action
@@ -318,6 +351,7 @@ async def _run_offline_audit(
         elif output_format == "github-annotations":
             safe = str(msg).replace("%", "%25").replace("\n", "%0A")
             sys.stdout.write(f"::error title=CORE audit governance error::{safe}\n")
+            sys.stdout.write(github_loosened(result))
         elif output_format == "codeclimate":
             # Emit a synthetic CodeClimate issue so the MR quality tab shows the error.
             error_issue = [
@@ -331,9 +365,11 @@ async def _run_offline_audit(
                     "fingerprint": "core-audit-governance-error",
                 }
             ]
+            error_issue += codeclimate_loosened(result)
             sys.stdout.write(json.dumps(error_issue, indent=2) + "\n")
         else:
             console.print(f"[bold red]Governance error:[/bold red] {msg}")
+            _print_loosened(result)
         raise typer.Exit(EXIT_CONFIG_ERROR)
 
     if output_format == "json":
@@ -357,23 +393,24 @@ async def _run_offline_audit(
 
 
 # ID: 4d8287ab-678e-4fb9-bcf5-05eab155ace1
-def _emit_error(output_format: str, kind: str, exc: Exception) -> None:
+def _emit_error(
+    output_format: str, kind: str, exc: Exception, loosened: dict | None = None
+) -> None:
     """Emit an error payload in the active format (CI parsers vs humans)."""
+    payload: dict = {
+        "verdict": "ERROR",
+        "passed": False,
+        "error": f"{kind}: {exc!s}",
+        "mode": "stateless",
+    }
+    if loosened is not None:
+        payload["loosened_rules"] = loosened
     if output_format == "json":
-        sys.stdout.write(
-            json.dumps(
-                {
-                    "verdict": "ERROR",
-                    "passed": False,
-                    "error": f"{kind}: {exc!s}",
-                    "mode": "stateless",
-                }
-            )
-            + "\n"
-        )
+        sys.stdout.write(json.dumps(payload) + "\n")
     elif output_format == "github-annotations":
         msg = f"{kind}: {exc!s}".replace("%", "%25").replace("\n", "%0A")
         sys.stdout.write(f"::error title=CORE audit {kind}::{msg}\n")
+        sys.stdout.write(github_loosened(payload))
     elif output_format == "codeclimate":
         error_issue = [
             {
@@ -386,9 +423,23 @@ def _emit_error(output_format: str, kind: str, exc: Exception) -> None:
                 "fingerprint": f"core-audit-{kind.replace(' ', '-')}",
             }
         ]
+        error_issue += codeclimate_loosened(payload)
         sys.stdout.write(json.dumps(error_issue, indent=2) + "\n")
     else:
         console.print(f"[bold red]{kind.capitalize()}:[/bold red] {exc}")
+        _print_loosened(payload)
+
+
+def _print_loosened(result: dict) -> None:
+    """The loosened rules as plain lines (#1640); nothing without ``--base``.
+
+    Unwrapped and without markup: a pattern such as ``src/[ab]/*.py`` must
+    show exactly as the rule has it."""
+    lines = loosened_lines(result)
+    if lines:
+        console.print()
+        for line in lines:
+            console.print(line, markup=False, highlight=False, soft_wrap=True)
 
 
 # ID: c70adf31-b238-466d-9e78-f1461e437f67
@@ -469,6 +520,7 @@ def _render_text_summary(
         else:
             print_summary_findings(filtered)
     print_hidden_findings_hint(all_findings, filtered, min_severity)
+    _print_loosened(result)
 
 
 async def _print_coherence_advisory(

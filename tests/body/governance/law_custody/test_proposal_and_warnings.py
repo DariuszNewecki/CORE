@@ -231,3 +231,79 @@ def test_dead_code_baseline_end_date_moved_later_or_dropped_is_weakening() -> No
         assert (w.category, w.weakening) == ("baseline_extended", True)
         assert "was 2027-03-31" in w.message
     assert compute_warnings(dated, sooner) == []
+
+
+_MAPPING = """mappings:
+  r.one:
+    engine: ast_gate
+    params: {{max_lines: {limit}}}
+    scope:
+      applies_to: ["src/**/*.py"]
+      excludes: [{excludes}]
+"""
+
+
+def _mapping(limit: int = 400, excludes: str = "") -> bytes:
+    return _MAPPING.format(limit=limit, excludes=excludes).encode()
+
+
+def test_changed_check_in_a_mapping_is_listed_as_may_narrow() -> None:
+    # #1640: a file-length limit raised from 400 to 4000 was not seen.
+    path = ".intent/enforcement/mappings/code/x.yaml"
+    (warning,) = compute_warnings({path: _mapping(400)}, {path: _mapping(4000)})
+    assert (warning.category, warning.weakening) == ("check_changed", True)
+    assert "r.one" in warning.message
+    assert "may narrow what it finds" in warning.message
+
+
+def test_a_pre_selection_added_to_a_mapping_is_a_changed_check() -> None:
+    path = ".intent/enforcement/mappings/code/x.yaml"
+    new = _mapping() + b"    requires_findings_from: [r.other]\n"
+    (warning,) = compute_warnings({path: _mapping()}, {path: new})
+    assert warning.category == "check_changed"
+
+
+def test_a_moved_rule_and_mapping_are_not_listed() -> None:
+    # #1640: a rule moved to another file is neither removed nor added.
+    old_rules, new_rules = ".intent/rules/a/x.json", ".intent/rules/b/y.json"
+    old_map = ".intent/enforcement/mappings/a/x.yaml"
+    new_map = ".intent/enforcement/mappings/b/y.yaml"
+    old = {old_rules: _rules(("r.one", "blocking")), old_map: _mapping()}
+    new = {
+        old_rules: None,
+        old_map: None,
+        new_rules: _rules(("r.one", "blocking")),
+        new_map: _mapping(),
+    }
+    assert compute_warnings(old, new) == []
+
+
+def test_a_rule_loosened_while_it_moves_is_listed_at_its_new_file() -> None:
+    old_rules, new_rules = ".intent/rules/a/x.json", ".intent/rules/b/y.json"
+    old_map = ".intent/enforcement/mappings/a/x.yaml"
+    new_map = ".intent/enforcement/mappings/b/y.yaml"
+    old = {
+        old_rules: _rules(("r.one", "blocking"), ("r.two", "blocking")),
+        old_map: _mapping(400),
+    }
+    new = {
+        old_rules: _rules(("r.two", "blocking")),
+        old_map: None,
+        new_rules: _rules(("r.one", "reporting")),
+        new_map: _mapping(4000, '"src/a.py"'),
+    }
+    found = [(w.category, w.path) for w in compute_warnings(old, new)]
+    assert found == [
+        ("exclude_added", new_map),
+        ("check_changed", new_map),
+        ("enforcement_changed", new_rules),
+    ]
+
+
+def test_a_removed_rule_is_still_listed_when_another_one_moves() -> None:
+    a, b = ".intent/rules/a.json", ".intent/rules/b.json"
+    old = {a: _rules(("r.one", "blocking"), ("r.two", "blocking"))}
+    new = {a: None, b: _rules(("r.one", "blocking"))}
+    (warning,) = compute_warnings(old, new)
+    assert (warning.category, warning.path) == ("rule_removed", a)
+    assert "r.two" in warning.message
