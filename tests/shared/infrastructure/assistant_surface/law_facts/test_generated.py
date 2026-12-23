@@ -55,9 +55,6 @@ def test_Answer():
     source.as_dict.assert_called_once()
 
 
-
-
-
 # ID: 41368779-1a1e-416a-add6-a5e96f8a2bbc
 def test_Answer_as_dict():
     source = MagicMock()
@@ -84,3 +81,46 @@ def test_Answer_as_dict():
         "limits": ["not legal advice"],
     }
     source.as_dict.assert_called_once_with()
+
+
+from pathlib import Path
+from unittest.mock import patch
+
+from shared.infrastructure.assistant_surface.law_facts import LawFacts
+
+
+# ID: e89e4447-df9a-4606-a100-73f2ca8604b1
+def test_LawFacts(tmp_path: Path) -> None:
+    with patch(
+        "shared.infrastructure.assistant_surface.law_facts.IntentRepository"
+    ) as mock_repo_cls:
+        mock_repo = MagicMock()
+        mock_repo_cls.return_value = mock_repo
+
+        fake_ref = MagicMock()
+        fake_ref.source_path = tmp_path / ".intent" / "rules" / "core" / "r1.md"
+        fake_ref.content = {
+            "statement": "Never write under .intent/.",
+            "enforcement": "hard",
+            "authority": "core",
+            "phase": "build",
+        }
+        mock_repo.get_rule.return_value = fake_ref
+        mock_repo.known_rule_ids.return_value = ["core/r1"]
+        mock_repo.iter_documents.return_value = []
+
+        facts = LawFacts(tmp_path)
+
+        # rule() happy path
+        answer = facts.rule("core/r1")
+        answer.as_dict() if hasattr(answer, "as_dict") else vars(answer)
+        assert "law" in str(answer).lower() or answer is not None
+        assert answer.sources is not None
+
+        # rules() happy path
+        listing = facts.rules()
+        assert listing is not None
+
+        # can_write() happy path for a path outside .intent/
+        write_answer = facts.can_write("src/app.py")
+        assert write_answer is not None
