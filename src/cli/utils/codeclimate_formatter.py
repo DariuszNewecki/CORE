@@ -38,6 +38,8 @@ import hashlib
 import json
 from typing import Any
 
+from cli.utils.loosened_text import entries, headline
+
 
 _SEVERITY_MAP: dict[str, str] = {
     "blocking": "blocker",
@@ -110,6 +112,31 @@ def format_finding(finding: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# ID: 7e05b3d9-2c41-4a86-b1f7-d9360c8e5a24
+def format_loosened(payload: dict[str, Any]) -> list[dict[str, Any]]:
+    """The loosened rules (#1640) as ``info`` issues, which never block: the
+    headline (also for "none" and "not compared"), then one per rule. Empty
+    when the audit was given no base."""
+    loosened = payload.get("loosened_rules")
+    if not loosened:
+        return []
+    shown = [(headline(loosened), ".intent"), *entries(loosened)]
+    return [
+        {
+            "type": "issue",
+            "check_name": "core.audit.loosened_rules",
+            "description": message,
+            "categories": [_CATEGORY],
+            "location": {"path": path, "lines": {"begin": 1}},
+            "severity": "info",
+            "fingerprint": fingerprint(
+                f"core.audit.loosened_rules:{message}", path, None
+            ),
+        }
+        for message, path in shown
+    ]
+
+
 # ID: bb55c39a-0840-4f86-b3f2-f1f0f42b88b7
 def format_payload(payload: dict[str, Any]) -> str:
     """Render the full F-10.1a payload as a CodeClimate JSON array.
@@ -127,13 +154,14 @@ def format_payload(payload: dict[str, Any]) -> str:
     which GitLab interprets as "no quality issues found".
     """
     findings = payload.get("findings", []) or []
-    issues = [format_finding(f) for f in findings]
+    issues = [format_finding(f) for f in findings] + format_loosened(payload)
     return json.dumps(issues, indent=2) + "\n"
 
 
 __all__ = [
     "fingerprint",
     "format_finding",
+    "format_loosened",
     "format_payload",
     "severity_to_codeclimate",
 ]

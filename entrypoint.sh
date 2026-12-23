@@ -24,6 +24,10 @@
 # FAIL, never relabelled PASS. The requested --format is rendered from the
 # same JSON afterwards (github-annotations via the runtime's own formatter).
 #
+# On a pull request the Action also passes the base commit (--base): the audit
+# lists every rule the change loosens, as warnings and in the job summary
+# (#1640). That list is information; nothing below derives a verdict from it.
+#
 # Verdict -> exit mapping (exit codes per cli/utils/exit_codes.py):
 #   PASS      -> 0   (requires the CLI to have exited 0; otherwise ERROR/64)
 #   DEGRADED  -> CLI exit, forced non-zero (1)  compliance unknown (rule not
@@ -45,6 +49,66 @@ trust_workspace() {
   export GIT_CONFIG_COUNT=1
   export GIT_CONFIG_KEY_0=safe.directory
   export GIT_CONFIG_VALUE_0="$1"
+}
+
+# base_commit
+# On a pull request, prints the commit its rules are compared with (#1640);
+# prints nothing on any other event. actions/checkout checks out GitHub's test
+# merge, whose first parent is exactly the base it was merged with; a checkout
+# of one commit does not hold that parent, but the merge names it. Any other
+# checkout uses the base commit GitHub put in the event, or, where the history
+# is there, the point the branch left it (a rule tightened on the base since
+# then is not something this change loosened).
+base_commit() {
+  [ -n "${GITHUB_BASE_REF:-}" ] || return 0
+  local head parent base fork
+  head="$(git rev-parse --verify --quiet HEAD)"
+  if [ "$head" = "${GITHUB_SHA:-}" ] && [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ]; then
+    parent="$(git cat-file commit HEAD 2>/dev/null \
+      | awk '/^$/ {exit} $1 == "parent" {n++; if (n == 1) first = $2} END {if (n > 1) print first}')"
+    if [ -n "$parent" ]; then echo "$parent"; return 0; fi
+  fi
+  base="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["pull_request"]["base"]["sha"])' \
+    "${GITHUB_EVENT_PATH:-}" 2>/dev/null)"
+  if [ -z "$base" ]; then echo "origin/$GITHUB_BASE_REF"; return 0; fi
+  fork="$(git merge-base "$base" HEAD 2>/dev/null)"
+  echo "${fork:-$base}"
+}
+
+# fetch_base <commit> <dir>
+# Makes a commit the checkout does not hold readable, without touching the
+# checkout: it is fetched alone into a repository of its own in <dir>, which
+# git then reads as extra object storage. Uses the address and the credential
+# actions/checkout left for this repository; the credential goes through the
+# environment of that one git call and is not printed or stored. When it fails
+# (no credential left, no network), the audit says "not compared" and why.
+fetch_base() {
+  git cat-file -e "$1^{commit}" 2>/dev/null && return 0
+  local url header
+  url="$(git remote get-url origin 2>/dev/null)" || return 0
+  header="$(git config --get-urlmatch http.extraheader "$url" 2>/dev/null)"
+  git init -q --bare "$2" 2>/dev/null || return 0
+  if GIT_TERMINAL_PROMPT=0 GIT_CONFIG_COUNT=1 \
+    GIT_CONFIG_KEY_0=http.extraHeader GIT_CONFIG_VALUE_0="$header" \
+    timeout 120 git -C "$2" fetch -q --depth=1 --no-tags "$url" "$1" >/dev/null 2>&1; then
+    export GIT_ALTERNATE_OBJECT_DIRECTORIES="$2/objects"
+  fi
+}
+
+# supports_base
+# Whether the installed core-runtime knows --base (the action's files can be
+# newer than the release its Dockerfile installs). An unknown option would end
+# the audit with an error, so it is never passed to one that does not.
+supports_base() {
+  python3 -c 'import importlib.util, sys; sys.exit(importlib.util.find_spec("body.governance.law_custody.loosened_rules") is None)' 2>/dev/null
+}
+
+# write_summary <result.json>
+# The loosened rules in the job summary; nothing when the audit had no base.
+write_summary() {
+  [ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 0
+  python3 -c 'import json, sys; from cli.utils.loosened_text import loosened_markdown; sys.stdout.write(loosened_markdown(json.load(open(sys.argv[1], encoding="utf-8"))))' "$1" \
+    >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
 }
 
 # resolve_verdict <result.json> <raw_exit>
@@ -128,14 +192,29 @@ if [ "${GITHUB_ACTIONS:-}" = "true" ]; then
     exit 2
   fi
 
+  BASE_ARGS=()
+  BASE="$(base_commit)"
+  if [ -n "$BASE" ]; then
+    if supports_base; then
+      fetch_base "$BASE" "$(mktemp -d)"
+      BASE_ARGS=("--base=$BASE")
+    else
+      echo "::warning title=Loosened rules::Loosened rules: not compared: the installed core-runtime cannot compare them"
+    fi
+  fi
+
   core-admin code audit \
     --offline \
     --format=json \
-    --severity="$SEVERITY" > "$RESULT"
+    --severity="$SEVERITY" \
+    "${BASE_ARGS[@]}" > "$RESULT"
   RAW_EXIT=$?
 
   read -r VERDICT EXIT_CODE SKIPPED_BLOCKING <<< "$(resolve_verdict "$RESULT" "$RAW_EXIT")"
   render_output "$RESULT" "$FORMAT" "$SEVERITY"
+  if [ "${#BASE_ARGS[@]}" -gt 0 ]; then
+    write_summary "$RESULT"
+  fi
 
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
     echo "verdict=$VERDICT" >> "$GITHUB_OUTPUT"

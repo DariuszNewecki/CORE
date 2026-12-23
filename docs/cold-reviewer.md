@@ -84,6 +84,20 @@ The action emits one output:
 
 - `verdict` — `PASS` (no findings at severity, every blocking rule evaluated, and the `.intent/` evaluated is the committed law), `DEGRADED` (compliance is unknown, not passed — a *blocking* rule could not be evaluated offline or crashed, a rule that requires an enforcement mapping has none, or the `.intent/` evaluated differs from the committed law, and no rule proved a violation; exit 1), `FAIL` (a blocking finding a rule proved, even when another rule could not run), or `ERROR` (internal failure, or the audit produced no recognisable verdict). The verdict is derived from the audit's JSON result, never from the exit code alone. These meanings are the same for every repository: they come from the CORE package, and your `.intent/` can make them stricter but not weaker (ADR-005 Amendment 2026-10-06).
 
+### Rules a pull request loosens
+
+On a pull request the action also compares `.intent/` with the base branch and lists every rule the change loosens, each as a warning on the file that does it and all of them in the job summary:
+
+- a rule removed, or lowered (blocking to reporting);
+- an exclusion added, or the files a rule covers narrowed;
+- an enforcement mapping removed;
+- a check changed, such as a length limit raised from 400 to 4000. The comparison cannot tell which way a check moved, so it is listed as "may narrow what it finds";
+- a symbol added to the dead-code baseline, or its end date moved later.
+
+A rule moved to another file is not listed, unless it is loosened on the way. The list never changes the verdict or the exit code: a person decides. It says "none" when nothing was loosened, and "not compared", with the reason, when the base commit could not be read. The default `actions/checkout` is enough; the action fetches the one commit it needs with the credential the checkout left. With `persist-credentials: false` on a private repository, set `fetch-depth: 0`.
+
+Outside the action: `core-admin code audit --offline --base main`.
+
 ---
 
 ## Ref stability
@@ -137,7 +151,12 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   (ADR-171). This is by design.
 - **The audit does not judge the law.** It judges code against the law; a
   change that weakens a rule (blocking to reporting, a new exclusion) is not
-  an audit finding and no CI check fails on it. `core-admin law apply` computes
+  an audit finding and no CI check fails on it. On a pull request the action
+  lists the rules the change loosens (above), and `code audit --offline --base`
+  does the same anywhere; that is information, and the pull request can still
+  be merged. The list covers rules, enforcement mappings and the dead-code
+  baseline, not other files under `.intent/`, and not a later end date on an
+  existing governed exclusion. `core-admin law apply` computes
   such changes and marks a lowered enforcement level as WEAKENING (ADR-170),
   but only one route uses it to stop a change. Law proposed through
   `law apply` needs the governor's typed approval. Law that arrives through a

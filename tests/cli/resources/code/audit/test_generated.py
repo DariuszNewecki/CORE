@@ -70,6 +70,7 @@ async def test_audit_command():
             force_llm=False,
             offline=False,
             target=None,
+            base=None,
             output_format="text",
         )
 

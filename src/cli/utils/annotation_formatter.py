@@ -38,6 +38,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from cli.utils.loosened_text import entries, headline
+
 
 _SEVERITY_TO_CHANNEL: dict[str, str] = {
     "blocking": "error",
@@ -130,6 +132,32 @@ def format_skipped_rule(skipped: dict[str, str]) -> str:
     return f"::notice title=Rule skipped: {rule_id}::{reason}"
 
 
+def _escape(text: str, *, prop: bool = False) -> str:
+    """GitHub's escaping for a message, or for a property (``file=``)."""
+    text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return text.replace(":", "%3A").replace(",", "%2C") if prop else text
+
+
+# ID: c19e7a42-65d8-4b03-9f7c-20b8d4e1f6a5
+def format_loosened(payload: dict[str, Any]) -> str:
+    """The rules this change loosens (#1640): a warning per rule on the file
+    that loosens it; a notice for "none"; a warning when they could not be
+    compared. Never the error channel: the list does not decide a merge.
+    Empty when the audit was given no base."""
+    loosened = payload.get("loosened_rules")
+    if not loosened:
+        return ""
+    compared, found = loosened.get("compared"), entries(loosened)
+    channel = "notice" if compared else "warning"
+    lines = [f"::{channel} title=Loosened rules::{_escape(headline(loosened))}"]
+    lines += [
+        f"::warning file={_escape(path, prop=True)},line=1,"
+        f"title=Rule loosened::{_escape(message)}"
+        for message, path in found
+    ]
+    return "\n".join(lines) + "\n"
+
+
 # ID: 2bc4a2c5-b119-40d1-88b4-27ee32978c5d
 def format_payload(payload: dict[str, Any]) -> str:
     """Render the full F-10.1a payload as GH workflow-command lines.
@@ -139,12 +167,11 @@ def format_payload(payload: dict[str, Any]) -> str:
     stdout from the CLI's --format=github-annotations path.
 
     Output order:
-    1. One line per finding (file/line/severity/message)
-    2. One line per skipped rule (workflow-log notice, no file/line)
-    3. One summary line on stderr-style notice (verdict + counts)
-
-    The summary appears last so a downstream consumer that truncates at
-    the first annotation still sees per-finding lines first.
+    1. The loosened rules, when a base was given (#1640). GitHub shows only
+       the first ten warnings of a step, so they come before the findings.
+    2. One line per finding (file/line/severity/message)
+    3. One line per skipped rule (workflow-log notice, no file/line)
+    4. One summary line on stderr-style notice (verdict + counts)
     """
     lines: list[str] = []
     findings = payload.get("findings", []) or []
@@ -168,11 +195,12 @@ def format_payload(payload: dict[str, Any]) -> str:
     )
     lines.append(f"::notice title=CORE audit summary::{summary}")
 
-    return "\n".join(lines) + "\n"
+    return format_loosened(payload) + "\n".join(lines) + "\n"
 
 
 __all__ = [
     "format_finding",
+    "format_loosened",
     "format_payload",
     "format_skipped_rule",
     "severity_to_channel",
