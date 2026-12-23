@@ -52,9 +52,6 @@ def test_RedactionReport_add():
     assert report.applied == [event]
 
 
-
-
-
 # ID: f04ea56c-7a39-4841-a2a7-e954d19ef9eb
 def test_RedactionReport_touched_sensitive():
     report = RedactionReport()
@@ -64,3 +61,47 @@ def test_RedactionReport_touched_sensitive():
     clean_report = RedactionReport()
     clean_report.applied = [MagicMock(kind="content_allowed")]
     assert clean_report.touched_sensitive is False
+
+
+from shared.infrastructure.context.redactor import redact_packet
+
+
+# ID: 55c2b766-59f4-418a-8d54-e6f83d10da35
+def test_redact_packet():
+    packet = {
+        "header": {"id": "pkt-1"},
+        "evidence": [
+            {"path": "src/app.py", "snippet": "print('hello')"},
+            {"path": ".env", "snippet": "SECRET_KEY=abc"},
+            {"path": "config/settings.json", "snippet": "{}"},
+        ],
+    }
+
+    result, report = redact_packet(packet, policy=None)
+
+    # Forbidden path (.env) removed; safe paths kept.
+    kept_paths = [item["path"] for item in result["evidence"]]
+    assert kept_paths == ["src/app.py", "config/settings.json"]
+
+    # Original packet is not mutated (deep copy).
+    assert len(packet["evidence"]) == 3
+
+    # Provenance records the applied redaction.
+    provenance = result["provenance"]
+    assert provenance["redactions_applied"] == [
+        {
+            "kind": "path_removed",
+            "path": ".env",
+            "reason": "forbidden_path",
+            "detail": provenance["redactions_applied"][0]["detail"],
+        }
+    ]
+    assert provenance["sensitive_content_touched"] is True
+
+    # Header privacy flag set since sensitive content was touched.
+    assert result["header"]["privacy"] == "local_only"
+    assert result["header"]["id"] == "pkt-1"
+
+    # Report exposes applied events.
+    assert len(report.applied) == 1
+    assert report.touched_sensitive is True
