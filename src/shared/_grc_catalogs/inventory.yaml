@@ -1,4 +1,4 @@
-# grc-catalogs/inventory.yaml
+# src/shared/_grc_catalogs/inventory.yaml
 #
 # The GRC framework registry (ADR-116 D7). One public manifest declaring every
 # framework CORE catalogs: its tier, the approved retrieval sources
@@ -16,7 +16,7 @@
 # itself a fetch.
 #
 # `internal_use_licence` (ADR-116 D9, copyrighted frameworks only): the gate on
-# CORE's INTERNAL audit corpus (grc-catalogs/internal/ — source full text +
+# CORE's INTERNAL audit corpus (var/grc-internal/ — source full text +
 # vectors CORE holds to reason against documents; ships to NO tier). Holding a
 # copyrighted source's full text there needs a commercial/internal-use licence
 # from the rightsholder; `required` means that licence is not yet held. ABSENT on

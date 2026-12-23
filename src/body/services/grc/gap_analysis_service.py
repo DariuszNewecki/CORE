@@ -178,7 +178,7 @@ def load_catalog(
     its ADR-113 evidence class is the engine's, derived at execution time, not
     declared in the catalog.
 
-    ``catalog_root`` overrides the default ``grc-catalogs/`` root (ADR-121 D3):
+    ``catalog_root`` overrides the shipped GRC catalogs (ADR-121 D3):
     non-GRC domains point at their own catalog tree; ``None`` uses the default.
     """
     from body.services.grc.catalog_resolver import resolve_catalog_path

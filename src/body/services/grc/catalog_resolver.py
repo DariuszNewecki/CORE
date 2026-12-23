@@ -3,14 +3,12 @@
 
 The GRC catalog is licensed law-as-data that CORE *consumes*, not code it
 contains. This module locates catalogs under the corpus root — a tiered,
-read-only data corpus laid out as ``grc-catalogs/<tier>/<framework>/catalog.yaml``
-(ADR-116 D2). Two invariants follow from the ADR and from CORE's enforced path
-rules:
+read-only data corpus laid out as ``<root>/<tier>/<framework>/catalog.yaml``
+(ADR-116 D2). Two invariants follow from the ADR:
 
-- **Path construction routes through PathResolver** (D4): the corpus root is
-  ``PathResolver.grc_catalogs_dir``, never a bare string literal in ``src/``
-  (architecture.path_access.no_hardcoded_runtime_dirs). A deploy-time
-  entitlement mount may override the root via ``catalog_root``.
+- **One default root** (D6): the public corpus shipped as package data in
+  ``shared._grc_catalogs``, the same in a source checkout and an installed
+  wheel. A deploy-time entitlement mount may override it via ``catalog_root``.
 - **Discovery is tier-agnostic** (D2/D3): it globs across tiers, so the tier
   names (``public`` / ``licensed``) are never hardcoded here, and an absent or
   partial ``licensed/`` tier — a public clone, credential-less CI, or a partial
@@ -58,24 +56,21 @@ class CatalogIdCollisionError(RuntimeError):
 def resolve_catalog_root(catalog_root: Path | None = None) -> Path:
     """Resolve the GRC catalog corpus root.
 
-    Defaults to ``PathResolver.grc_catalogs_dir`` when that directory exists,
-    else to the public corpus bundled in the installed wheel (ADR-116 D6,
-    amended 2026-10-03); an explicit ``catalog_root`` (e.g. a deploy-time
-    entitlement mount, ADR-116 D3) overrides both. PathResolver is in shared/
-    and is the governed way for body/ to resolve repo-relative paths without
-    importing Settings (architecture.boundary.settings_access).
+    Defaults to the public corpus shipped as package data (ADR-116 D6, amended
+    2026-10-03); an explicit ``catalog_root`` (e.g. a deploy-time entitlement
+    mount, ADR-116 D3) overrides it. Raises ``FileNotFoundError`` when the
+    installation carries no corpus directory.
     """
     if catalog_root is not None:
         return Path(catalog_root).resolve()
     from shared.infrastructure.bundled_grc_catalogs import bundled_grc_catalogs_dir
-    from shared.infrastructure.intent.intent_repository import get_intent_repository
-    from shared.path_resolver import PathResolver
 
-    repo_root = get_intent_repository().root.parent
-    repo_corpus = PathResolver.from_repo(repo_root).grc_catalogs_dir
-    if repo_corpus.is_dir():
-        return repo_corpus
-    return bundled_grc_catalogs_dir() or repo_corpus
+    bundle = bundled_grc_catalogs_dir()
+    if bundle is None:
+        raise FileNotFoundError(
+            "This CORE installation carries no GRC catalogs (shared._grc_catalogs)."
+        )
+    return bundle
 
 
 # ID: c2d1814a-dc77-4b3a-b066-b5f66b274e28

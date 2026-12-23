@@ -22,7 +22,9 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
+from body.services.grc.catalog_resolver import resolve_catalog_root
 from shared.logger import getLogger
+from shared.path_resolver import PathResolver
 from shared.time import now_iso
 from shared.utils.embedding_utils import _chunk_text
 
@@ -38,7 +40,7 @@ logger = getLogger(__name__)
 _MAX_CHUNK_CHARS = 4096
 _DEFAULT_CHUNK_SIZE = 512
 _DEFAULT_CHUNK_OVERLAP = 50
-_INVENTORY_REL = "grc-catalogs/inventory.yaml"
+_INVENTORY = "inventory.yaml"
 _TEXT_SUFFIXES = {".txt", ".md"}
 
 # Section IDs are dot-separated digit sequences (e.g. "3.1.1", "AC-2").
@@ -57,16 +59,16 @@ def collection_name(framework_id: str) -> str:
 def check_licence_gate(framework_id: str, repo_root: Path) -> dict[str, Any]:
     """Enforce the ingestion-time licence gate (ADR-122 D3/D5).
 
-    Reads ``grc-catalogs/inventory.yaml`` to locate the framework entry.
+    Reads the shipped catalogs' ``inventory.yaml`` to locate the framework entry.
     If ``internal_use_licence: required`` is set AND
-    ``grc-catalogs/internal/<framework_id>/licence.yaml`` is absent, raises
+    ``var/grc-internal/<framework_id>/licence.yaml`` is absent, raises
     ``ValueError`` with a clear operator message. Otherwise returns the entry
     dict (for use in the provenance record written after ingest).
 
     Absent ``internal_use_licence`` field = ungated (public-domain /
     official-*-reusable frameworks may be ingested unconditionally).
     """
-    inventory_path = repo_root / _INVENTORY_REL
+    inventory_path = resolve_catalog_root() / _INVENTORY
     data = yaml.safe_load(inventory_path.read_text(encoding="utf-8")) or {}
     frameworks: dict[str, dict[str, Any]] = {
         f["id"]: f for f in (data.get("frameworks") or []) if "id" in f
@@ -75,19 +77,21 @@ def check_licence_gate(framework_id: str, repo_root: Path) -> dict[str, Any]:
     entry = frameworks.get(framework_id)
     if entry is None:
         raise ValueError(
-            f"Framework '{framework_id}' not found in {_INVENTORY_REL}. "
+            f"Framework '{framework_id}' not found in the GRC catalog {_INVENTORY}. "
             f"Known frameworks: {sorted(frameworks)}"
         )
 
     if entry.get("internal_use_licence") == "required":
         licence_path = (
-            repo_root / "grc-catalogs" / "internal" / framework_id / "licence.yaml"
+            PathResolver.from_repo(repo_root).grc_internal_dir
+            / framework_id
+            / "licence.yaml"
         )
         if not licence_path.exists():
             raise ValueError(
                 f"Framework '{framework_id}' requires an internal-use licence "
                 f"(internal_use_licence: required in inventory.yaml). "
-                f"Place grc-catalogs/internal/{framework_id}/licence.yaml to confirm "
+                f"Place {licence_path.relative_to(repo_root.resolve())} to confirm "
                 f"the licence is held, then re-run ingest."
             )
 
@@ -246,7 +250,9 @@ class InternalCorpusIngester:
         if "internal_use_licence" in inventory_entry:
             provenance["internal_use_licence"] = inventory_entry["internal_use_licence"]
 
-        rel_path = f"grc-catalogs/internal/{framework_id}/licence.yaml"
+        paths = PathResolver.from_repo(self._repo_root)
+        licence_path = paths.grc_internal_dir / framework_id / "licence.yaml"
+        rel_path = licence_path.relative_to(paths.repo_root).as_posix()
         content = yaml.dump(provenance, sort_keys=True, default_flow_style=False)
         FileHandler(str(self._repo_root)).write_runtime_text(rel_path, content)
         logger.info("Wrote provenance to %s", rel_path)

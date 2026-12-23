@@ -1,4 +1,4 @@
-# grc-catalogs/public/gdpr/catalog.yaml
+# src/shared/_grc_catalogs/public/gdpr/catalog.yaml
 #
 # A maintained, regulation-derived GRC requirements catalog (minimal subset).
 # Public tier (ADR-116): GDPR is committed in the public CORE repo. The tier

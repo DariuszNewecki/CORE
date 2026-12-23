@@ -1,4 +1,4 @@
-# grc-catalogs/licensed/cfr_part_11/provenance.yaml
+# src/shared/_grc_catalogs/public/cfr_part_11/provenance.yaml
 #
 # Per-catalog provenance + IP audit trail (ADR-116 D5). Machine-readable so the
 # tier-vs-IP distinction and the "text not reproduced" discipline are a checkable

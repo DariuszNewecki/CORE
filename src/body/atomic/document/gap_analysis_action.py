@@ -67,8 +67,8 @@ async def action_run_gap_analysis(
                        paths resolve from repo root.
         catalog_names: Catalogs to run. None/empty runs all available catalogs
                        at catalog_root (ADR-121 D3).
-        catalog_root:  Override the catalog corpus root. None uses the default
-                       grc-catalogs/ root (backward-compatible for GRC projects).
+        catalog_root:  Override the catalog corpus root. None uses the
+                       public GRC catalogs that ship with CORE.
         write:         When True, write a YAML report to
                        var/reports/corpus/<slug>_<catalog>_<ts>.yaml.
                        The corpus itself is never modified regardless of this flag.

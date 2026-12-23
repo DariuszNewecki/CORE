@@ -55,9 +55,10 @@ ITAM
 # GRC licensed catalog tier (ADR-116) — the proprietary moat. Populated out of
 # band from a private repo (clone/mount), never committed to this public
 # repo. Gitignored so neither a manual add nor the autonomous daemon can scoop
-# licensed bytes into a public commit. The public tier IS versioned here.
+# licensed bytes into a public commit. The public tier IS versioned, in
+# src/shared/_grc_catalogs/public/.
 # -----------------------------------------------------------------------------
-grc-catalogs/licensed/
+src/shared/_grc_catalogs/licensed/
 
 # -----------------------------------------------------------------------------
 # GRC internal audit corpus — CORE's licence-gated reasoning substrate: source
@@ -67,8 +68,11 @@ grc-catalogs/licensed/
 # not licensed-customers. Gitignored so these bytes never enter any committed
 # repo, manually or via the autonomous daemon. (ADR-116 D9 — internal-corpus
 # boundary, licence-gated; populate only under a satisfied internal_use_licence.)
+# It lives in var/grc-internal/, which the var/* rule below already ignores. The
+# lines here keep it out of the package and out of the folder used until 3.4.2.
 # -----------------------------------------------------------------------------
-grc-catalogs/internal/
+src/shared/_grc_catalogs/internal/
+/grc-catalogs/
 
 # -----------------------------------------------------------------------------
 # Exploratory CORE-NG candidate spec — not binding for current CORE

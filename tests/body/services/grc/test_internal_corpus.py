@@ -14,6 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import yaml
 
+from body.services.grc import internal_corpus
 from body.services.grc.internal_corpus import (
     InternalCorpusIngester,
     InternalCorpusSearcher,
@@ -27,9 +28,7 @@ from body.services.grc.internal_corpus import (
 # ---------------------------------------------------------------------------
 
 
-def _write_inventory(
-    tmp_path: Path, extra_frameworks: list[dict] | None = None
-) -> Path:
+def _write_inventory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """Write a minimal inventory.yaml with nist_800_171 (ungated) and iso_27001 (gated)."""
     frameworks = [
         {
@@ -46,11 +45,12 @@ def _write_inventory(
             "internal_use_licence": "required",
         },
     ]
-    if extra_frameworks:
-        frameworks.extend(extra_frameworks)
-    inventory = tmp_path / "grc-catalogs" / "inventory.yaml"
+    inventory = tmp_path / "catalogs" / "inventory.yaml"
     inventory.parent.mkdir(parents=True)
     inventory.write_text(yaml.dump({"frameworks": frameworks}), encoding="utf-8")
+    monkeypatch.setattr(
+        internal_corpus, "resolve_catalog_root", lambda: inventory.parent
+    )
     return inventory
 
 
@@ -69,25 +69,31 @@ def test_collection_name() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_licence_gate_ungated_framework_passes(tmp_path: Path) -> None:
+def test_licence_gate_ungated_framework_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """nist_800_171 has no internal_use_licence → gate passes unconditionally."""
-    _write_inventory(tmp_path)
+    _write_inventory(tmp_path, monkeypatch)
     entry = check_licence_gate("nist_800_171", tmp_path)
     assert entry["id"] == "nist_800_171"
     assert "internal_use_licence" not in entry
 
 
-def test_licence_gate_gated_without_licence_yaml_raises(tmp_path: Path) -> None:
+def test_licence_gate_gated_without_licence_yaml_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """iso_27001 has internal_use_licence: required; no licence.yaml → ValueError."""
-    _write_inventory(tmp_path)
+    _write_inventory(tmp_path, monkeypatch)
     with pytest.raises(ValueError, match="internal-use licence"):
         check_licence_gate("iso_27001", tmp_path)
 
 
-def test_licence_gate_gated_with_licence_yaml_passes(tmp_path: Path) -> None:
+def test_licence_gate_gated_with_licence_yaml_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """iso_27001 with a pre-existing licence.yaml → gate passes, entry returned."""
-    _write_inventory(tmp_path)
-    licence_path = tmp_path / "grc-catalogs" / "internal" / "iso_27001" / "licence.yaml"
+    _write_inventory(tmp_path, monkeypatch)
+    licence_path = tmp_path / "var" / "grc-internal" / "iso_27001" / "licence.yaml"
     licence_path.parent.mkdir(parents=True)
     licence_path.write_text("attested: true\n", encoding="utf-8")
 
@@ -96,8 +102,10 @@ def test_licence_gate_gated_with_licence_yaml_passes(tmp_path: Path) -> None:
     assert entry["internal_use_licence"] == "required"
 
 
-def test_licence_gate_unknown_framework_raises(tmp_path: Path) -> None:
-    _write_inventory(tmp_path)
+def test_licence_gate_unknown_framework_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _write_inventory(tmp_path, monkeypatch)
     with pytest.raises(ValueError, match="not found"):
         check_licence_gate("unknown_fw", tmp_path)
 
@@ -136,8 +144,9 @@ async def test_provenance_names_the_model_that_served_the_embeddings(
     with patch("body.infrastructure.storage.file_handler.FileHandler") as file_handler:
         await ingester.ingest("iso_27001", text_dir, {"title": "ISO"})
 
-    _path, content = file_handler.return_value.write_runtime_text.call_args.args
+    path, content = file_handler.return_value.write_runtime_text.call_args.args
     assert yaml.safe_load(content)["embedding_model"] == "served-embed"
+    assert path == "var/grc-internal/iso_27001/licence.yaml"
 
 
 def test_chunk_sections_small_file_is_one_chunk(tmp_path: Path) -> None:

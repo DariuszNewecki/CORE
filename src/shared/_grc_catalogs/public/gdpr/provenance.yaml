@@ -1,4 +1,4 @@
-# grc-catalogs/licensed/gdpr/provenance.yaml
+# src/shared/_grc_catalogs/public/gdpr/provenance.yaml
 #
 # Per-catalog provenance + IP audit trail (ADR-116 D5). Machine-readable so the
 # tier-vs-IP distinction and the "text not reproduced" discipline are a checkable

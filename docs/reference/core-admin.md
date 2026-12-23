@@ -1168,7 +1168,7 @@ individual documents is not a gap — only corpus-level non-coverage is.
 | Argument / option | Default | Description |
 |---|---|---|
 | `CORPUS` | required | Folder of documents to analyse (the customer's documentation stack). |
-| `--catalog`, `-c` | `nist_800_171` | Requirements catalog to check against (a framework under grc-catalogs/). |
+| `--catalog`, `-c` | `nist_800_171` | Requirements catalog to check against (a framework id, e.g. cfr_part_11). |
 | `--assume-applicable`, `-y` | off | Skip the applicability confirm step — score even if the framework reads as out of domain for this corpus. |
 
 ### `core-admin grc ingest` {#grc-ingest}
@@ -1180,7 +1180,7 @@ core-admin grc ingest FRAMEWORK_ID [OPTIONS]
 Ingest a GRC framework's internal corpus into Qdrant.
 
 Enforces the licence gate: copyrighted frameworks require a
-grc-catalogs/internal/&lt;framework_id>/licence.yaml before ingestion.
+var/grc-internal/&lt;framework_id>/licence.yaml before ingestion.
 Public-domain and official-EU-law-reusable frameworks are ungated.
 
 Drops the existing collection and rebuilds from text/ on every run
@@ -1190,7 +1190,7 @@ Writes a provenance record (licence.yaml) on completion.
 | Argument / option | Default | Description |
 |---|---|---|
 | `FRAMEWORK_ID` | required | Framework identifier from inventory.yaml (e.g. nist_800_171, gdpr). |
-| `--text-dir` |  | Directory of section text files to ingest. Defaults to grc-catalogs/internal/&lt;framework_id>/text/. |
+| `--text-dir` |  | Directory of section text files to ingest. Defaults to var/grc-internal/&lt;framework_id>/text/. |
 | `--write` | off | Perform the ingestion (default: dry-run shows what would be ingested). |
 
 ---

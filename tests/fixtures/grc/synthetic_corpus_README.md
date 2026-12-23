@@ -21,7 +21,7 @@ Verified empirically with no LLM wired: `doc_finalized` → proven gap (anchored
 
 These documents are **entirely synthetic**: written directly from the
 `nist_800_171` catalog's own requirement statements
-(`grc-catalogs/public/nist_800_171/catalog.yaml`), not derived from, modeled
+(`src/shared/_grc_catalogs/public/nist_800_171/catalog.yaml`), not derived from, modeled
 on, or containing any excerpt of a real organization's governance material.
 They carry no lineage to any third-party or employer document. Any
 resemblance to a real policy's structure (owner line, review cadence,

@@ -1,4 +1,4 @@
-# grc-catalogs/public/nist_800_171/catalog.yaml
+# src/shared/_grc_catalogs/public/nist_800_171/catalog.yaml
 #
 # A maintained, regulation-derived GRC requirements catalog (minimal subset).
 # Public tier (ADR-116): NIST publications are U.S. Government works, public

@@ -4,15 +4,9 @@
 
 ADR-116 D6 (amended 2026-10-03): the public GRC catalogs are part of the open
 product and ship in the ``core-runtime`` wheel; licensed and internal catalogs
-never do. The wheel carries them as package data under
-``shared._grc_catalogs`` -- a mirror of the repository's ``grc-catalogs/``
-public tier and its ``inventory.yaml``. This module is the only place that
-names that package.
-
-Precedence is **repository first, bundle second**, as for packs (ADR-149) and
-prompts (#909): a repository with a ``grc-catalogs/`` corpus (a CORE source
-checkout, or a deployment with an entitlement mount there) reads its own; a
-``pip install core-runtime`` user reads the bundle. The bundle is read-only.
+never do. They live once, as package data under ``shared._grc_catalogs``, which
+a source checkout and an installed wheel read alike. This module is the only
+place that names that package. The corpus is read-only.
 
 Pure functions; no settings import, so this is usable before bootstrap.
 """

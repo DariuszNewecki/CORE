@@ -4,7 +4,7 @@ DocumentCorpusSensor — domain-agnostic governed document corpus sensor (ADR-12
 
 Reads a document corpus against one or more requirements catalogs and posts
 gap findings to the blackboard. Domain is expressed through catalog selection:
-a GRC project configures catalog_names pointing at grc-catalogs/; any other
+a GRC project configures catalog_names from the shipped GRC catalogs; any other
 domain supplies its own catalog_root. The sensor is domain-agnostic; only the
 catalog content is domain-specific.
 
@@ -54,7 +54,7 @@ class DocumentCorpusSensor(Worker):
 
     Configuration is project-authored in the top-level config block (ADR-121 D3):
     - corpus_root: path to the document library (required; sensor no-ops without it)
-    - catalog_root: override the catalog corpus root (default: grc-catalogs/)
+    - catalog_root: override the catalog corpus root (default: the shipped GRC catalogs)
     - catalog_names: list of catalog names to run (default: all available at root)
 
     One ``document_corpus::requirement::<requirement_id>`` finding per gap-status
@@ -109,7 +109,7 @@ class DocumentCorpusSensor(Worker):
         if not active_catalogs:
             logger.warning(
                 "DocumentCorpusSensor: no catalogs available at %s; skipping scan.",
-                catalog_root or "grc-catalogs/ (default)",
+                catalog_root or "the shipped GRC catalogs (default)",
             )
             return
 
@@ -173,7 +173,7 @@ class DocumentCorpusSensor(Worker):
 
     # ID: d89c0f41-09e1-4e7d-ab65-1c4cf4798685
     def _resolve_catalog_root(self, catalog_root_str: str) -> Path | None:
-        """Return explicit catalog_root or None (triggers default grc-catalogs/)."""
+        """Return explicit catalog_root or None (the shipped GRC catalogs)."""
         if not catalog_root_str:
             return None
         return Path(catalog_root_str)

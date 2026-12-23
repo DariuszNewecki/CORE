@@ -6,13 +6,13 @@ collection (``grc-internal-{framework_id}``) so the GRC judge can retrieve
 authoritative passages at verdict time (ADR-122 D4 augmentation).
 
 The command enforces the licence gate (ADR-122 D5): frameworks marked
-``internal_use_licence: required`` in ``grc-catalogs/inventory.yaml`` require a
-``grc-catalogs/internal/<framework_id>/licence.yaml`` attestation file to confirm
+``internal_use_licence: required`` in the catalogs' ``inventory.yaml`` require a
+``var/grc-internal/<framework_id>/licence.yaml`` attestation file to confirm
 the licence is held. Ungated frameworks (public-domain / official-*-reusable) are
 ingested unconditionally.
 
 Text extraction (PDF → text/) is a separate operator step, out of scope here.
-Populate ``grc-catalogs/internal/<framework_id>/text/`` first, then run this command.
+Populate ``var/grc-internal/<framework_id>/text/`` first, then run this command.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ async def ingest(
         "--text-dir",
         help=(
             "Directory of section text files to ingest. "
-            "Defaults to grc-catalogs/internal/<framework_id>/text/."
+            "Defaults to var/grc-internal/<framework_id>/text/."
         ),
     ),
     write: bool = typer.Option(
@@ -56,7 +56,7 @@ async def ingest(
     """Ingest a GRC framework's internal corpus into Qdrant.
 
     Enforces the licence gate: copyrighted frameworks require a
-    grc-catalogs/internal/<framework_id>/licence.yaml before ingestion.
+    var/grc-internal/<framework_id>/licence.yaml before ingestion.
     Public-domain and official-EU-law-reusable frameworks are ungated.
 
     Drops the existing collection and rebuilds from text/ on every run
@@ -82,12 +82,12 @@ async def ingest(
 
     # Step 2: Locate text directory
     resolved_text_dir = text_dir or (
-        repo_root / "grc-catalogs" / "internal" / framework_id / "text"
+        settings.paths.grc_internal_dir / framework_id / "text"
     )
     if not resolved_text_dir.is_dir():
         console.print(
             f"[bold red]Text directory not found:[/bold red] {resolved_text_dir}\n"
-            f"Create and populate [bold]grc-catalogs/internal/{framework_id}/text/[/bold] "
+            f"Create and populate [bold]var/grc-internal/{framework_id}/text/[/bold] "
             "with section files (.txt or .md) before ingesting."
         )
         raise typer.Exit(2)
@@ -149,5 +149,5 @@ async def ingest(
         f"[bold]{chunk_count}[/bold] chunk(s) upserted into "
         f"[bold]grc-internal-{framework_id}[/bold] · "
         f"provenance written to "
-        f"[dim]grc-catalogs/internal/{framework_id}/licence.yaml[/dim]"
+        f"[dim]var/grc-internal/{framework_id}/licence.yaml[/dim]"
     )
