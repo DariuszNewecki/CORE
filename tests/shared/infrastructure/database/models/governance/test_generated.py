@@ -29,3 +29,35 @@ def test_AuditRun():
     assert default_fn is not None
     generated = default_fn.arg(MagicMock())
     assert isinstance(generated, uuid.UUID)
+
+
+
+
+# ID: d761b48d-d12d-46f4-ba43-caf006b85179
+def test_FixRun():
+    from shared.infrastructure.database.models.governance import FixRun
+
+    run = FixRun(
+        kind="apply_patch",
+        fix_id="fix-123",
+        target_files=["src/app.py"],
+        write=True,
+        status="pending",
+        requested_by="user-42",
+    )
+
+    assert run.kind == "apply_patch"
+    assert run.fix_id == "fix-123"
+    assert run.target_files == ["src/app.py"]
+    assert run.write is True
+    assert run.status == "pending"
+    assert run.requested_by == "user-42"
+    assert FixRun.__tablename__ == "fix_runs"
+    assert run.id is None  # default applied on insert
+
+    # Mocked persistence hook (no real DB I/O)
+    session = MagicMock()
+    session.add(run)
+    session.flush()
+    session.add.assert_called_once_with(run)
+    session.flush.assert_called_once()
