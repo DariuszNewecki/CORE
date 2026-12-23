@@ -51,3 +51,33 @@ def test_NormativeMarkerRegister():
     assert register.aspirational_markers == ("SHOULD", "MAY")
     assert register.marker_pattern.search("this MUST pass") is not None
     assert register.marker_pattern.search("nothing here") is None
+
+
+from unittest.mock import patch
+
+
+# ID: 055f922f-5ac0-4126-8d18-d4c1a810f587
+def test_NormativeMarkerRegister_from_yaml(tmp_path):
+    from shared.governance.coherence_harvester import NormativeMarkerRegister
+
+    yaml_file = tmp_path / "markers.yaml"
+    yaml_file.write_text("markers: []\n", encoding="utf-8")
+
+    sentinel = MagicMock(name="register_instance")
+
+    with (
+        patch.object(
+            NormativeMarkerRegister,
+            "_from_data",
+            return_value=sentinel,
+        ) as mock_from_data,
+        patch(
+            "shared.governance.coherence_harvester.yaml.safe_load",
+            return_value={"markers": []},
+        ) as mock_safe_load,
+    ):
+        result = NormativeMarkerRegister.from_yaml(yaml_file)
+
+    assert result is sentinel
+    mock_safe_load.assert_called_once_with("markers: []\n")
+    mock_from_data.assert_called_once_with({"markers": []}, source=str(yaml_file))
