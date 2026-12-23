@@ -22,3 +22,31 @@ def test_ConfigValidator():
 
     assert result.ok is True
     assert result.errors == []
+
+
+
+
+# ID: 82334247-58ca-4aca-9abf-e4b35cc24c33
+def test_ConfigValidator_validate_env():
+    validator = ConfigValidator()
+
+    class _FakeSettings:
+        pass
+
+    good_values = {
+        "DATABASE_URL": "postgresql+asyncpg://user:pass@host:5432/db",
+        "QDRANT_URL": "http://localhost:6333",
+        "CORE_MASTER_KEY": "A" * 44,
+        "LOG_LEVEL": "INFO",
+    }
+
+    fake_settings = _FakeSettings()
+    for key in validator.SCHEMA:
+        setattr(fake_settings, key, good_values.get(key, "abc123"))
+
+    with patch("shared.infrastructure.config_validator.settings", fake_settings):
+        result = validator.validate_env()
+
+    assert result.ok is True
+    assert result.errors == []
+    assert result.metadata == {"source": ".env"}
