@@ -42,8 +42,6 @@ def test_AgentDecision():
     assert default_decision.id is None or isinstance(default_decision.id, uuid.UUID)
 
 
-
-
 # ID: a2dae476-0339-4745-8bf6-f5dfd76656c9
 def test_AgentMemory():
     from shared.infrastructure.database.models.learning import AgentMemory
@@ -63,3 +61,32 @@ def test_AgentMemory():
     assert memory.relevance_score == 0.75
     assert AgentMemory.__tablename__ == "agent_memory"
     assert AgentMemory.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.learning import Feedback
+
+
+# ID: 974439dd-22f5-49f4-96a3-6594f0e46748
+def test_Feedback():
+    import uuid
+
+    task_id = uuid.uuid4()
+    action_id = uuid.uuid4()
+
+    feedback = Feedback(
+        task_id=task_id,
+        action_id=action_id,
+        feedback_type="correction",
+        message="Please adjust the output",
+        corrective_action="Retry with different params",
+    )
+
+    assert feedback.task_id == task_id
+    assert feedback.action_id == action_id
+    assert feedback.feedback_type == "correction"
+    assert feedback.message == "Please adjust the output"
+    assert feedback.corrective_action == "Retry with different params"
+    assert Feedback.__tablename__ == "feedback"
+    # Column defaults are Python-side callables; verify by name, not identity
+    assert Feedback.id.default.arg.__name__ == "uuid4"
+    assert Feedback.applied.default.arg is False
