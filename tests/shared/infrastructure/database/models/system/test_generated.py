@@ -67,3 +67,27 @@ def test_CliCommand() -> None:
     assert cmd.help_text == "Runs the thing"
     assert CliCommand.__tablename__ == "cli_commands"
     assert CliCommand.__table_args__ == ({"schema": "core"},)
+
+
+
+from shared.infrastructure.database.models.system import ContextPacket
+
+
+# ID: 7e2b9296-1e5f-4dd4-a521-233c61c0e6df
+def test_ContextPacket():
+    packet = ContextPacket(
+        task_id="task-123",
+        task_type="code_review",
+        privacy="internal",
+        packet_hash="a" * 64,
+        path="core/context/task-123.json",
+        builder_version="1.0.0",
+    )
+    assert packet.task_id == "task-123"
+    assert packet.task_type == "code_review"
+    assert packet.privacy == "internal"
+    assert packet.packet_hash == "a" * 64
+    assert packet.path == "core/context/task-123.json"
+    assert packet.builder_version == "1.0.0"
+    assert ContextPacket.__tablename__ == "context_packets"
+    assert ContextPacket.__table_args__ == ({"schema": "core"},)
