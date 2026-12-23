@@ -50,3 +50,29 @@ def test_QdrantService():
     assert service.collection_name == "test_collection"
     assert service.vector_size == 384
     assert service.client is mock_client
+
+
+
+
+# ID: 286cddea-40fd-4928-9faa-d4ff362b312e
+async def test_QdrantService_ensure_collection():
+    from shared.infrastructure.clients.qdrant_client import QdrantService
+
+    mock_client = AsyncMock()
+    collection = MagicMock()
+    collection.name = "test_collection"
+    collections_response = MagicMock()
+    collections_response.collections = [collection]
+    mock_client.get_collections = AsyncMock(return_value=collections_response)
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=768,
+        client=mock_client,
+    )
+
+    await service.ensure_collection()
+
+    mock_client.get_collections.assert_awaited_once()
+    mock_client.recreate_collection.assert_not_awaited()
