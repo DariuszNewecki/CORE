@@ -63,3 +63,41 @@ def test_ComponentResult():
     assert result_with_meta.next_suggested == "next-comp"
     assert result_with_meta.metadata == {"error": "boom"}
     assert result_with_meta.duration_sec == 1.25
+
+
+
+from shared.component_primitive import Component
+
+
+# ID: b11a046d-e28b-4d24-99a6-3b5fd11662d7
+def test_Component():
+    class _ConcreteComponent(Component):
+        """A concrete component for testing."""
+
+        @property
+        # ID: a724a9d9-289f-4275-ba66-2a515e6ecf5b
+        def phase(self):
+            phase_mock = MagicMock()
+            phase_mock.value = "execution"
+            return phase_mock
+
+        # ID: db2d18f4-24d5-4642-9593-40ee3207c9e2
+        async def execute(self, *args, **kwargs):
+            return {"status": "ok"}
+
+    component = _ConcreteComponent()
+
+    # component_id defaults to lowercase class name
+    assert component.component_id == "_concretecomponent"
+
+    # description defaults to first line of docstring
+    assert component.description == "A concrete component for testing."
+
+    # repr uses class name and phase value
+    assert repr(component) == "_ConcreteComponent(phase=execution)"
+
+    # execute returns the concrete result
+    import asyncio
+
+    result = asyncio.run(component.execute())
+    assert result == {"status": "ok"}
