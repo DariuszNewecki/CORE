@@ -42,3 +42,68 @@ def test_AutonomousProposal():
     assert proposal.approval_required is False
     assert proposal.version == 0
     assert proposal.approval_authority is None
+
+
+from shared.infrastructure.database.models.autonomous_proposals import (
+    ProposalConsequence,
+)
+
+
+# ID: 7b1ff4b5-c7a3-4811-9119-05dc8cfdf781
+def test_ProposalConsequence():
+    """Verify the ProposalConsequence ORM model metadata is configured correctly."""
+    assert ProposalConsequence.__tablename__ == "proposal_consequences"
+    assert ProposalConsequence.__table_args__ == ({"schema": "core"},)
+
+    table = ProposalConsequence.__table__
+    assert table.schema == "core"
+    assert "proposal_id" in table.columns
+    assert "recorded_at" in table.columns
+    assert "pre_execution_sha" in table.columns
+    assert "post_execution_sha" in table.columns
+    assert "files_changed" in table.columns
+    assert "findings_resolved" in table.columns
+    assert "authorized_by_rules" in table.columns
+    assert "declared_production" in table.columns
+
+    # proposal_id is the primary key
+    proposal_id_col = table.columns["proposal_id"]
+    assert proposal_id_col.primary_key is True
+
+    # recorded_at and JSONB columns are NOT NULL
+    for col_name in (
+        "recorded_at",
+        "files_changed",
+        "findings_resolved",
+        "authorized_by_rules",
+        "declared_production",
+    ):
+        assert table.columns[col_name].nullable is False
+
+    # nullable SHA columns
+    assert table.columns["pre_execution_sha"].nullable is True
+    assert table.columns["post_execution_sha"].nullable is True
+
+    # JSONB server defaults are empty arrays
+    for col_name in (
+        "files_changed",
+        "findings_resolved",
+        "authorized_by_rules",
+        "declared_production",
+    ):
+        assert table.columns[col_name].server_default is not None
+        assert str(table.columns[col_name].server_default.arg) == "[]"
+
+    # Self-referential constructor allows building an instance without DB I/O
+    instance = ProposalConsequence(
+        proposal_id="prop-123",
+        files_changed=["src/a.py"],
+        findings_resolved=["F-1"],
+        authorized_by_rules=["rule-1"],
+        declared_production=["svc-x"],
+    )
+    assert instance.proposal_id == "prop-123"
+    assert instance.files_changed == ["src/a.py"]
+    assert instance.findings_resolved == ["F-1"]
+    assert instance.authorized_by_rules == ["rule-1"]
+    assert instance.declared_production == ["svc-x"]
