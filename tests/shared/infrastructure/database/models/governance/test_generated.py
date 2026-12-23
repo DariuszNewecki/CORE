@@ -182,3 +182,41 @@ def test_AuditRemediationRun():
         "error",
     ):
         assert col_name in columns
+
+
+
+
+# ID: 0056d4e3-0a1d-436e-bc04-3e4fbcdfcdfb
+def test_CensusRun() -> None:
+    from shared.infrastructure.database.models.governance import CensusRun
+
+    assert CensusRun.__tablename__ == "census_runs"
+
+    table_args = CensusRun.__table_args__
+    if isinstance(table_args, tuple):
+        schema_dict = table_args[0]
+    else:
+        schema_dict = table_args
+    assert schema_dict["schema"] == "core"
+
+    # Construct an instance without touching a real DB engine.
+    run = CensusRun()
+    run.id = "some-uuid"
+    run.snapshot = False
+    run.baseline_name = "baseline-v1"
+    run.status = "pending"
+    run.requested_by = "tester"
+    run.result = {"counts": {"total": 10}}
+    run.error = None
+
+    assert run.id == "some-uuid"
+    assert run.snapshot is False
+    assert run.baseline_name == "baseline-v1"
+    assert run.status == "pending"
+    assert run.requested_by == "tester"
+    assert run.result == {"counts": {"total": 10}}
+    assert run.error is None
+
+    # Verify column defaults configured on the mapped columns.
+    assert CensusRun.__table__.c.status.server_default is not None
+    assert CensusRun.__table__.c.snapshot.server_default is not None
