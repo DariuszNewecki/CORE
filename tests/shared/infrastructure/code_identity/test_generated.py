@@ -96,3 +96,37 @@ def test_read_release_identity():
 
     assert result == f"release:{sha}:{wheel_sha}"
     mock_path.read_text.assert_called_once_with(encoding="utf-8")
+
+
+
+from shared.infrastructure.code_identity import capture_loaded_code_identity
+
+
+# ID: 485b07ad-2b3e-4876-a071-45ce34b26415
+def test_capture_loaded_code_identity(tmp_path: Path) -> None:
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+
+    metadata = tmp_path / "release_metadata.json"
+
+    with (
+        patch(
+            "shared.infrastructure.code_identity.release_metadata_path",
+            return_value=metadata,
+        ),
+        patch(
+            "shared.infrastructure.code_identity.GitService",
+        ) as mock_git_service_cls,
+        patch(
+            "shared.infrastructure.code_identity.compute_code_identity",
+            return_value="abc123identity",
+        ) as mock_compute,
+    ):
+        mock_git = MagicMock()
+        mock_git_service_cls.return_value = mock_git
+
+        result = capture_loaded_code_identity(repo_root)
+
+    assert result == "abc123identity"
+    mock_git_service_cls.assert_called_once_with(repo_root)
+    mock_compute.assert_called_once_with(mock_git)
