@@ -59,6 +59,7 @@ from will.autonomy.proposal_consumer_revival import (
     revive_and_report,
 )
 from will.autonomy.proposal_consumer_upkeep import deliver_tests, sync_upstream
+from will.autonomy.test_generation_model import refuse_when_no_model
 
 
 logger = getLogger(__name__)
@@ -394,9 +395,10 @@ class ProposalConsumerWorker(Worker):
         and the oldest first (ProposalRepository.execution_queue).
         Returns minimal dicts: proposal_id, goal, by_governor.
 
-        Once the daily money cap stops test generation (ADR-172), its
-        proposals are left out: they wait for a later day, and as the oldest
-        they would otherwise keep all other automatic work from running.
+        Test-generation proposals that cannot run now are left out: the daily
+        money cap is reached (ADR-172), or no model is configured (#1633).
+        They stay approved, and as the oldest they would otherwise keep all
+        other automatic work from running.
         """
         from body.services.service_registry import service_registry
         from will.autonomy.proposal_repository import ProposalRepository
@@ -409,11 +411,12 @@ class ProposalConsumerWorker(Worker):
                 tests = [p for p in proposals if is_test_generation(p.actions)]
                 if tests:
                     try:
+                        await refuse_when_no_model(session, tests[0].actions)
                         await refuse_when_daily_spend_cap_reached(
                             session, tests[0].actions
                         )
                     except GovernanceInstrumentError as exc:
-                        paused = exc.reason
+                        paused = exc
                         proposals = await repo.execution_queue(
                             _CFG.claim_limit, without_flow=TEST_GEN_FLOW
                         )
@@ -422,8 +425,8 @@ class ProposalConsumerWorker(Worker):
                 "ProposalConsumerWorker: failed to load approved proposals: %s", e
             )
             return []
-        if paused:
-            await _post_spend_cap_reached(self, paused)
+        if paused and paused.instrument == SPEND_CAP_INSTRUMENT:
+            await _post_spend_cap_reached(self, paused.reason)
         return [
             {
                 "proposal_id": p.proposal_id,
@@ -452,7 +455,9 @@ class ProposalConsumerWorker(Worker):
             )
             return False
         return any(
-            p.approval_authority == GOVERNOR and p.proposal_id not in done
+            p.approval_authority == GOVERNOR
+            and p.proposal_id not in done
+            and not is_test_generation(p.actions)  # may be waiting for a model
             for p in approved
         ) or any(
             p.approval_required

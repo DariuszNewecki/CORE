@@ -69,6 +69,9 @@ def _patch_operations(**overrides):  # type: ignore[no-untyped-def]
         "will.workers.test_remediator.worker._load_open_findings": AsyncMock(
             return_value=[_FINDING]
         ),
+        "will.workers.test_remediator.worker._can_generate_tests": AsyncMock(
+            return_value=True
+        ),
         "will.workers.test_remediator.worker._get_active_symbol_proposals": AsyncMock(
             return_value=set()
         ),

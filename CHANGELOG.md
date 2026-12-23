@@ -20,6 +20,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **Without a model, test proposals no longer block other work (#1633):** CORE queued hundreds of tests that could only
+  fail, and repairs waited behind them. It now proposes none until a model is configured; tests already queued wait.
 - **`fix.logging` changes only the call it repairs (#1631):** it rewrote the whole file, which deleted comments and
   gave functions new `# ID:` values, and a print with several arguments became a log call that fails. Comments, IDs and
   formatting now stay, and the log shows the text the print showed. Calls it cannot convert safely are left for a person.

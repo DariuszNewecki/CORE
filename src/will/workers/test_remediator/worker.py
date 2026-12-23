@@ -63,6 +63,7 @@ from shared.logger import getLogger
 from shared.workers.base import Worker
 
 from ._operations import (
+    _can_generate_tests,
     _create_symbol_proposal,
     _delegate_capped_findings,
     _get_active_symbol_proposals,
@@ -121,7 +122,7 @@ class TestRemediatorWorker(Worker):
            a. File-level circuit breaker: abandon immediately if inherited count >= cap_n
            b. Call TestGapEvaluator → GapReport (AST-only, no LLM)
            c. If no gaps: report test.coverage.complete, release findings
-           d. For each untested symbol:
+           d. For each untested symbol, when a model is configured (#1633):
               - Dedup skip if active flow.build_test_for_symbol proposal exists
               - Per-symbol circuit breaker: skip if recent symbol failures >= cap_n
               - Create flow.build_test_for_symbol proposal
@@ -183,6 +184,11 @@ class TestRemediatorWorker(Worker):
             by_source.setdefault(source_file, []).append(finding)
 
         active_symbol_proposals = await _get_active_symbol_proposals()
+        # #1633: without a model every proposal would fail at once. The
+        # findings stay open and are picked up once a model is configured.
+        can_generate = await _can_generate_tests()
+        if not can_generate:
+            logger.info("TestRemediatorWorker: no model configured; no tests proposed")
         # Tests waiting on CORE's delivery branch count as coverage: they
         # are not on HEAD until their pull request merges.
         evaluator = TestGapEvaluator(
@@ -196,6 +202,7 @@ class TestRemediatorWorker(Worker):
         entries_returned_for_reaudit: int = 0
         proposals_skipped_cap: int = 0
         symbols_skipped_dedup: int = 0
+        symbols_waiting_for_model: int = 0
 
         for source_file, findings in by_source.items():
             entry_ids = [f["id"] for f in findings]
@@ -326,6 +333,10 @@ class TestRemediatorWorker(Worker):
             capped_symbols: list[dict[str, Any]] = []
             autonomous_work_left = False
             for gap in gaps:
+                if not can_generate:
+                    autonomous_work_left = True
+                    symbols_waiting_for_model += 1
+                    continue
                 symbol_name = gap["name"]
                 symbol_kind = gap["kind"]
                 signature = gap["signature"]
@@ -459,6 +470,7 @@ class TestRemediatorWorker(Worker):
                 "source_files_complete": len(source_files_skipped),
                 "proposals_skipped_cap": proposals_skipped_cap,
                 "symbols_skipped_dedup": symbols_skipped_dedup,
+                "symbols_waiting_for_model": symbols_waiting_for_model,
                 "entries_deferred": entries_deferred,
                 "entries_released": entries_released,
                 "entries_returned_for_reaudit": entries_returned_for_reaudit,

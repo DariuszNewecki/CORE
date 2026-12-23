@@ -58,6 +58,10 @@ async def test_TestRemediatorWorker_run():
             ),
         ),
         patch(
+            "will.workers.test_remediator.worker._can_generate_tests",
+            new=AsyncMock(return_value=True),
+        ),
+        patch(
             "will.workers.test_remediator.worker._get_active_symbol_proposals",
             new=AsyncMock(return_value=set()),
         ),
@@ -122,6 +126,10 @@ def test_TestRemediatorWorker() -> None:
             "will.workers.test_remediator.worker._load_open_findings",
             AsyncMock(return_value=[]),
         ) as mock_load_findings,
+        patch(
+            "will.workers.test_remediator.worker._can_generate_tests",
+            new=AsyncMock(return_value=True),
+        ),
         patch(
             "will.workers.test_remediator.worker._get_active_symbol_proposals",
             AsyncMock(return_value={}),

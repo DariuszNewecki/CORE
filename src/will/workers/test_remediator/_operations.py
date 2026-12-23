@@ -252,6 +252,26 @@ async def _return_for_reaudit(entry_ids: list[str]) -> int:
         return 0
 
 
+async def _can_generate_tests() -> bool:
+    """Whether a model is configured to write tests (#1633).
+
+    Fail closed: when it cannot be read, nothing is proposed this cycle.
+    """
+    from body.services.service_registry import service_registry
+    from will.autonomy.test_generation_model import has_test_generation_model
+
+    try:
+        async with service_registry.session() as session:
+            return await has_test_generation_model(session)
+    except Exception as e:
+        logger.warning(
+            "TestRemediatorWorker: could not read the model configuration (%s); "
+            "no tests proposed this cycle",
+            e,
+        )
+        return False
+
+
 async def _get_active_symbol_proposals() -> set[tuple[str, str]]:
     """
     Return (source_file, symbol_name) pairs currently in flight for
