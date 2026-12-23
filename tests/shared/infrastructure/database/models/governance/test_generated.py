@@ -184,8 +184,6 @@ def test_AuditRemediationRun():
         assert col_name in columns
 
 
-
-
 # ID: 0056d4e3-0a1d-436e-bc04-3e4fbcdfcdfb
 def test_CensusRun() -> None:
     from shared.infrastructure.database.models.governance import CensusRun
@@ -220,3 +218,42 @@ def test_CensusRun() -> None:
     # Verify column defaults configured on the mapped columns.
     assert CensusRun.__table__.c.status.server_default is not None
     assert CensusRun.__table__.c.snapshot.server_default is not None
+
+
+
+from shared.infrastructure.database.models.governance import SyncRun
+
+
+# ID: 891fcf67-ed02-45b8-a8c0-ccfc7a59ec18
+def test_SyncRun():
+    run = SyncRun(
+        sync_type="incremental",
+        write=True,
+        target="core.some_table",
+        status="pending",
+        requested_by="tester@example.com",
+    )
+
+    # Basic attribute assignment / happy path
+    assert run.sync_type == "incremental"
+    assert run.write is True
+    assert run.target == "core.some_table"
+    assert run.status == "pending"
+    assert run.requested_by == "tester@example.com"
+
+    # Table configuration
+    assert SyncRun.__tablename__ == "sync_runs"
+    assert SyncRun.__table_args__ == ({"schema": "core"},)
+
+    # Defaults are defined at the column level (server-side), so the instance
+    # fields remain unset until persisted; verify the columns exist and carry
+    # expected defaults.
+    assert SyncRun.id is not None
+    assert SyncRun.id.default is not None
+    assert SyncRun.status.server_default is not None
+    assert SyncRun.write.server_default is not None
+    assert SyncRun.requested_at.server_default is not None
+
+    # JSONB result column accepts a mapping once assigned
+    run.result = MagicMock()
+    assert run.result is not None
