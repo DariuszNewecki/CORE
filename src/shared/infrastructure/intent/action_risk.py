@@ -51,7 +51,7 @@ _FALLBACK_MAPPING: dict[str, str] = {
     "fix.headers": "safe",
     "fix.ids": "safe",
     "fix.imports": "safe",
-    "fix.logging": "safe",
+    "fix.logging": "moderate",
     "fix.modularity": "moderate",
     "fix.placeholders": "safe",
     "sync.db": "moderate",

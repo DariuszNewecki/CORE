@@ -212,7 +212,7 @@ capabilities:
 
   fix.logging:
     description: Logger-not-presentation fixer — separates logger.* from console.* per .intent/rules/code/purity.json.
-    risk: safe
+    risk: moderate
     artifact_type: [python]
     fs_profile:
       read:

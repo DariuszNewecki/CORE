@@ -50,7 +50,7 @@ actions:
   fix.headers: safe
   fix.ids: safe
   fix.imports: safe
-  fix.logging: safe
+  fix.logging: moderate
   fix.modularity: moderate
   fix.path_resolver: moderate
   fix.placeholders: safe
