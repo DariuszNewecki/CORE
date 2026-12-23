@@ -97,7 +97,7 @@ def _load_remediation_map(path_resolver: PathResolver) -> dict[str, dict[str, An
     if not map_path.exists():
         logger.warning(
             "Remediation map not found: %s — no autonomous proposals will be generated. "
-            "Populate .intent/enforcement/mappings/remediation/auto_remediation.yaml to enable.",
+            "Populate .intent/enforcement/remediation/auto_remediation.yaml to enable.",
             map_path,
         )
         return {}

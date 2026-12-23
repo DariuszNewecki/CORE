@@ -13,7 +13,6 @@ description: >
   what technical abilities the role requires, used as the matching predicate
   against resource provided_capabilities. Model/provider bindings and
   specialization are Resource-layer concerns managed outside this file.
-  Framework authority: .specs/papers/CORE-Cognitive-Role-Capability-Resource-Taxonomy.md.
   ConstitutionalCoherenceAnalyst declared by ADR-067. ADR-090 added
   required_capabilities to all roles and corrected the scope statement.
 

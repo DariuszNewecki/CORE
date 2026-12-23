@@ -11,7 +11,6 @@ description: >
   foreign key that points at it. Model/provider bindings (which model serves a
   role) and operational attributes (required capabilities, concurrency,
   specialization) are resource concerns recorded elsewhere, not declared here.
-  Framework authority: .specs/papers/CORE-Cognitive-Role-Capability-Resource-Taxonomy.md.
   ConstitutionalCoherenceAnalyst declared by ADR-067.
 
 roles:

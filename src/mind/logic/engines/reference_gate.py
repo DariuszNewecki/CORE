@@ -20,8 +20,7 @@ Field-aware by design — only fields whose meaning is "this must exist now":
 - worker declarations' ``implementation.module`` / ``implementation.class``
   → a module under ``src/`` defining that class;
 - ``governance/namespace_manifest.yaml`` classification ``path`` under
-  ``.intent/`` → files (other trees may hold gitignored, machine-local
-  documents such as ``.specs/core-ng/``, whose absence is not residue);
+  ``.intent/`` or ``.specs/`` → files (#1329);
 - ``enforcement/remediation/auto_remediation.yaml`` ACTIVE and DELEGATE
   entries → an ``@register_action`` id under ``src/body/atomic/``
   (``action:``) or an active flow's ``flow_id`` (``flow:``). PENDING
@@ -258,7 +257,7 @@ def _namespace_manifest_paths(
         for entry in doc.get("classifications") or []
         if isinstance(entry, dict)
         and isinstance(entry.get("path"), str)
-        and entry["path"].startswith(".intent/")
+        and entry["path"].startswith((".intent/", ".specs/"))
         and not law_path(repo_root, entry["path"]).exists()
     ]
 
