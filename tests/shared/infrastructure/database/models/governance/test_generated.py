@@ -220,7 +220,6 @@ def test_CensusRun() -> None:
     assert CensusRun.__table__.c.snapshot.server_default is not None
 
 
-
 from shared.infrastructure.database.models.governance import SyncRun
 
 
@@ -257,3 +256,27 @@ def test_SyncRun():
     # JSONB result column accepts a mapping once assigned
     run.result = MagicMock()
     assert run.result is not None
+
+
+
+
+from shared.infrastructure.database.models.governance import ConstitutionalViolation
+
+
+# ID: a838e1d5-e193-43e4-8874-916790da0588
+def test_ConstitutionalViolation():
+    violation = ConstitutionalViolation(
+        rule_id="RULE-001",
+        symbol_id=uuid.uuid4(),
+        task_id=uuid.uuid4(),
+        severity="high",
+        description="Violates constitutional rule",
+    )
+
+    assert violation.rule_id == "RULE-001"
+    assert violation.severity == "high"
+    assert violation.description == "Violates constitutional rule"
+    assert violation.symbol_id is not None
+    assert violation.task_id is not None
+    assert ConstitutionalViolation.__tablename__ == "constitutional_violations"
+    assert ConstitutionalViolation.__table_args__ == ({"schema": "core"},)
