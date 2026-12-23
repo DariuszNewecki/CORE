@@ -252,6 +252,8 @@ class ProposalResponse(BaseModel):
     failure_reason: str | None = None
     # Set when the change can no longer run, with what to do next (#1648).
     notice: str | None = None
+    # Why the planner chose this plan, for a proposal made from a goal (#905).
+    planner_reasons: list[dict[str, Any]] = []
 
 
 # ── Lane (Assisted Remediation) ───────────────────────────────────────────────

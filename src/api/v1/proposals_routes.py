@@ -56,6 +56,7 @@ from shared.context import CoreContext
 from shared.infrastructure.background_pause import paused_notice
 from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 from shared.logger import getLogger
+from will.autonomy.goal_proposal_reasons import planner_reasons
 from will.autonomy.outdated_change import (
     list_notices,
     proposal_notice,
@@ -370,7 +371,8 @@ async def get_proposal_chain(
     description=(
         "Return a proposal by `proposal_id`. Returns 404 if no proposal "
         "exists with that id. `notice` is null, or says that the change can no "
-        "longer run and what to do next."
+        "longer run and what to do next. `planner_reasons` holds, for a proposal "
+        "made from a goal, the decisions its planner recorded."
     ),
 )
 # ID: f99b7ebf-5664-4642-9ac0-500b2fa56216
@@ -389,6 +391,7 @@ async def get_proposal(
     return {
         **proposal.to_dict(),
         "notice": await asyncio.to_thread(proposal_notice, proposal),
+        "planner_reasons": await planner_reasons(proposal),
     }
 
 
