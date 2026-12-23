@@ -212,9 +212,6 @@ async def test_QdrantService_search():
     )
 
 
-
-
-
 # ID: 9efbd382-2cfe-41e8-bd06-ed57efe795ac
 async def test_QdrantService_upsert_symbol_vectors_bulk() -> None:
     mock_client = MagicMock()
@@ -265,3 +262,32 @@ async def test_QdrantService_upsert_symbol_vectors_bulk() -> None:
     points = args[1]
     assert len(points) == 2
     assert kwargs == {"wait": True}
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: cc1e4801-2a0b-420e-8b6a-7bd0f8bc8480
+async def test_QdrantService_get_vector_by_id():
+    mock_client = MagicMock()
+    record = MagicMock()
+    record.vector = [0.1, 0.2, 0.3]
+    mock_client.retrieve = AsyncMock(return_value=[record])
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=3,
+        client=mock_client,
+    )
+
+    result = await service.get_vector_by_id("point-123")
+
+    assert result == [0.1, 0.2, 0.3]
+    mock_client.retrieve.assert_awaited_once_with(
+        collection_name="test_collection",
+        ids=["point-123"],
+        with_vectors=True,
+        with_payload=False,
+    )
