@@ -76,19 +76,19 @@ stop: ## Kill any process listening on $(PORT)
 
 daemon: daemon-status ## Alias: show daemon status
 
-# The daemon and the worker that carries out proposals, each through the entry
-# point the systemd units use (#1609). start.sh and stop.sh use the same script.
+# The daemon, the worker that carries out proposals and the audit sensors, through
+# the entry point the systemd units use (#1609, #1632). start.sh and stop.sh use the same script.
 DAEMON_CONTROL := POETRY="$(POETRY)" infra/scripts/core-daemon.sh
 
-daemon-start: ## Start the CORE daemon and the proposal worker in the background
+daemon-start: ## Start the CORE daemon, the proposal worker and the audit sensors
 	@$(DAEMON_CONTROL) start
 
-daemon-stop: ## Stop the CORE daemon and the proposal worker gracefully
+daemon-stop: ## Stop all three gracefully
 	@$(DAEMON_CONTROL) stop
 
 daemon-restart: daemon-stop daemon-start ## Restart the CORE daemon
 
-daemon-status: ## Show whether the daemon and the proposal worker run
+daemon-status: ## Show whether all three run
 	@$(DAEMON_CONTROL) status
 
 daemon-logs: ## Tail daemon logs (Ctrl+C to exit)

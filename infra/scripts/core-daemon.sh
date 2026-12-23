@@ -3,10 +3,11 @@
 # Used by `make daemon-start|stop|status` and by start.sh / stop.sh; a server
 # with systemd units uses those instead.
 #
-# Two processes, as on a server: the daemon with the light workers, and
-# proposal_consumer_worker, which tries, carries out and commits proposals. It
-# needs its own process (requires_dedicated_process), so `daemon start` alone
-# leaves it out and no change could ever be approved.
+# Three processes: the daemon with the light workers; proposal_consumer_worker,
+# which tries, carries out and commits proposals; and the audit sensors, which
+# find what is wrong (#1632). `daemon start` alone leaves the last two out
+# (requires_dedicated_process), so nothing would be found and no change could
+# be approved. On a server every sensor has a unit of its own.
 #
 # Each process writes and removes its own PID file.
 set -euo pipefail
@@ -16,11 +17,25 @@ POETRY="${POETRY:-poetry}"
 LOG_DIR="${CORE_DAEMON_LOG_DIR:-var/log}"
 START_WAIT="${CORE_DAEMON_START_WAIT:-180}"
 WORKER="proposal_consumer_worker"
-NAMES=(daemon worker)
+NAMES=(daemon worker sensors)
 
-title()    { [[ "$1" == daemon ]] && echo "Daemon" || echo "Proposal worker"; }
-pid_file() { [[ "$1" == daemon ]] && echo "var/run/core-daemon.pid" || echo "var/run/core-daemon-worker-${WORKER}.pid"; }
-log_file() { [[ "$1" == daemon ]] && echo "${LOG_DIR}/core-daemon.log" || echo "${LOG_DIR}/core-daemon-worker-${WORKER}.log"; }
+title() {
+  case "$1" in
+    daemon) echo "Daemon" ;;
+    worker) echo "Proposal worker" ;;
+    sensors) echo "Audit sensors" ;;
+  esac
+}
+# File name of process $1, without its extension.
+base() {
+  case "$1" in
+    daemon) echo "core-daemon" ;;
+    worker) echo "core-daemon-worker-${WORKER}" ;;
+    sensors) echo "core-daemon-sensors" ;;
+  esac
+}
+pid_file() { echo "var/run/$(base "$1").pid"; }
+log_file() { echo "${LOG_DIR}/$(base "$1").log"; }
 
 # True while PID $1 is a CORE daemon process, not another program that got a
 # stale PID.
@@ -72,7 +87,10 @@ start() {
     touch "$log"
     from[$name]=$(( $(wc -c < "$log") + 1 ))
     local -a cmd=("$POETRY" run core-admin daemon start)
-    [[ "$name" == daemon ]] || cmd+=(--only "$WORKER")
+    case "$name" in
+      worker) cmd+=(--only "$WORKER") ;;
+      sensors) cmd+=(--sensors) ;;
+    esac
     nohup "${cmd[@]}" >> "$log" 2>&1 < /dev/null &
     pids[$name]=$!
   done
@@ -109,7 +127,7 @@ start() {
 stop() {
   local name pid
   local -a stopping=()
-  for name in worker daemon; do
+  for name in sensors worker daemon; do
     pid="$(running "$name")"
     if [[ -n "$pid" ]]; then
       echo "🛑 Stopping: $(title "$name") (PID ${pid})..."

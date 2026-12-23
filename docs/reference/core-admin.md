@@ -654,6 +654,10 @@ daemon-launched (not ``launch: on_demand``) and must declare
 is the unit shape systemd starts as ``core-daemon-worker@<stem>.service``
 (a systemd template unit).
 
+Sensors mode (``--sensors``): runs the audit sensors, which find what is
+wrong, together in one process. They take turns, so they never compete for
+the audit state they share. A server gives each its own unit instead.
+
 Each invocation acquires a singleton PID lock — default mode uses
 ``var/run/core-daemon.pid``; dedicated mode uses
 ``var/run/core-daemon-worker-<stem>.pid`` — so the lightweight daemon
@@ -666,6 +670,7 @@ through systemctl, returns immediately, and ensures the supervisor
 | Argument / option | Default | Description |
 |---|---|---|
 | `--only` |  | Run exactly one worker declared requires_dedicated_process: true, alone in its own asyncio loop. Stem is the .intent/workers/&lt;stem>.yaml filename without extension. Without --only, the daemon excludes every worker with requires_dedicated_process: true and runs the remaining lightweight set. |
+| `--sensors` | off | Run every active audit sensor (audit_sensor_*) in this one process, one after another. For an install without systemd units. |
 
 ### `core-admin daemon status` {#daemon-status}
 

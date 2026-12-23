@@ -10,6 +10,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **A normal install finds violations by itself (#1632):** `make daemon-start` and `start.sh` now also start the audit
+  sensors, all in one extra process (`core-admin daemon start --sensors`). CORE then repairs what the rules call safe
+  and commits it to your branch without asking. `daemon-stop`, `daemon-status` and `stop.sh` cover the new process.
 - **`fix.logging` waits for your approval (#1631):** it is now rated `moderate`, also in the law a new project starts
   with. The repair damaged files; the rating can go back to `safe` once the rewritten repair has proven itself.
 - **The installer brings core-cli 2.1.2:** `core proposals show` and `approve` print a proposal exactly as it is. Before,

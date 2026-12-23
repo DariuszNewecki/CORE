@@ -645,8 +645,9 @@ run_docker() {
     poetry run core proposals list
     poetry run core proposals approve <id>
 
-  Turn on autonomy (needed to approve proposals; with a model connected CORE
-  also writes tests on its own, up to a daily limit: see docs/getting-started.md):
+  Turn on autonomy (needed to approve proposals; CORE then repairs small
+  violations and commits them on its own, and with a model connected it also
+  writes tests, up to a daily limit: see docs/getting-started.md):
     make daemon-start
 
   Watch CORE write code (uses the models set up above):
@@ -725,7 +726,7 @@ nohup poetry run python -m api.serve \
 echo $! > var/run/core-api.pid
 echo "  API PID $(cat var/run/core-api.pid) — logs: var/logs/core-api.log"
 
-# The daemon and the worker that carries out proposals; fails when one does.
+# The daemon, the proposal worker and the audit sensors; fails when one does.
 if ! CORE_DAEMON_LOG_DIR=var/logs infra/scripts/core-daemon.sh start; then
   echo "CORE did NOT start. Stopping the API again." >&2
   ./stop.sh

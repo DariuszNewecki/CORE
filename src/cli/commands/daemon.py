@@ -26,6 +26,7 @@ paths.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import fcntl
 import hashlib
 import importlib
@@ -232,7 +233,9 @@ def _enabled_template_stems() -> set[str] | None:
 
 
 # ID: 0b1ce63d-8b46-4d8b-b1d7-2c5b6a93e0a9
-def _pid_file_for(only: str | None, repo_root: Path | None = None) -> Path:
+def _pid_file_for(
+    only: str | None, repo_root: Path | None = None, *, sensors: bool = False
+) -> Path:
     """Repo-relative PID file path for this daemon invocation.
 
     Default mode (``only is None``): the lightweight core-daemon PID file.
@@ -240,6 +243,7 @@ def _pid_file_for(only: str | None, repo_root: Path | None = None) -> Path:
     ``var/run/core-daemon-worker-<stem>.pid``. Per-stem files mean an
     operator can run the lightweight daemon and one or more dedicated
     daemons simultaneously without lock contention. Per ADR-081 D4.
+    ``--sensors`` has its own file, for the same reason.
 
     Relative to the bound repository, never to the working directory: the
     release runtime runs in /opt/core/run, outside the repository (ADR-132
@@ -251,12 +255,16 @@ def _pid_file_for(only: str | None, repo_root: Path | None = None) -> Path:
         repo_root = BootstrapRegistry.get_repo_path()
     root = Path(repo_root).resolve()
     run_dir = PathResolver(root).run_dir.relative_to(root)
+    if sensors:
+        return run_dir / "core-daemon-sensors.pid"
     if only is None:
         return run_dir / "core-daemon.pid"
     return run_dir / f"core-daemon-worker-{only}.pid"
 
 
-async def _run_one_shot_loop(worker: Any, stem: str, interval: int) -> None:
+async def _run_one_shot_loop(
+    worker: Any, stem: str, interval: int, turn: asyncio.Lock | None = None
+) -> None:
     """
     Wraps a one-shot worker (has start() but no run_loop()) in a periodic loop.
     Re-instantiation is not needed — start() is idempotent per the Worker contract.
@@ -266,6 +274,8 @@ async def _run_one_shot_loop(worker: Any, stem: str, interval: int) -> None:
     from the stem's SHA-256 hash. Spreads simultaneous post-restart CPU
     draw across the cap window so a cohort of audit sensors can't blackout
     the single-worker uvicorn API for the first 2-5 minutes after restart.
+
+    ``turn``: held during a cycle, so workers sharing it run one at a time.
     """
     import time
 
@@ -285,7 +295,8 @@ async def _run_one_shot_loop(worker: Any, stem: str, interval: int) -> None:
     while True:
         cycle_start = time.monotonic()
         try:
-            await worker.start()
+            async with turn or contextlib.nullcontext():
+                await worker.start()
         except Exception as e:
             logger.error(
                 "CORE daemon: one-shot worker '%s' failed: %s", stem, e, exc_info=True
@@ -317,6 +328,14 @@ async def start(
             "remaining lightweight set."
         ),
     ),
+    sensors: bool = typer.Option(
+        False,
+        "--sensors",
+        help=(
+            "Run every active audit sensor (audit_sensor_*) in this one process, "
+            "one after another. For an install without systemd units."
+        ),
+    ),
 ) -> None:
     """
     Start background workers (systemd entry point).
@@ -335,6 +354,10 @@ async def start(
     is the unit shape systemd starts as ``core-daemon-worker@<stem>.service``
     (a systemd template unit).
 
+    Sensors mode (``--sensors``): runs the audit sensors, which find what is
+    wrong, together in one process. They take turns, so they never compete for
+    the audit state they share. A server gives each its own unit instead.
+
     Each invocation acquires a singleton PID lock — default mode uses
     ``var/run/core-daemon.pid``; dedicated mode uses
     ``var/run/core-daemon-worker-<stem>.pid`` — so the lightweight daemon
@@ -344,7 +367,9 @@ async def start(
     through systemctl, returns immediately, and ensures the supervisor
     (not your shell) owns the process lifecycle.
     """
-    await _run_daemon(only=only)
+    if only is not None and sensors:
+        raise typer.BadParameter("--only and --sensors exclude each other.")
+    await _run_daemon(only=only, sensors=sensors)
 
 
 # ID: 3f1a9b7d-2c4e-4f85-a6d1-8e2b5c9f0a3d
@@ -798,7 +823,7 @@ async def _require_database() -> None:
 
 
 # ID: ea1f2f3a-280e-4d88-a120-4b310a2ef31f
-async def _run_daemon(only: str | None = None) -> None:
+async def _run_daemon(only: str | None = None, sensors: bool = False) -> None:
     """
     Async entry point. Discovers the daemon-launched active workers from
     .intent/workers/ (``implementation.launch`` absent or ``daemon``; #898),
@@ -817,23 +842,25 @@ async def _run_daemon(only: str | None = None) -> None:
 
     When ``only`` is set, runs exactly that one heavy worker (ADR-081 D3/D5)
     against a per-stem PID lock; otherwise excludes every heavy worker and
-    runs the lightweight set against the default daemon PID lock.
+    runs the lightweight set against the default daemon PID lock. ``sensors``
+    runs the audit sensors together instead (#1632).
     """
-    pid_file_rel = _pid_file_for(only)
+    pid_file_rel = _pid_file_for(only, sensors=sensors)
     lock_fd = _acquire_singleton_lock(pid_file_rel)
     try:
-        await _run_daemon_locked(only=only)
+        await _run_daemon_locked(only=only, sensors=sensors)
     finally:
         _release_singleton_lock(lock_fd, pid_file_rel)
 
 
 # ID: be19aae3-d399-4955-8ff7-f65aa5267aaf
-async def _run_daemon_locked(only: str | None = None) -> None:
+async def _run_daemon_locked(only: str | None = None, sensors: bool = False) -> None:
     """Body of _run_daemon, executed under the singleton lock.
 
     ``only`` mirrors the ``--only`` CLI flag (ADR-081 D5). When set, exactly
     one heavy worker is loaded; when None, every worker with
-    ``requires_dedicated_process: true`` is excluded.
+    ``requires_dedicated_process: true`` is excluded. ``sensors`` hosts the
+    heavy ``audit_sensor_*`` workers, and only those, taking turns.
     """
     # Bootstrap-only imports — see _run_daemon docstring.
     import yaml
@@ -966,7 +993,7 @@ async def _run_daemon_locked(only: str | None = None) -> None:
     # loads (captured above). The main daemon records it (dedicated --only
     # processes share the same checkout and boot together). A ledger failure
     # never stops the boot: it is logged, and the observation is simply missing.
-    if only is None:
+    if only is None and not sensors:
         try:
             from body.services.state_ledger_service import (
                 StateLedgerService,
@@ -1046,7 +1073,10 @@ async def _run_daemon_locked(only: str | None = None) -> None:
             only,
         )
     else:
-        yaml_files = sorted(workers_dir.glob("*.yaml"))
+        pattern = "audit_sensor_*.yaml" if sensors else "*.yaml"
+        yaml_files = sorted(workers_dir.glob(pattern))
+    # The sensors share one auditor context, and each run resets its caches.
+    turn = asyncio.Lock() if sensors else None
 
     tasks: list[asyncio.Task[Any]] = []
     excluded_heavy: list[str] = []
@@ -1065,8 +1095,12 @@ async def _run_daemon_locked(only: str | None = None) -> None:
             # ADR-081 D5 / #898 — one pure decision per declaration. --only
             # mode already passed its own decision above and re-runs it here
             # only to reach DISCOVERY_HOST for the single stem.
-            verdict, detail = discovery_decision(declaration, only=only)
-            if verdict == DISCOVERY_SKIP_INACTIVE:
+            verdict, detail = discovery_decision(
+                declaration, only=stem if sensors else only
+            )
+            if verdict == DISCOVERY_SKIP_INACTIVE or (
+                sensors and verdict != DISCOVERY_HOST
+            ):
                 logger.debug("CORE daemon: skipping '%s' — %s", stem, detail)
                 continue
             if verdict == DISCOVERY_SKIP_ON_DEMAND:
@@ -1171,7 +1205,7 @@ async def _run_daemon_locked(only: str | None = None) -> None:
                     .get("schedule", {})
                     .get("max_interval", _CFG.one_shot_interval_sec)
                 )
-                coro = _run_one_shot_loop(worker, stem, interval)
+                coro = _run_one_shot_loop(worker, stem, interval, turn)
 
             task = asyncio.create_task(coro, name=f"{stem}_worker")
             tasks.append(task)

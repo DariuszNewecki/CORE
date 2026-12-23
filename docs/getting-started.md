@@ -352,11 +352,21 @@ make daemon-stop
 
 After a `--bare` install, `./start.sh` and `./stop.sh` do this together with the API.
 
-Two processes start: the daemon, and the worker that carries out proposals. You need
-both to approve anything: a proposal is listed only after that worker has tried it, and
-the same worker applies and commits what you approved. If either does not start, the
-command says so, shows why and fails. What you approved goes ahead of what CORE approved
+Three processes start:
+
+- **The daemon**, which turns findings into proposals.
+- **The audit sensors**, which look for rule violations all the time.
+- **The proposal worker**, which tries a proposal, then applies and commits it. A proposal
+  is listed for your approval only after this worker has tried it.
+
+If one does not start, the command says so, shows why, stops the others and fails. What you approved goes ahead of what CORE approved
 itself, the oldest first.
+
+**CORE repairs small violations on its own.** For a repair the rules call safe, such as a
+missing ID, a missing header or the order of imports, it does not ask: it approves the
+repair itself and commits it to the branch you are on. Everything else waits for you:
+`poetry run core proposals list`. To have CORE change nothing by itself, do not start
+the background work.
 
 **With a model connected, CORE also writes tests on its own.** It proposes tests for code
 that has none, approves those itself, and commits them to its own branch, `core/test-gen`,
@@ -377,8 +387,8 @@ install that allows only `core-*` units. `daemon-reload` is skipped in that mode
 wrapper or file permissions don't allow them.)
 
 With the full set of systemd units running, routine maintenance is **automatic**
-(`make daemon-start` and `start.sh` do not start `DbSyncWorker` and the audit sensors, which
-each need a process of their own): `DbSyncWorker`
+(`make daemon-start` and `start.sh` do not start `DbSyncWorker`, which needs a process of
+its own): `DbSyncWorker`
 keeps the symbol tables in PostgreSQL in sync, the embedder workers keep the vectors
 in sync, and the
 remediation loop proposes fixes for structural violations. You rarely need to
