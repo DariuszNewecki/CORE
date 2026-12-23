@@ -16,3 +16,37 @@ def test_bundled_packs_root():
 
     mock_files.assert_called_once_with("shared._packs")
     assert result is fake_traversable
+
+
+from contextlib import contextmanager
+from pathlib import Path
+
+from shared.infrastructure.bundled_packs import bundled_packs_as_path
+
+
+# ID: 05c236c6-3c61-4b7b-9ae6-9d280f9b05e0
+def test_bundled_packs_as_path():
+    fake_dir = Path("/tmp/fake_bundled_packs")
+
+    @contextmanager
+    # ID: eccfd572-76a0-45bf-adc5-248b8acc008c
+    def fake_as_file(resource):
+        yield fake_dir
+
+    fake_root = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.bundled_packs.importlib.resources.as_file",
+            side_effect=fake_as_file,
+        ) as mock_as_file,
+        patch(
+            "shared.infrastructure.bundled_packs.bundled_packs_root",
+            return_value=fake_root,
+        ) as mock_root,
+    ):
+        with bundled_packs_as_path() as yielded_path:
+            assert yielded_path == fake_dir
+
+        mock_root.assert_called_once_with()
+        mock_as_file.assert_called_once_with(fake_root)
