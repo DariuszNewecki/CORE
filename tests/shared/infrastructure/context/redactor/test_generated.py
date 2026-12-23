@@ -36,3 +36,17 @@ def test_RedactionReport() -> None:
     report.add(event_b)
     assert report.applied == [event_a, event_b]
     assert report.touched_sensitive is True
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 59fa44cb-4c04-449f-bb9a-bf0f3cf429a8
+def test_RedactionReport_add():
+    report = RedactionReport.__new__(RedactionReport)
+    report.applied = []
+
+    event = MagicMock(name="RedactionEvent")
+    RedactionReport.add(report, event)
+
+    assert report.applied == [event]
