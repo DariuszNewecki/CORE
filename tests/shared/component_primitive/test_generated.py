@@ -145,9 +145,6 @@ def test_Component_description():
     assert result == "Handles sample processing for the pipeline."
 
 
-
-
-
 @pytest.mark.asyncio
 # ID: caea1e2e-74bc-4c12-b13f-af67948b5a85
 async def test_Component_execute():
@@ -162,3 +159,59 @@ async def test_Component_execute():
         NotImplementedError, match="ConcreteComponent must implement execute\\(\\)"
     ):
         await component.execute()
+
+
+import sys
+import types
+from unittest.mock import patch
+
+from shared.component_primitive import discover_components
+
+
+# ID: c0710253-4650-427f-9f6e-0740eb3e9565
+def test_discover_components():
+    # ID: bed3a206-8425-4840-a132-1520732532b1
+    class SampleComponent(Component):
+        component_id = "samplecomponent"
+
+    # Build a synthetic package with a real submodule so that
+    # importlib.import_module / pkgutil.walk_packages / inspect.getmembers
+    # all behave naturally.
+    pkg = types.ModuleType("fake_pkg_for_discovery")
+    pkg.__path__ = []
+    sub = types.ModuleType("fake_pkg_for_discovery.mod")
+    sub.SampleComponent = SampleComponent
+
+    # ID: b9aada5c-7ec5-446a-ac6d-e8e6f29fe309
+    def fake_walk_packages(path, prefix):
+        yield (None, "fake_pkg_for_discovery.mod", False)
+
+    fake_modules = {
+        **sys.modules,
+        "fake_pkg_for_discovery": pkg,
+        "fake_pkg_for_discovery.mod": sub,
+    }
+
+    # ID: 008ebb94-73d6-4cc8-9802-d3979dc12856
+    def fake_import(name):
+        return fake_modules[name]
+
+    with (
+        patch.dict(
+            sys.modules,
+            {
+                "fake_pkg_for_discovery": pkg,
+                "fake_pkg_for_discovery.mod": sub,
+            },
+        ),
+        patch("pkgutil.walk_packages", side_effect=fake_walk_packages),
+        patch("importlib.import_module", side_effect=fake_import),
+        patch(
+            "shared.component_primitive._static_component_id",
+            side_effect=lambda obj: getattr(obj, "component_id", None),
+        ),
+    ):
+        result = discover_components("fake_pkg_for_discovery")
+
+    assert "samplecomponent" in result
+    assert result["samplecomponent"] is SampleComponent
