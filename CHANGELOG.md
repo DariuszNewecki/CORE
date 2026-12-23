@@ -10,8 +10,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [3.4.4] — 2026-12-23
 
-Patch release: the audit now tells you when a change loosens your rules. Consumers: everyone who runs the GitHub Action
-on pull requests, and the movie "The AI changes the rules". No database migration.
+Patch release: the audit now tells you when a change loosens your rules, and CORE tells you when its work is paused.
+Consumers: everyone who runs the GitHub Action on pull requests, everyone who runs CORE from a clone, and the movie
+"The AI changes the rules". No database migration.
 
 ### Added
 
@@ -26,6 +27,14 @@ on pull requests, and the movie "The AI changes the rules". No database migratio
 - **`law apply` and the promotion summary also list a changed check** in the repository's own enforcement mappings (a
   length limit raised from 400 to 4000), as "may narrow what it finds". A rule or mapping moved to another file is no
   longer listed as removed.
+
+### Fixed
+
+- **Paused work no longer looks like working:** after a change to CORE's own `src/`, also one CORE committed itself, the
+  background work does nothing more until you restart it, and approved proposals wait (ADR-030, unchanged). Only the log
+  said so. `make daemon-status` and `core proposals approve` (core-cli 2.1.3) now say that work is paused, why, and the
+  command to resume. The guide explains it. The installer brings core-cli 2.1.3; on an
+  existing install: `pip install --upgrade core-cli`.
 
 ## [3.4.3] — 2026-12-23
 

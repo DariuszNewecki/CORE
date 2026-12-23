@@ -113,7 +113,7 @@ ROOT_EQUIVALENT_GROUPS = frozenset(
 )
 API_SOCKET_DIR = "/run/core/api"
 # The governor's CLI: a published wheel, never built here (no build backend runs).
-CORE_CLI = "core-cli==2.1.2"
+CORE_CLI = "core-cli==2.1.3"
 TMPFILES_CONF = (
     "# core-runtime-setup: CORE's Unix sockets (ADR-132 D10.3 as amended).\n"
     "d /run/core 0755 root root -\n"

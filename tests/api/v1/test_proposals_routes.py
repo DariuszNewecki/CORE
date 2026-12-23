@@ -311,6 +311,22 @@ async def test_approve_proposal_stamps_the_verified_governor():
     )
 
 
+async def test_approve_proposal_says_when_the_work_is_paused():
+    """The approval stands, but nothing carries it out until a restart (ADR-030)."""
+    with (
+        patch("api.v1.proposals_routes.ProposalService") as mock_svc_cls,
+        patch("api.v1.proposals_routes.paused_notice", return_value="PAUSED: why"),
+    ):
+        mock_svc_cls.return_value = AsyncMock()
+        out = await approve_proposal(
+            proposal_id=str(uuid4()),
+            payload=ApproveRequest(),
+            user=_GOVERNOR,
+            session=_mock_session(),
+        )
+    assert (out["ok"], out["notice"]) == (True, "PAUSED: why")
+
+
 async def test_approve_proposal_ignores_a_body_approved_by():
     """A body cannot name the approver: extra fields are dropped."""
     pid = str(uuid4())

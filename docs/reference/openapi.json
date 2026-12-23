@@ -291,7 +291,7 @@
           "Proposals"
         ],
         "summary": "Approve a pending proposal",
-        "description": "Approve a proposal awaiting governance review. Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `approved_by` (the governor's OS account) and `approval_authority` (`principal.governor`); a body `approval_authority` must equal it (400 otherwise). Returns 404 if the proposal doesn't exist; 400 if the proposal is in a non-approvable state.",
+        "description": "Approve a proposal awaiting governance review. Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `approved_by` (the governor's OS account) and `approval_authority` (`principal.governor`); a body `approval_authority` must equal it (400 otherwise). `notice` is null, or says that background work is paused, why, and how to resume it: the approval stands and waits. Returns 404 if the proposal doesn't exist; 400 if the proposal is in a non-approvable state.",
         "operationId": "approve_proposal_v1_proposals__proposal_id__approve_post",
         "parameters": [
           {

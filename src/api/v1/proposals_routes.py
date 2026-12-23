@@ -31,6 +31,7 @@ proposals is open.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Final, Literal
 from uuid import UUID
 
@@ -52,6 +53,8 @@ from api.v1.schemas import (
     SubmitChangeResponse,
 )
 from shared.context import CoreContext
+from shared.infrastructure.background_pause import paused_notice
+from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 from shared.logger import getLogger
 from will.autonomy.proposal import ProposalStatus
 from will.autonomy.proposal_service import ProposalService
@@ -383,7 +386,9 @@ async def get_proposal(
         "CORE's Unix socket, may call it (403 otherwise). The server stamps "
         "`approved_by` (the governor's OS account) and `approval_authority` "
         "(`principal.governor`); a body `approval_authority` must equal it "
-        "(400 otherwise). Returns 404 if the proposal doesn't exist; 400 if the "
+        "(400 otherwise). `notice` is null, or says that background work is "
+        "paused, why, and how to resume it: the approval stands and waits. "
+        "Returns 404 if the proposal doesn't exist; 400 if the "
         "proposal is in a non-approvable state."
     ),
 )
@@ -427,6 +432,9 @@ async def approve_proposal(
         "approved_by": approved_by,
         "approved_by_original": approved_by_original,
         "approval_authority": approval_authority,
+        "notice": await asyncio.to_thread(
+            paused_notice, BootstrapRegistry.get_repo_path()
+        ),
     }
 
 
