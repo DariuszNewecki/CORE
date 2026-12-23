@@ -15,3 +15,24 @@ def test_RedactionEvent() -> None:
     assert event.path == "user.email"
     assert event.reason == "email address detected"
     assert event.detail is None
+
+
+from shared.infrastructure.context.redactor import RedactionReport
+
+
+# ID: 44a233bb-4099-47fc-b892-158fb9d51d0d
+def test_RedactionReport() -> None:
+    report = RedactionReport()
+    assert report.applied == []
+    assert report.touched_sensitive is False
+
+    event_a = type("RedactionEvent", (), {"kind": "metadata_redacted"})()
+    event_b = type("RedactionEvent", (), {"kind": "content_masked"})()
+
+    report.add(event_a)
+    assert report.applied == [event_a]
+    assert report.touched_sensitive is False
+
+    report.add(event_b)
+    assert report.applied == [event_a, event_b]
+    assert report.touched_sensitive is True
