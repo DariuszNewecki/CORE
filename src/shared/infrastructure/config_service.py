@@ -107,9 +107,8 @@ class ConfigService:
         ``<lower(env_prefix)>.{model_name,api_url,max_concurrent,rate_limit}``
         keys that ``LLMResourceConfig`` expects. The ``system_config``
         singleton is expanded into the three ``llm_enabled`` aliases
-        and the timeout / embed-revision keys. Result is a plain
-        ``dict[str, Any]`` matching what the runtime_settings query
-        used to produce.
+        and the embed-revision key. Result is a plain ``dict[str, Any]``
+        matching what the runtime_settings query used to produce.
         """
         cache: dict[str, Any] = {}
 
@@ -131,7 +130,7 @@ class ConfigService:
             cache[f"{prefix}.rate_limit"] = str(row["rate_limit_seconds"])
 
         system_q = text(
-            "SELECT llm_enabled, request_timeout_seconds, embed_model_revision "
+            "SELECT llm_enabled, embed_model_revision "
             "FROM core.system_config LIMIT 1"
         )
         sysrow = (await db.execute(system_q)).mappings().fetchone()
@@ -147,9 +146,6 @@ class ConfigService:
         cache["system.llm_enabled"] = enabled_text
         cache["llm.enabled"] = enabled_text
         cache["LLM_ENABLED"] = enabled_text
-        timeout = str(sysrow["request_timeout_seconds"])
-        cache["llm.default_timeout"] = timeout
-        cache["llm_request.timeout"] = timeout
         if sysrow["embed_model_revision"]:
             cache["embed_model.revision"] = sysrow["embed_model_revision"]
 
