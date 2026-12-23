@@ -29,3 +29,24 @@ from shared.governance_token import current_capability
 # ID: 9685b1bc-e4a5-4eb3-81db-926e7a5baf74
 def test_current_capability():
     assert current_capability() is None
+
+
+from shared.governance_token import _approval_authority, approval_scope
+
+
+# ID: cf41e483-a5a0-49bf-aa0e-e8fec390c9e4
+def test_approval_scope():
+    assert _approval_authority.get() is None
+
+    with approval_scope("safe-auto-approval"):
+        assert _approval_authority.get() == "safe-auto-approval"
+
+    assert _approval_authority.get() is None
+
+    with approval_scope(None):
+        assert _approval_authority.get() is None
+
+    with approval_scope("governor"):
+        assert _approval_authority.get() == "governor"
+
+    assert _approval_authority.get() is None
