@@ -50,3 +50,11 @@ def test_approval_scope():
         assert _approval_authority.get() == "governor"
 
     assert _approval_authority.get() is None
+
+
+from shared.governance_token import current_approval_authority
+
+
+# ID: 568fddf6-1cde-4850-a13d-085c91f3935f
+def test_current_approval_authority():
+    assert current_approval_authority() is None
