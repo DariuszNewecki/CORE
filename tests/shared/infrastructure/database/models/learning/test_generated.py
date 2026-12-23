@@ -1,0 +1,42 @@
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from shared.infrastructure.database.models.learning import AgentDecision
+
+
+# ID: 226f9fed-d646-4854-8291-1e469deb6b64
+def test_AgentDecision():
+    decision = AgentDecision(
+        id=uuid.uuid4(),
+        task_id=uuid.uuid4(),
+        decision_point="choose_tool",
+        options_considered={"options": ["a", "b"]},
+        chosen_option="a",
+        reasoning="a is better",
+        confidence=0.85,
+        was_correct=True,
+        decided_at=datetime.now(UTC),
+    )
+
+    assert decision.decision_point == "choose_tool"
+    assert decision.chosen_option == "a"
+    assert decision.reasoning == "a is better"
+    assert decision.confidence == 0.85
+    assert decision.was_correct is True
+    assert isinstance(decision.id, uuid.UUID)
+    assert isinstance(decision.task_id, uuid.UUID)
+    assert AgentDecision.__tablename__ == "agent_decisions"
+    assert AgentDecision.__table_args__ == ({"schema": "core"},)
+
+    # default id generator behavior when id omitted
+    default_decision = AgentDecision(
+        task_id=uuid.uuid4(),
+        decision_point="p",
+        options_considered={},
+        chosen_option="x",
+        reasoning="r",
+        confidence=0.5,
+    )
+    assert default_decision.id is None or isinstance(default_decision.id, uuid.UUID)
