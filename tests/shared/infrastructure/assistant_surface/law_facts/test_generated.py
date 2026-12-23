@@ -124,3 +124,59 @@ def test_LawFacts(tmp_path: Path) -> None:
         # can_write() happy path for a path outside .intent/
         write_answer = facts.can_write("src/app.py")
         assert write_answer is not None
+
+
+from types import SimpleNamespace
+
+
+# ID: 8210f9d9-2a65-43b1-9b97-0bc73a8e9f1b
+def test_LawFacts_rule():
+    repo_root = Path("/tmp/repo")
+
+    with patch(
+        "shared.infrastructure.assistant_surface.law_facts.IntentRepository"
+    ) as mock_repo_cls:
+        mock_repo = MagicMock()
+        mock_repo_cls.return_value = mock_repo
+
+        ref = SimpleNamespace(
+            content={
+                "statement": "Tests must pass.",
+                "enforcement": "blocking",
+                "authority": "architect",
+                "phase": "build",
+            },
+            source_path=repo_root / "law/rules/rule_1.yaml",
+        )
+        mock_repo.get_rule.return_value = ref
+
+        facts = LawFacts(repo_root)
+
+        mapping = {
+            "engine": "engine_x",
+            "params": {
+                "check_type": "unit_tests",
+                "enforced_by": "ci",
+                "enforcement_note": "Some  note",
+            },
+        }
+        mapping_path = repo_root / "law/mappings/rule_1.yaml"
+
+        with (
+            patch.object(facts, "_mapping_for", return_value=(mapping, mapping_path)),
+            patch.object(facts, "_rel", side_effect=lambda p: str(p)),
+        ):
+            answer = facts.rule("rule_1")
+
+        assert answer.question == "What does rule rule_1 say?"
+        assert answer.answer["rule_id"] == "rule_1"
+        assert answer.answer["declared"] is True
+        assert answer.answer["statement"] == "Tests must pass."
+        assert answer.answer["enforcement"] == "blocking"
+        assert answer.answer["authority"] == "architect"
+        assert answer.answer["phase"] == "build"
+        assert answer.answer["mechanism"]["engine"] == "engine_x"
+        assert answer.answer["mechanism"]["check"] == "unit_tests"
+        assert answer.answer["mechanism"]["enforced_by"] == "ci"
+        assert answer.sources
+        mock_repo.get_rule.assert_called_once_with("rule_1")
