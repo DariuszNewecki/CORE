@@ -151,3 +151,52 @@ def test_ContextSerializer_compute_packet_hash():
     assert isinstance(result, str)
     assert result == expected
     assert len(result) == 64
+
+
+
+
+
+# ID: 8c305f64-09d3-4478-a69a-5838cbdabe11
+def test_ContextSerializer_compute_cache_key():
+    payload = {
+        "goal": "build feature",
+        "trigger": "manual",
+        "phase": "plan",
+        "workflow_id": "wf-1",
+        "stage_id": "st-2",
+        "target_files": ["a.py", "b.py"],
+        "target_symbols": ["Foo"],
+        "target_paths": ["src"],
+        "include_constitution": True,
+        "include_policy": False,
+        "include_symbols": True,
+        "include_vectors": False,
+        "include_runtime": True,
+        "ignored_extra_field": "should not matter",
+    }
+
+    with patch("shared.infrastructure.context.serializers.logger") as mock_logger:
+        result = ContextSerializer.compute_cache_key(payload)
+
+    expected_fields = {
+        "goal": payload["goal"],
+        "trigger": payload["trigger"],
+        "phase": payload["phase"],
+        "workflow_id": payload["workflow_id"],
+        "stage_id": payload["stage_id"],
+        "target_files": payload["target_files"],
+        "target_symbols": payload["target_symbols"],
+        "target_paths": payload["target_paths"],
+        "include_constitution": payload["include_constitution"],
+        "include_policy": payload["include_policy"],
+        "include_symbols": payload["include_symbols"],
+        "include_vectors": payload["include_vectors"],
+        "include_runtime": payload["include_runtime"],
+    }
+    expected_json = json.dumps(expected_fields, sort_keys=True, default=str)
+    expected_key = hashlib.sha256(expected_json.encode()).hexdigest()
+
+    assert result == expected_key
+    assert isinstance(result, str)
+    assert len(result) == 64
+    mock_logger.debug.assert_called_once()
