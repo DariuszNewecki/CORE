@@ -2,7 +2,7 @@
 
 # `core` command reference
 
-The consumer CLI, shipped in `core-cli` (this page: version 2.1.3, the released package). Most commands talk to a running CORE API. See the [CLI overview](../cli-reference.md) for which binary does what.
+The consumer CLI, shipped in `core-cli` (this page: version 2.1.4, the released package). Most commands talk to a running CORE API. See the [CLI overview](../cli-reference.md) for which binary does what.
 
 31 commands.
 

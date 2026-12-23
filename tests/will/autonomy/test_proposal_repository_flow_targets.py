@@ -10,6 +10,8 @@ about 136,000 approved flow.build_test_for_symbol proposals for 761 symbols
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,3 +83,30 @@ async def test_flow_targets_filters_status_and_flow(db_session: AsyncSession) ->
     )
 
     assert targets == {("src/m1.py", "f1"), ("src/m2.py", "f2")}
+
+
+@pytest.mark.asyncio
+# ID: 5e7a90d4-b16c-4f28-83e1-2c9d0f7b6a45
+async def test_only_submitted_changes_that_failed_lately(
+    db_session: AsyncSession,
+) -> None:
+    """#1648: found among other failures, by when they ended."""
+    await _insert(db_session, 1, 4, status="failed")
+    await db_session.execute(
+        text(
+            """
+            UPDATE core.autonomous_proposals SET
+                execution_completed_at = now() - CASE proposal_id
+                    WHEN 'p-3' THEN interval '5 days' ELSE interval '1 hour' END,
+                actions = CASE WHEN proposal_id = 'p-4' THEN actions ELSE
+                    jsonb_build_array(jsonb_build_object(
+                        'order', 0, 'action_id', 'assisted.apply_diff',
+                        'parameters',
+                        jsonb_build_object('validated_base_sha', 'abc'))) END
+            """
+        )
+    )
+    await db_session.commit()
+    since = datetime.now(UTC) - timedelta(days=3)
+    found = await ProposalRepository(db_session).submitted_changes_failed_since(since)
+    assert {p.proposal_id for p in found} == {"p-1", "p-2"}
