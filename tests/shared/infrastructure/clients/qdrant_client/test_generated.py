@@ -126,9 +126,6 @@ async def test_QdrantService_list_collections():
     mock_client.get_collections.assert_awaited_once_with()
 
 
-
-
-
 # ID: b52a49ef-b60b-4482-a70e-f46d1565e75b
 async def test_QdrantService_upsert_points():
     mock_client = MagicMock()
@@ -150,4 +147,34 @@ async def test_QdrantService_upsert_points():
     assert result is None
     mock_client.upsert.assert_awaited_once_with(
         collection_name="test_collection", points=points, wait=True
+    )
+
+
+
+
+
+# ID: c2bac2f0-ccb6-4a80-9e91-85db3fce7439
+async def test_QdrantService_scroll_all_points():
+    mock_client = MagicMock()
+    page = [MagicMock(name="point1"), MagicMock(name="point2")]
+    mock_client.scroll = AsyncMock(side_effect=[(page, None)])
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=384,
+        client=mock_client,
+    )
+
+    result = await service.scroll_all_points(
+        with_payload=True, with_vectors=False, page_size=100
+    )
+
+    assert result == page
+    mock_client.scroll.assert_awaited_once_with(
+        collection_name="test_collection",
+        limit=100,
+        offset=None,
+        with_payload=True,
+        with_vectors=False,
     )
