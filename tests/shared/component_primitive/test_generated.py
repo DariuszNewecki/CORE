@@ -65,7 +65,6 @@ def test_ComponentResult():
     assert result_with_meta.duration_sec == 1.25
 
 
-
 from shared.component_primitive import Component
 
 
@@ -101,3 +100,16 @@ def test_Component():
 
     result = asyncio.run(component.execute())
     assert result == {"status": "ok"}
+
+
+
+
+
+# ID: ab4b3e98-0a60-40f2-93fc-401f46ccb563
+def test_Component_component_id():
+    # ID: 36b06f52-2656-485e-a618-4c8145fc6ec7
+    class MySampleComponent(Component):
+        pass
+
+    comp = MySampleComponent()
+    assert comp.component_id == "mysamplecomponent"
