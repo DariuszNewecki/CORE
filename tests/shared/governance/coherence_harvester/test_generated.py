@@ -83,8 +83,6 @@ def test_NormativeMarkerRegister_from_yaml(tmp_path):
     mock_from_data.assert_called_once_with({"markers": []}, source=str(yaml_file))
 
 
-
-
 # ID: d4483fd8-1586-40ba-bd63-1b5aed677a25
 def test_NormativeMarkerRegister_from_intent():
     from shared.governance.coherence_harvester import NormativeMarkerRegister
@@ -109,3 +107,58 @@ def test_NormativeMarkerRegister_from_intent():
     intent_repo.load_document.assert_called_once_with(resolved_path)
     mock_from_data.assert_called_once_with(marker_data, source=str(resolved_path))
     assert result is expected_register
+
+
+from pathlib import Path
+
+from shared.governance.coherence_harvester import GovernanceClaimHarvester
+
+
+# ID: 8dccf247-5c0d-4dba-b0d3-e73dc007abb9
+def test_GovernanceClaimHarvester(tmp_path: Path):
+    # Prepare repository layout with a DECISIONS.md file
+    specs_root = tmp_path / ".specs"
+    specs_root.mkdir()
+    decisions_file = specs_root / "DECISIONS.md"
+    long_paragraph = (
+        "This governance decision MUST be enforced everywhere because it is "
+        "important and clearly normative for all adopters of the system."
+    )
+    decisions_file.write_text(long_paragraph + "\n", encoding="utf-8")
+
+    # Mock the intent repository
+    intent_repo = MagicMock()
+    intent_repo.iter_documents.return_value = iter([])
+
+    # Mock the register with a marker pattern that matches normative text
+    register = MagicMock()
+    register.marker_pattern = MagicMock()
+    register.marker_pattern.search = MagicMock(return_value=MagicMock())
+
+    with (
+        patch(
+            "shared.governance.coherence_harvester.specs_root_for",
+            return_value=specs_root,
+        ),
+        patch(
+            "shared.governance.coherence_harvester.law_relpath",
+            return_value=".specs/DECISIONS.md",
+        ),
+        patch(
+            "shared.governance.coherence_harvester.document_status",
+            return_value="accepted",
+        ),
+    ):
+        harvester = GovernanceClaimHarvester(
+            repo_root=tmp_path,
+            register=register,
+            intent_repo=intent_repo,
+        )
+        claims = list(harvester.harvest())
+
+    assert len(claims) == 1
+    claim = claims[0]
+    assert claim.text == long_paragraph
+    assert claim.category == "adr"
+    assert claim.source_path == ".specs/DECISIONS.md"
+    intent_repo.iter_documents.assert_called_once_with(skip_components={"META"})
