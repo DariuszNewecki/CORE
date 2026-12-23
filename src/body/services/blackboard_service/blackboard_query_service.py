@@ -803,13 +803,9 @@ class BlackboardQueryService:
 
         The disjunction is entry-type- and subject-agnostic on purpose: any
         future entry that carries ``run_id`` in its payload is picked up
-        without re-plumbing this query. Cost, measured 2026-09-14 on the live
-        2.25M-row table (``EXPLAIN ANALYZE``, en_US.utf8 collation): every
-        form of this predicate is a parallel seq scan — a plain btree does
-        not serve ``LIKE`` prefixes under a non-C collation, so even
-        subject-only scanned the table (187 ms); the OR form costs 362 ms.
-        Accepted knowingly; the structural fix is a ``run_id`` column or a
-        ``text_pattern_ops`` index, both migrations, neither in scope here.
+        without re-plumbing this query. The payload half has no index, so
+        the query reads the whole table (362 ms on 2.25M rows, 2026-09-14);
+        accepted knowingly for a query that runs once per reconstruction.
 
         It returns the whole row: reconstructing a run wants the record, not a
         projection.
