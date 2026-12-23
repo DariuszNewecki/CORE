@@ -293,9 +293,6 @@ async def test_QdrantService_get_vector_by_id():
     )
 
 
-
-
-
 # ID: 63d22c82-92a4-4cc1-bdcb-4616a63a3f60
 async def test_QdrantService_search_similar():
     mock_client = MagicMock()
@@ -328,3 +325,42 @@ async def test_QdrantService_search_similar():
         {"score": 0.95, "payload": {"text": "alpha"}},
         {"score": 0.80, "payload": {"text": "beta"}},
     ]
+
+
+
+
+
+# ID: df5780b8-f9e5-4de3-b06b-14e3c8c804c2
+async def test_QdrantService_get_stored_hashes():
+    mock_client = MagicMock()
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=4,
+        client=mock_client,
+    )
+
+    point_one = MagicMock()
+    point_one.id = "point-1"
+    point_one.payload = {"content_sha256": "abc123"}
+
+    point_two = MagicMock()
+    point_two.id = "point-2"
+    point_two.payload = {"content_sha256": "def456"}
+
+    point_three = MagicMock()
+    point_three.id = "point-3"
+    point_three.payload = {"other_field": "ignored"}
+
+    service.scroll_all_points = AsyncMock(
+        return_value=[point_one, point_two, point_three]
+    )
+
+    result = await service.get_stored_hashes()
+
+    service.scroll_all_points.assert_awaited_once_with(
+        with_payload=True,
+        with_vectors=False,
+        collection_name="test_collection",
+    )
+    assert result == {"point-1": "abc123", "point-2": "def456"}
