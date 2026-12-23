@@ -92,3 +92,15 @@ def test_find_orphan_id_lines():
     result = find_orphan_id_lines(source)
 
     assert result == [(4, "# ID: 2")]
+
+
+from shared.ast_utility import ShadowedSymbol
+
+
+# ID: 5525c897-bef9-4f01-b721-1a2eb1cb5bd2
+def test_ShadowedSymbol():
+    symbol = ShadowedSymbol(name="my_func", definition_line=10, orphan_line=2)
+
+    assert symbol.name == "my_func"
+    assert symbol.definition_line == 10
+    assert symbol.orphan_line == 2
