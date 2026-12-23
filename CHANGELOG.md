@@ -16,6 +16,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   both read `src/shared/_grc_catalogs/`. A `grc-catalogs/` folder in your own repository is no longer read: add catalogs
   as a plug-in. The licence-gated text for `core-admin grc ingest` now goes in `var/grc-internal/`.
 
+### Fixed
+
+- **`fix.logging` changes only the call it repairs (#1631):** it rewrote the whole file, which deleted comments and
+  gave functions new `# ID:` values, and a print with several arguments became a log call that fails. Comments, IDs and
+  formatting now stay, and the log shows the text the print showed. Calls it cannot convert safely are left for a person.
+
 ## [3.4.2] — 2026-12-23
 
 Patch release: on a normal full install, an assistant's change can now go all the way from check to approved commit.
