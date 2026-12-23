@@ -38,3 +38,25 @@ def test_PromptModelManifest():
         assert manifest.success_criteria == ""
         assert manifest.scope_layers == []
         assert manifest.adr_anchor is None
+
+
+
+from shared.ai.prompt_model import PromptModelArtifact, PromptModelManifest
+
+
+# ID: cc2ddb62-839a-4924-8d6d-c6e8e77213a3
+def test_PromptModelArtifact():
+    manifest = MagicMock(spec=PromptModelManifest)
+    artifact = PromptModelArtifact(
+        manifest=manifest,
+        system_text="You are a helpful assistant.",
+        user_template="Hello {name}",
+        examples=[{"input": "hi", "output": "hello"}],
+        _artifact_path="/tmp/artifact",
+    )
+
+    assert artifact.manifest is manifest
+    assert artifact.system_text == "You are a helpful assistant."
+    assert artifact.user_template == "Hello {name}"
+    assert artifact.examples == [{"input": "hi", "output": "hello"}]
+    assert artifact._artifact_path == "/tmp/artifact"
