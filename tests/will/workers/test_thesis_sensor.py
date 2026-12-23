@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import body.services.thesis as thesis_package
 from body.services.thesis.measure import Measurement
 from shared.thesis_rules import Breach, ThesisMeasures
-from will.workers.thesis_sensor import ThesisSensor, guard_breaches, week_records
+from will.workers.thesis_sensor import ThesisSensor, ended_weeks, guard_breaches
 
 
 MONDAY = date(2026, 10, 19)
@@ -51,16 +51,19 @@ async def test_a_measure_that_holds_again_resolves_its_finding() -> None:
     assert prefixes == ["thesis.broken::ai_share"]  # unreadable is not "holds"
 
 
-def test_week_records_take_the_week_that_ended() -> None:
+def test_ended_weeks_leave_out_the_current_week() -> None:
     records = [
         {"day": "2026-10-11"},
         {"day": "2026-10-12"},
         {"day": "2026-10-18"},
         {"day": "2026-10-19"},
     ]
-    week, days = week_records(records, MONDAY)
-    assert week == "2026-W42"
-    assert [d["day"] for d in days] == ["2026-10-12", "2026-10-18"]
+    for today in (MONDAY, date(2026, 10, 25)):  # Monday and Sunday of W43
+        weeks = ended_weeks([*records, {"no": "day"}], today)
+        assert {w: [d["day"] for d in days] for w, days in weeks.items()} == {
+            "2026-W41": ["2026-10-11"],
+            "2026-W42": ["2026-10-12", "2026-10-18"],
+        }
 
 
 def _sensor() -> ThesisSensor:
@@ -124,6 +127,20 @@ async def test_monday_pushes_last_week_once() -> None:
     sensor2, rt2 = _sensor(), _runtime([{"day": "2026-10-13"}], weeks={"2026-W42"})
     await _run(sensor2, rt2)
     rt2.push_week.assert_not_awaited()
+
+
+async def test_a_week_whose_push_failed_is_pushed_on_a_later_day() -> None:
+    """#1127: it was lost when every run of its Monday failed."""
+    records = [{"day": "2026-10-13"}, {"day": "2026-10-20"}]
+    sensor, rt = _sensor(), _runtime(records)
+    rt.push_week = AsyncMock(side_effect=RuntimeError("GitHub is down"))
+    await _run(sensor, rt, today=date(2026, 10, 20))
+    sensor.post_report.assert_not_awaited()  # not recorded as pushed
+
+    rt.push_week = AsyncMock(return_value="sha")
+    await _run(sensor, rt, today=date(2026, 10, 28))  # a Wednesday, a week later
+    pushed = [c.args[0] for c in rt.push_week.await_args_list]
+    assert pushed == ["2026-W42", "2026-W43"]
 
 
 async def test_unverified_breaches_are_stored_and_passed_back() -> None:
