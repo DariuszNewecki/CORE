@@ -212,7 +212,6 @@ def test_FunctionCallVisitor_visit_Call():
     assert visitor.calls == ["foo", "bar"]
 
 
-
 from shared.ast_utility import parse_metadata_comment
 
 
@@ -228,3 +227,26 @@ def test_parse_metadata_comment():
     node.end_lineno = 2
     result = parse_metadata_comment(node, source_lines)
     assert result == {"capability": "domain.key"}
+
+
+import hashlib
+
+from shared.ast_utility import calculate_structural_hash
+
+
+# ID: a1eb26b2-befa-405b-af31-609940f0520c
+def test_calculate_structural_hash():
+    code_one = ast.parse("def add(a, b):\n    '''Docstring one.'''\n    return a + b\n")
+    code_two = ast.parse(
+        "def   add(a,   b):\n    '''Different docstring.'''\n\n    return a+b\n"
+    )
+
+    hash_one = calculate_structural_hash(code_one)
+    hash_two = calculate_structural_hash(code_two)
+
+    assert isinstance(hash_one, str)
+    assert len(hash_one) == 64
+    assert hash_one == hash_two
+
+    expected = hashlib.sha256(b"defadd(a,b):returna+b").hexdigest()
+    assert hash_one == expected
