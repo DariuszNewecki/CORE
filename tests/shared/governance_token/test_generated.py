@@ -9,3 +9,15 @@ from shared.governance_token import GovernanceBypassError
 def test_GovernanceBypassError():
     with pytest.raises(GovernanceBypassError, match="bypass"):
         raise GovernanceBypassError("atomic action bypassed the Executor")
+
+
+from shared.governance_token import _executor_token, authorize_execution
+
+
+# ID: 68ac204f-4ccd-4a7f-a44f-d45aeda1e636
+def test_authorize_execution():
+    assert _executor_token.get() is None
+    with authorize_execution("action-123"):
+        assert _executor_token.get() == "action-123"
+    # Token is reset after exiting the context manager
+    assert _executor_token.get() is None
