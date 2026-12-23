@@ -18,16 +18,10 @@ test for each proves the distinction directly: a file with no selector-
 matching function passes, and is asserted to NOT be evidence of the
 requirement being satisfied.
 
-Both rules' compliant fixtures also deliberately use the "assign the
-required call's result to a variable, then bare-return the variable"
-idiom rather than `return required_call(...)` directly -- the latter is
-mishandled by the check's path-sensitive Return handling (a call
-embedded directly in a return expression is invisible to it) and
-produces a false-positive violation on genuinely compliant code. Filed
-as #858 (a regression against #118's original fix, not something to work
-around here); the idiom used below matches the real production code in
-src/shared/ai/prompt_model.py::PromptModel.invoke, confirmed by reading
-the source before writing this fixture.
+Both rules' compliant fixtures assign the required call's result to a
+variable and return the variable, as the real code in
+src/shared/ai/prompt_model.py::PromptModel.invoke does. The call may as
+well stand in the return expression itself (#858).
 
 ai.prompt.model_required's, architecture.channels.logic_logger_only's,
 and async.no_manual_loop_run's stale excludes are a separate, filed
