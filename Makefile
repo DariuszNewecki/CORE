@@ -20,7 +20,7 @@ CORE_ADMIN  := $(POETRY) run core-admin
 # ADR-167 D2: the core-cli release CORE's docs correspond to. The single
 # declaration: `make install` and CI install exactly this version. Move it
 # deliberately, with a regenerated docs/reference/core.md.
-CORE_CLI_DOCS_VERSION := 2.1.3
+CORE_CLI_DOCS_VERSION := 2.1.4
 
 # Daemon log — lives in var/ (runtime, gitignored)
 DAEMON_LOG  := var/log/core-daemon.log

@@ -121,7 +121,7 @@
           "Proposals"
         ],
         "summary": "List proposals",
-        "description": "List proposals, optionally filtered by `status`. When `status` is omitted, returns proposals awaiting approval. `limit` is capped at 500. Pass `after=<next_cursor>` from a previous response to advance the page. F-34 (web dashboard) consumes this endpoint to render the proposal queue.",
+        "description": "List proposals, optionally filtered by `status`. When `status` is omitted, returns proposals awaiting approval. `limit` is capped at 500. Pass `after=<next_cursor>` from a previous response to advance the page. F-34 (web dashboard) consumes this endpoint to render the proposal queue. `notices` names each change that can no longer run because another commit landed first, with what to do next; without `status` it also names approved ones that failed for that reason in the last 72 hours.",
         "operationId": "list_proposals_v1_proposals_get",
         "parameters": [
           {
@@ -248,7 +248,7 @@
           "Proposals"
         ],
         "summary": "Fetch a single proposal",
-        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id.",
+        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id. `notice` is null, or says that the change can no longer run and what to do next. `planner_reasons` holds, for a proposal made from a goal, the decisions its planner recorded.",
         "operationId": "get_proposal_v1_proposals__proposal_id__get",
         "parameters": [
           {
@@ -291,7 +291,7 @@
           "Proposals"
         ],
         "summary": "Approve a pending proposal",
-        "description": "Approve a proposal awaiting governance review. Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `approved_by` (the governor's OS account) and `approval_authority` (`principal.governor`); a body `approval_authority` must equal it (400 otherwise). `notice` is null, or says that background work is paused, why, and how to resume it: the approval stands and waits. Returns 404 if the proposal doesn't exist; 400 if the proposal is in a non-approvable state.",
+        "description": "Approve a proposal awaiting governance review. Only the governor, on CORE's Unix socket, may call it (403 otherwise). The server stamps `approved_by` (the governor's OS account) and `approval_authority` (`principal.governor`); a body `approval_authority` must equal it (400 otherwise). `notice` is null, or says that background work is paused, why, and how to resume it: the approval stands and waits. Returns 404 if the proposal doesn't exist; 400 if the proposal is in a non-approvable state, or if another commit landed after its change was checked, so that it could not run.",
         "operationId": "approve_proposal_v1_proposals__proposal_id__approve_post",
         "parameters": [
           {
@@ -5290,6 +5290,26 @@
               }
             ],
             "title": "Failure Reason"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notice"
+          },
+          "planner_reasons": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Planner Reasons",
+            "default": []
           }
         },
         "type": "object",

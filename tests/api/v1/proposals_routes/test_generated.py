@@ -89,6 +89,7 @@ async def test_approve_proposal():
 
     service_instance = MagicMock()
     service_instance.approve = AsyncMock(return_value=None)
+    service_instance.get = AsyncMock(return_value=None)
 
     with patch(
         "api.v1.proposals_routes.ProposalService",
@@ -142,7 +143,12 @@ async def test_get_proposal():
     mock_service_cls.assert_called_once_with(session)
     service.get.assert_awaited_once_with("prop-1")
     proposal.to_dict.assert_called_once_with()
-    assert result == {"id": "prop-1", "name": "test"}
+    assert result == {
+        "id": "prop-1",
+        "name": "test",
+        "notice": None,
+        "planner_reasons": [],
+    }
 
 
 import asyncio
@@ -181,6 +187,7 @@ async def test_list_proposals():
     service_mock.list_pending_approval_paginated = AsyncMock(
         return_value=([fake_proposal], True, "cursor-1")
     )
+    service_mock.submitted_changes_failed_since = AsyncMock(return_value=[])
 
     with patch(
         "api.v1.proposals_routes.ProposalService", return_value=service_mock
@@ -198,6 +205,7 @@ async def test_list_proposals():
         "has_more": True,
         "next_cursor": "cursor-1",
         "proposals": [{"id": "p1", "status": "pending"}],
+        "notices": [],
     }
 
 

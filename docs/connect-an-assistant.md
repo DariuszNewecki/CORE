@@ -145,8 +145,10 @@ With a running CORE, the assistant can take a change to the repository CORE runs
     ```
 
 4. **Commit.** The daemon applies the approved change and commits it, with the assistant
-   as author and CORE as committer. If another commit landed after the check, CORE
-   refuses the change; have the assistant check and submit it again.
+   as author and CORE as committer. If another commit landed after the check, the change
+   can no longer run: `approve` refuses it, or, when the commit lands after your approval,
+   `core proposals list` and `show` say that it was not carried out. Have the assistant check
+   and submit it again, then approve the new proposal.
 
 Nothing lands without step 3. An assistant with its own OS account is refused there (403);
 one that runs as you is not, and the approval's record says so.

@@ -788,6 +788,35 @@ class BlackboardQueryService:
             "created_at": row[4].isoformat() if row[4] else None,
         }
 
+    # ID: adb80973-9ea9-47fe-917a-748ba980747d
+    async def fetch_run_decisions(self, run_id: str) -> list[dict[str, Any]]:
+        """Return the decision payloads one goal run posted, in their order.
+
+        Matches on the subject alone (``goal_run.<run_id>.decision.<n>``), so
+        the subject-prefix index serves it. ``run_id`` must hold no LIKE
+        wildcard; the caller checks its form.
+        """
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            result = await session.execute(
+                text(
+                    """
+                    SELECT payload
+                    FROM core.blackboard_entries
+                    WHERE entry_type = 'report'
+                      AND subject LIKE :subject_prefix
+                    """
+                ),
+                {"subject_prefix": f"goal_run.{run_id}.decision.%"},
+            )
+            rows = result.fetchall()
+
+        payloads = [
+            row[0] if isinstance(row[0], dict) else json.loads(row[0]) for row in rows
+        ]
+        return sorted(payloads, key=lambda payload: int(payload.get("index") or 0))
+
     # ID: 1f795cbe-a9c4-4d2d-a8d1-6f7c5d5af3a3
     async def fetch_entries_by_run_id(self, run_id: str) -> list[dict[str, Any]]:
         """

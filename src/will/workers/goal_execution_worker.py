@@ -78,6 +78,7 @@ from shared.workers.base import Worker
 from will.orchestration.goal_run_probes import run_and_record_probes
 from will.orchestration.goal_run_records import (
     blackboard_safe,
+    planner_decisions,
     post_decision_records,
     post_finding_records,
     post_reconnaissance_records,
@@ -353,10 +354,13 @@ class GoalExecutionWorker(Worker):
 
         Every exit is either a persisted PENDING Proposal + a `post_report`
         outcome, or a refusal + a `post_observation` outcome — never a
-        partial or silently-dropped result.
+        partial or silently-dropped result. The planner's decisions are
+        posted first, so they are kept when the plan is refused and are there
+        before anyone can see the Proposal, which names the run (#905).
         """
         from will.agents.planner_agent import PlannerAgent
 
+        planner = None
         try:
             planner = PlannerAgent(
                 cognitive_service=self._context.cognitive_service,
@@ -365,10 +369,17 @@ class GoalExecutionWorker(Worker):
             )
             plan = await planner.create_execution_plan(self.goal)
         except Exception as exc:
+            await post_decision_records(
+                self, run_id, {"decisions": planner_decisions(planner)}
+            )
             await self._refuse_proposal_creation(
                 run_id, reason="planning_failed", detail=str(exc)
             )
             return
+
+        await post_decision_records(
+            self, run_id, {"decisions": planner_decisions(planner)}
+        )
 
         if not plan:
             await self._refuse_proposal_creation(
@@ -378,6 +389,10 @@ class GoalExecutionWorker(Worker):
             )
             return
 
+        from will.autonomy.goal_proposal_reasons import (
+            GOAL_PROPOSAL_CREATED_BY,
+            goal_run_ref,
+        )
         from will.autonomy.plan_to_proposal import (
             PlanConversionRefused,
             convert_execution_plan,
@@ -404,12 +419,12 @@ class GoalExecutionWorker(Worker):
             actions=actions,
             scope=scope,
             status=ProposalStatus.PENDING,
-            created_by="api.develop_goal",
+            created_by=GOAL_PROPOSAL_CREATED_BY,
             # ADR-168 Amendment 2026-10-10 A2: a goal is a governor request,
             # recorded verbatim; CORE's planner/coder writes the bytes.
             provenance=ProposalProvenance(
                 anchor_kind="governor_request",
-                anchor_refs=[self.goal],
+                anchor_refs=[self.goal, goal_run_ref(run_id)],
                 problem_owner="governor",
                 producer="core:goal_execution",
             ),

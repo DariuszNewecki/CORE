@@ -163,7 +163,15 @@ class PlannerAgent:
                             "based on Constitution and QA standards"
                         ),
                         chosen_action=f"Generated plan with {len(plan)} steps",
-                        context={"goal": goal, "steps": len(plan)},
+                        context={
+                            "goal": goal,
+                            "steps": len(plan),
+                            # The planner's own words for each step (#905).
+                            "plan": [
+                                {"action": task.action, "purpose": task.step}
+                                for task in plan
+                            ],
+                        },
                         confidence=0.9,
                     )
                     return plan
@@ -173,6 +181,18 @@ class PlannerAgent:
                         "Plan validation failed on attempt %d: %s", attempt + 1, e
                     )
                     if attempt == self.max_retries - 1:
+                        self.tracer.record(
+                            agent=self.__class__.__name__,
+                            decision_type="task_execution",
+                            rationale=f"The last plan was not valid: {e}",
+                            chosen_action="Refused the plan after the last retry",
+                            context={
+                                "goal": goal,
+                                "steps": 0,
+                                "attempts": self.max_retries,
+                            },
+                            confidence=0.0,
+                        )
                         raise
 
         self.tracer.record(

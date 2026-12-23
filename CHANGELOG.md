@@ -8,11 +8,24 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **A proposal made from a goal carries the planner's reasons (#905).** CORE records why the planner chose its plan, also
+  when the plan is refused. The proposal names the run that holds the reasons, and `GET /v1/proposals/{id}` returns them
+  as `planner_reasons`.
+
 ### Changed
 
 - **Looking up findings by the start of their subject uses an index (#896).** One database migration
   (`20261223_896_blackboard_subject_prefix_index`): it adds an index to `core.blackboard_entries`, and writes to that
   table wait while it is built.
+
+### Fixed
+
+- **A submitted change that another commit overtook is no longer approved in vain (#1648):** such a change runs only on the
+  commit it was checked against. `core proposals approve` now refuses it with the reason. When the commit lands after the
+  approval, `core proposals list` and `show` say that the change was not carried out, and what to do next. Nothing is
+  rebased, submitted or approved again automatically. The installer brings core-cli 2.1.4, which shows this.
 
 ## [3.4.4] — 2026-12-23
 

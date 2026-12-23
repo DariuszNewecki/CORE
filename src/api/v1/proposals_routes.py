@@ -56,6 +56,12 @@ from shared.context import CoreContext
 from shared.infrastructure.background_pause import paused_notice
 from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 from shared.logger import getLogger
+from will.autonomy.goal_proposal_reasons import planner_reasons
+from will.autonomy.outdated_change import (
+    list_notices,
+    proposal_notice,
+    recently_failed,
+)
 from will.autonomy.proposal import ProposalStatus
 from will.autonomy.proposal_service import ProposalService
 from will.autonomy.proposal_state_manager import ProposalNotFoundError
@@ -274,7 +280,10 @@ async def create_proposal(
         "List proposals, optionally filtered by `status`. When `status` is "
         "omitted, returns proposals awaiting approval. `limit` is capped at 500. "
         "Pass `after=<next_cursor>` from a previous response to advance the page. "
-        "F-34 (web dashboard) consumes this endpoint to render the proposal queue."
+        "F-34 (web dashboard) consumes this endpoint to render the proposal queue. "
+        "`notices` names each change that can no longer run because another commit "
+        "landed first, with what to do next; without `status` it also names "
+        "approved ones that failed for that reason in the last 72 hours."
     ),
 )
 # ID: b6575d68-b902-4071-8497-76b053430fec
@@ -292,8 +301,10 @@ async def list_proposals(
     Returns `has_more` and `next_cursor` for keyset pagination.
     """
     service = ProposalService(session)
+    failed: list = []
 
     if status is None:
+        failed = await recently_failed(service)
         (
             proposals,
             has_more,
@@ -321,6 +332,7 @@ async def list_proposals(
         "has_more": has_more,
         "next_cursor": next_cursor,
         "proposals": [p.to_dict() for p in proposals],
+        "notices": await asyncio.to_thread(list_notices, [*proposals, *failed]),
     }
 
 
@@ -358,7 +370,9 @@ async def get_proposal_chain(
     summary="Fetch a single proposal",
     description=(
         "Return a proposal by `proposal_id`. Returns 404 if no proposal "
-        "exists with that id."
+        "exists with that id. `notice` is null, or says that the change can no "
+        "longer run and what to do next. `planner_reasons` holds, for a proposal "
+        "made from a goal, the decisions its planner recorded."
     ),
 )
 # ID: f99b7ebf-5664-4642-9ac0-500b2fa56216
@@ -374,7 +388,11 @@ async def get_proposal(
             status_code=404,
             detail=f"Proposal not found: {proposal_id}",
         )
-    return proposal.to_dict()
+    return {
+        **proposal.to_dict(),
+        "notice": await asyncio.to_thread(proposal_notice, proposal),
+        "planner_reasons": await planner_reasons(proposal),
+    }
 
 
 @router.post(
@@ -389,7 +407,8 @@ async def get_proposal(
         "(400 otherwise). `notice` is null, or says that background work is "
         "paused, why, and how to resume it: the approval stands and waits. "
         "Returns 404 if the proposal doesn't exist; 400 if the "
-        "proposal is in a non-approvable state."
+        "proposal is in a non-approvable state, or if another commit landed "
+        "after its change was checked, so that it could not run."
     ),
 )
 # ID: 499722f9-8c4c-4d04-99b2-aed56329c592
@@ -413,6 +432,11 @@ async def approve_proposal(
             ),
         )
     service = ProposalService(session)
+    proposal = await service.get(proposal_id)
+    if proposal is not None and proposal.status is ProposalStatus.PENDING:
+        outdated = await asyncio.to_thread(proposal_notice, proposal)
+        if outdated:
+            raise HTTPException(status_code=400, detail=f"Not approved. {outdated}")
     try:
         await service.approve(
             proposal_id,

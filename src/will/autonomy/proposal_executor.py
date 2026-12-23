@@ -36,6 +36,7 @@ from shared.infrastructure.intent.vocabulary_projection import (
 from shared.logger import getLogger
 from shared.protocols.cognitive_flow_delegate import CognitiveFlowDelegate
 from will.autonomy.daily_spend_cap import refuse_when_daily_spend_cap_reached
+from will.autonomy.outdated_change import failed_outdated
 from will.autonomy.proposal import ProposalStatus
 from will.autonomy.proposal_execution_pipeline import (
     CommitOutcome,
@@ -515,6 +516,8 @@ class ProposalExecutor:
                         aid for aid, res in action_results.items() if not res["ok"]
                     ]
                     reason = f"Actions failed: {', '.join(failed_actions)}"
+                    if outdated := failed_outdated(action_results):
+                        reason = f"{reason}. {outdated}"
                     # Roll back first, so an incomplete rollback is part of
                     # the recorded failure reason (#871).
                     rollback_problem = rollback_proposal(

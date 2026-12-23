@@ -260,6 +260,20 @@ async def test_get_proposal_returns_proposal_dict():
     assert out["proposal_id"] == pid
 
 
+async def test_get_proposal_carries_the_planners_reasons():
+    reasons = [{"index": 1, "rationale": "because"}]
+    with (
+        patch("api.v1.proposals_routes.ProposalService") as svc,
+        patch(
+            "api.v1.proposals_routes.planner_reasons", AsyncMock(return_value=reasons)
+        ),
+    ):
+        svc.return_value.get = AsyncMock(return_value=_stub_proposal())
+        out = await get_proposal(proposal_id="p", session=_mock_session())
+
+    assert out["planner_reasons"] == reasons
+
+
 async def test_get_proposal_not_found_raises_404():
     """Unknown proposal_id raises HTTPException(404)."""
     session = _mock_session()
@@ -309,6 +323,49 @@ async def test_approve_proposal_stamps_the_verified_governor():
         approval_authority="principal.governor",
         approved_by_original="darek",
     )
+
+
+async def test_approve_proposal_refuses_a_change_that_can_no_longer_run():
+    """Another commit landed since it was checked (#1648): say so, do not approve."""
+    proposal = _stub_proposal()
+    proposal.status = ProposalStatus.PENDING
+    with (
+        patch("api.v1.proposals_routes.ProposalService") as mock_svc_cls,
+        patch(
+            "api.v1.proposals_routes.proposal_notice",
+            return_value="This change can no longer run: why. What to do next: x",
+        ),
+    ):
+        service = AsyncMock()
+        service.get.return_value = proposal
+        mock_svc_cls.return_value = service
+        with pytest.raises(HTTPException) as exc_info:
+            await approve_proposal(
+                proposal_id="p",
+                payload=ApproveRequest(),
+                user=_GOVERNOR,
+                session=_mock_session(),
+            )
+    assert exc_info.value.status_code == 400
+    assert exc_info.value.detail.startswith("Not approved. This change can no longer")
+    service.approve.assert_not_awaited()
+
+
+async def test_list_proposals_names_a_change_that_failed_for_that_reason():
+    """The plain list shows what waits; an approved change that failed is named."""
+    failed = _stub_proposal()
+    with (
+        patch("api.v1.proposals_routes.ProposalService") as mock_svc_cls,
+        patch("api.v1.proposals_routes.list_notices", side_effect=lambda ps: [len(ps)]),
+    ):
+        service = AsyncMock()
+        service.list_pending_approval_paginated.return_value = ([], False, None)
+        service.submitted_changes_failed_since.return_value = [failed]
+        mock_svc_cls.return_value = service
+        out = await list_proposals(
+            status=None, limit=50, after=None, session=_mock_session()
+        )
+    assert (out["count"], out["notices"]) == (0, [1])
 
 
 async def test_approve_proposal_says_when_the_work_is_paused():

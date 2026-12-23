@@ -157,6 +157,27 @@ async def post_reconnaissance_records(
         )
 
 
+# ID: 32965a1a-37d3-46ca-b005-322bd328b2a9
+def planner_decisions(planner: Any) -> list[dict[str, Any]]:
+    """The planner's own decisions, ready for ``post_decision_records``.
+
+    The tracer keeps its decisions in memory and PlannerAgent never calls
+    save_trace(), so nothing durable exists to read back later. Copying the
+    structured decisions here is what puts the planner's reasoning on the
+    run's identity -- rationale, alternatives considered and confidence, not
+    chain-of-thought.
+    """
+    decisions = getattr(getattr(planner, "tracer", None), "decisions", None)
+    if not isinstance(decisions, list):
+        return []
+    return [
+        dataclasses.asdict(decision)
+        if dataclasses.is_dataclass(decision) and not isinstance(decision, type)
+        else {"decision": str(decision)}
+        for decision in decisions
+    ]
+
+
 # ID: 820b5632-4bdd-4a00-a142-a17e062d6d00
 async def post_decision_records(
     poster: RunRecordPoster, run_id: str, plan_data: dict[str, Any]
