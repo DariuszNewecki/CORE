@@ -143,7 +143,12 @@ async def test_get_proposal():
     mock_service_cls.assert_called_once_with(session)
     service.get.assert_awaited_once_with("prop-1")
     proposal.to_dict.assert_called_once_with()
-    assert result == {"id": "prop-1", "name": "test", "notice": None}
+    assert result == {
+        "id": "prop-1",
+        "name": "test",
+        "notice": None,
+        "planner_reasons": [],
+    }
 
 
 import asyncio

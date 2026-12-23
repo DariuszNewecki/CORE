@@ -17,7 +17,6 @@ ARCHITECTURAL NOTE:
 from __future__ import annotations
 
 import time
-from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -33,6 +32,7 @@ from will.agents.investigation_planner import (
     investigation_decisions,
 )
 from will.agents.planner_agent import PlannerAgent
+from will.orchestration.goal_run_records import planner_decisions
 
 
 if TYPE_CHECKING:
@@ -132,7 +132,7 @@ class ParsePhase:
             "steps_count": len(plan),
             "goal": goal,
             "reconnaissance": recon_data,
-            "decisions": self._decision_records(),
+            "decisions": planner_decisions(self._planner),
         }
 
         # Mirror under both keys.
@@ -178,28 +178,6 @@ class ParsePhase:
             "unavailable": result.data["unavailable"],
             "view": self._recon_scope,
         }
-
-    def _decision_records(self) -> list[dict[str, Any]]:
-        """Mirror the planner's decision trace for the run's own record.
-
-        The tracer keeps its decisions in memory and PlannerAgent never calls
-        save_trace(), so nothing durable exists to read back later. Copying the
-        structured decisions here is what puts the planner's reasoning on the
-        run's identity -- rationale, alternatives considered and confidence, not
-        chain-of-thought.
-        """
-        tracer = getattr(self._planner, "tracer", None)
-        decisions = getattr(tracer, "decisions", None)
-        if not decisions:
-            return []
-
-        records: list[dict[str, Any]] = []
-        for decision in decisions:
-            try:
-                records.append(asdict(decision))
-            except TypeError:  # not a dataclass — record what can be read
-                records.append({"decision": str(decision)})
-        return records
 
     async def _plan_investigation(
         self,

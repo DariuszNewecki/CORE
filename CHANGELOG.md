@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **A proposal made from a goal carries the planner's reasons (#905).** CORE records why the planner chose its plan, also
+  when the plan is refused. The proposal names the run that holds the reasons, and `GET /v1/proposals/{id}` returns them
+  as `planner_reasons`.
+
 ### Changed
 
 - **Looking up findings by the start of their subject uses an index (#896).** One database migration

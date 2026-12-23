@@ -248,7 +248,7 @@
           "Proposals"
         ],
         "summary": "Fetch a single proposal",
-        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id. `notice` is null, or says that the change can no longer run and what to do next.",
+        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id. `notice` is null, or says that the change can no longer run and what to do next. `planner_reasons` holds, for a proposal made from a goal, the decisions its planner recorded.",
         "operationId": "get_proposal_v1_proposals__proposal_id__get",
         "parameters": [
           {
@@ -5301,6 +5301,15 @@
               }
             ],
             "title": "Notice"
+          },
+          "planner_reasons": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Planner Reasons",
+            "default": []
           }
         },
         "type": "object",

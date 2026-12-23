@@ -22,9 +22,6 @@ async def test_ParsePhase_execute() -> None:
     phase._planner = MagicMock()
     phase._planner.create_execution_plan = AsyncMock(return_value=plan)
 
-    # Decision records helper.
-    phase._decision_records = MagicMock(return_value={"decisions": []})
-
     context = MagicMock()
     context.goal = "make it faster"
     context.workflow_type = "developer"

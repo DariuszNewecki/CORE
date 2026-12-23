@@ -260,6 +260,20 @@ async def test_get_proposal_returns_proposal_dict():
     assert out["proposal_id"] == pid
 
 
+async def test_get_proposal_carries_the_planners_reasons():
+    reasons = [{"index": 1, "rationale": "because"}]
+    with (
+        patch("api.v1.proposals_routes.ProposalService") as svc,
+        patch(
+            "api.v1.proposals_routes.planner_reasons", AsyncMock(return_value=reasons)
+        ),
+    ):
+        svc.return_value.get = AsyncMock(return_value=_stub_proposal())
+        out = await get_proposal(proposal_id="p", session=_mock_session())
+
+    assert out["planner_reasons"] == reasons
+
+
 async def test_get_proposal_not_found_raises_404():
     """Unknown proposal_id raises HTTPException(404)."""
     session = _mock_session()

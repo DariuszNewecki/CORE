@@ -516,6 +516,88 @@ async def test_create_proposal_only_success_persists_pending_and_never_touches_o
     worker._blackboard.post_observation.assert_not_called()
 
 
+def _planner(*, plan: list | None = None, error: Exception | None = None) -> MagicMock:
+    """A planner that records one decision with a real tracer record."""
+    from will.orchestration.decision_tracer import Decision
+
+    planner = MagicMock()
+    planner.tracer.decisions = [
+        Decision(
+            timestamp="2026-12-23T00:00:00",
+            agent="PlannerAgent",
+            decision_type="task_execution",
+            context={"steps": 1},
+            rationale="the goal names one file",
+            chosen_action="Generated plan with 1 steps",
+            alternatives_considered=[],
+            confidence=0.9,
+        )
+    ]
+    planner.create_execution_plan = AsyncMock(return_value=plan, side_effect=error)
+    return planner
+
+
+async def test_a_goal_proposal_names_the_run_that_holds_the_planners_reasons() -> None:
+    """#905: the reasons are posted before the proposal exists, and the
+    proposal says under which run."""
+    worker = _make_worker(
+        workflow_type="code_modification", write=True, create_proposal_only=True
+    )
+    order: list[str] = []
+    worker._blackboard.post_report = AsyncMock(
+        side_effect=lambda subject, *_a, **_k: order.append(subject)
+    )
+    session = MagicMock(commit=AsyncMock())
+    repo = MagicMock()
+
+    async def create(_proposal: object) -> str:
+        order.append("proposal")
+        return "proposal-123"
+
+    repo.create = AsyncMock(side_effect=create)
+    planner = _planner(plan=[_task("file.edit", "src/foo.py")])
+    with (
+        patch("will.agents.planner_agent.PlannerAgent", return_value=planner),
+        patch(
+            "will.autonomy.proposal_repository.ProposalRepository", return_value=repo
+        ),
+        patch("body.services.service_registry.service_registry") as registry,
+    ):
+        registry.session = MagicMock(return_value=_FakeSessionCM(session))
+        await worker.run()
+
+    run = f"goal_run.{worker.run_id}"
+    assert order == [f"{run}.start", f"{run}.decision.1", "proposal", f"{run}.outcome"]
+    _, payload = worker._blackboard.post_report.call_args_list[1].args
+    assert payload["rationale"] == "the goal names one file"
+    assert payload["index"] == 1
+    (created,) = repo.create.call_args.args
+    assert created.provenance.anchor_refs == [worker.goal, run]
+
+
+@pytest.mark.parametrize(
+    ("planner", "reason"),
+    [
+        (_planner(error=RuntimeError("not a valid plan")), "planning_failed"),
+        (_planner(plan=[]), "empty_plan"),
+        (_planner(plan=[_task("file.edit", None)]), "plan_conversion_refused"),
+    ],
+)
+async def test_a_refused_plan_keeps_the_planners_reasons(
+    planner: MagicMock, reason: str
+) -> None:
+    worker = _make_worker(
+        workflow_type="code_modification", write=True, create_proposal_only=True
+    )
+    with patch("will.agents.planner_agent.PlannerAgent", return_value=planner):
+        await worker.run()
+
+    _, outcome = worker._blackboard.post_observation.call_args.args
+    assert outcome["reason"] == reason
+    subjects = [c.args[0] for c in worker._blackboard.post_report.call_args_list]
+    assert f"goal_run.{worker.run_id}.decision.1" in subjects
+
+
 async def test_create_proposal_only_refuses_on_refactor_modularity() -> None:
     """refactor_modularity bypasses the planner's own action choice
     entirely -- the plan cannot describe what will execute, so the
