@@ -24,3 +24,29 @@ def test_InvalidPayloadError():
 
     with pytest.raises(InvalidPayloadError):
         raise InvalidPayloadError("bad payload")
+
+
+from unittest.mock import AsyncMock, MagicMock
+
+from shared.infrastructure.clients.qdrant_client import QdrantService
+
+
+# ID: 4a002b39-d904-4d38-8ca2-b2a495a8fb37
+def test_QdrantService():
+    """Happy path: service initializes with an injected mock client and exposes settings."""
+    mock_client = MagicMock()
+    mock_client.get_collections = AsyncMock()
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        api_key="test-key",
+        collection_name="test_collection",
+        vector_size=384,
+        client=mock_client,
+    )
+
+    assert service.url == "http://localhost:6333"
+    assert service.api_key == "test-key"
+    assert service.collection_name == "test_collection"
+    assert service.vector_size == 384
+    assert service.client is mock_client
