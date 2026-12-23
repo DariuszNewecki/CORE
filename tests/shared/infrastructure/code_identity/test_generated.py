@@ -26,3 +26,17 @@ def test_CodeDrift():
     )
     assert drift.suspends_autonomy is True
     assert drift.reason == "disk differs"
+
+
+
+
+# ID: 45fa4151-5e78-4ddd-aa00-dc30a378c684
+def test_CodeDrift_suspends_autonomy() -> None:
+    drift = CodeDrift(state="stale")
+    assert drift.suspends_autonomy is True
+
+    drift = CodeDrift(state="unknown")
+    assert drift.suspends_autonomy is True
+
+    drift = CodeDrift(state="fresh")
+    assert drift.suspends_autonomy is False
