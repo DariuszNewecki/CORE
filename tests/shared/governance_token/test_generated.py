@@ -58,3 +58,12 @@ from shared.governance_token import current_approval_authority
 # ID: 568fddf6-1cde-4850-a13d-085c91f3935f
 def test_current_approval_authority():
     assert current_approval_authority() is None
+
+
+from shared.governance_token import verify_authorization
+
+
+# ID: 12a36900-8aa7-4624-b5a2-ce73f430b39f
+def test_verify_authorization():
+    # Root authority exemption: action.execute is exempt and returns without raising
+    assert verify_authorization("action.execute") is None
