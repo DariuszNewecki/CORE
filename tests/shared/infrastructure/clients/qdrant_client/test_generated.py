@@ -76,10 +76,6 @@ async def test_QdrantService_ensure_collection():
     mock_client.recreate_collection.assert_not_awaited()
 
 
-
-
-
-
 @pytest.mark.asyncio
 # ID: 836ff909-fec1-45fb-8ace-e2c5b0176975
 async def test_QdrantService_drop_and_recreate_collection():
@@ -100,3 +96,32 @@ async def test_QdrantService_drop_and_recreate_collection():
     assert call_kwargs["collection_name"] == "my_collection"
     assert call_kwargs["on_disk_payload"] is True
     assert call_kwargs["vectors_config"].size == 768
+
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 42097670-0aea-4918-8b2d-823949adcea6
+async def test_QdrantService_list_collections():
+    mock_client = MagicMock()
+    collection_a = MagicMock()
+    collection_a.name = "alpha"
+    collection_b = MagicMock()
+    collection_b.name = "beta"
+    mock_response = MagicMock()
+    mock_response.collections = [collection_a, collection_b]
+    mock_client.get_collections = AsyncMock(return_value=mock_response)
+
+    service = QdrantService(
+        url="http://localhost:6333",
+        collection_name="test_collection",
+        vector_size=384,
+        client=mock_client,
+    )
+
+    result = await service.list_collections()
+
+    assert result == ["alpha", "beta"]
+    mock_client.get_collections.assert_awaited_once_with()
