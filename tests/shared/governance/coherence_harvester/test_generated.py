@@ -162,3 +162,45 @@ def test_GovernanceClaimHarvester(tmp_path: Path):
     assert claim.category == "adr"
     assert claim.source_path == ".specs/DECISIONS.md"
     intent_repo.iter_documents.assert_called_once_with(skip_components={"META"})
+
+
+
+
+
+# ID: 53ce2ec4-0570-43c8-b7b2-3ee8a5b4548b
+def test_GovernanceClaimHarvester_harvest(tmp_path: Path):
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+
+    intent_repo = MagicMock()
+    intent_repo.iter_documents.return_value = iter([])
+
+    register = MagicMock()
+
+    harvester = GovernanceClaimHarvester(
+        repo_root=repo_root,
+        register=register,
+        intent_repo=intent_repo,
+    )
+
+    adr_claim = MagicMock()
+    harvester._extract_markdown = MagicMock(return_value=iter([adr_claim]))
+    harvester._extract_structured = MagicMock(return_value=iter([]))
+
+    decisions_file = tmp_path / "specs" / "DECISIONS.md"
+
+    import shared.governance.coherence_harvester as coherence_harvester_module
+
+    original_specs_root = coherence_harvester_module.specs_root_for
+    coherence_harvester_module.specs_root_for = lambda _root: decisions_file.parent
+    try:
+        decisions_file.parent.mkdir(parents=True, exist_ok=True)
+        decisions_file.write_text("# Decisions\n", encoding="utf-8")
+
+        claims = list(harvester.harvest())
+    finally:
+        coherence_harvester_module.specs_root_for = original_specs_root
+
+    assert claims == [adr_claim]
+    harvester._extract_markdown.assert_called_once_with(decisions_file, "adr")
+    intent_repo.iter_documents.assert_called_once_with(skip_components={"META"})
