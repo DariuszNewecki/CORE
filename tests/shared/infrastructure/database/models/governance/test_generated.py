@@ -61,7 +61,6 @@ def test_FixRun():
     session.flush.assert_called_once()
 
 
-
 from shared.infrastructure.database.models.governance import CoverageRun
 
 
@@ -112,3 +111,42 @@ def test_CoverageRun():
     # Ensure the class is a proper declarative model with the expected table
     assert CoverageRun.__table__ is not None
     assert CoverageRun.__table__.name == "coverage_runs"
+
+
+from shared.infrastructure.database.models.governance import RefactorRun
+
+
+# ID: 25ae5e7a-43de-48e2-a352-538580c3abfd
+def test_RefactorRun():
+    run_id = uuid.uuid4()
+    run = RefactorRun(
+        id=run_id,
+        goal="Refactor governance module",
+        write=False,
+        status="pending",
+        requested_by="alice",
+    )
+
+    assert run.id == run_id
+    assert run.goal == "Refactor governance module"
+    assert run.write is False
+    assert run.status == "pending"
+    assert run.requested_by == "alice"
+
+    assert RefactorRun.__tablename__ == "refactor_runs"
+    assert RefactorRun.__table_args__ == ({"schema": "core"},)
+
+    columns = {c.name for c in RefactorRun.__table__.columns}
+    for expected in (
+        "id",
+        "goal",
+        "write",
+        "status",
+        "requested_by",
+        "requested_at",
+        "started_at",
+        "finished_at",
+        "result",
+        "error",
+    ):
+        assert expected in columns
