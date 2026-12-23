@@ -184,3 +184,18 @@ def test_PromptModel_load(tmp_path: Path) -> None:
     assert kwargs["_artifact_path"] == artifact_dir
     assert isinstance(instance, PromptModel)
     assert instance._artifact is fake_artifact
+
+
+
+
+# ID: 49c2e27d-15b1-4c94-be70-0243b5415928
+def test_PromptModel_manifest():
+    from shared.ai.prompt_model import PromptModel
+
+    model = PromptModel.__new__(PromptModel)
+    model._artifact = MagicMock()
+    model._artifact.manifest = MagicMock()
+
+    result = model.manifest
+
+    assert result is model._artifact.manifest
