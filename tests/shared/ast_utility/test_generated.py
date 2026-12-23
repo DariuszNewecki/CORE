@@ -178,7 +178,6 @@ def test_extract_parameters():
     assert result == ["x", "y", "z"]
 
 
-
 from shared.ast_utility import FunctionCallVisitor
 
 
@@ -195,3 +194,22 @@ foo()
     visitor.visit(tree)
 
     assert visitor.calls == ["foo", "bar", "foo"]
+
+
+
+
+
+# ID: ec66ee84-107f-4e52-8cc3-68486e55c93e
+def test_FunctionCallVisitor_visit_Call():
+    visitor = FunctionCallVisitor()
+
+    code = "foo(1, 2)\nobj.bar(3)\n"
+    tree = ast.parse(code)
+
+    call_nodes = [node for node in ast.walk(tree) if isinstance(node, ast.Call)]
+    assert len(call_nodes) == 2
+
+    for node in call_nodes:
+        visitor.visit_Call(node)
+
+    assert visitor.calls == ["foo", "bar"]
