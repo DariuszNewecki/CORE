@@ -15,8 +15,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   and commits it to your branch without asking. `daemon-stop`, `daemon-status` and `stop.sh` cover the new process.
 - **`fix.logging` waits for your approval (#1631):** it is now rated `moderate`, also in the law a new project starts
   with. The repair damaged files; the rating can go back to `safe` once the rewritten repair has proven itself.
-- **The installer brings core-cli 2.1.1:** `core proposals reject --not-a-problem` says the finding itself is wrong; CORE
-  then stops reporting that rule on that file (#920).
+- **The installer brings core-cli 2.1.2:** `core proposals show` and `approve` print a proposal exactly as it is. Before,
+  text in square brackets disappeared (`text[room]` was shown as `text`), so you saw another change than the one you
+  approved. Upgrade before you approve: `pip install --upgrade core-cli`. New since 2.1.0: `core proposals reject
+  --not-a-problem` says the finding itself is wrong; CORE then stops reporting that rule on that file (#920).
 - **One copy of the GRC catalogs:** the root folder `grc-catalogs/` is gone; the repository and the installed package
   both read `src/shared/_grc_catalogs/`. A `grc-catalogs/` folder in your own repository is no longer read: add catalogs
   as a plug-in. The licence-gated text for `core-admin grc ingest` now goes in `var/grc-internal/`.
