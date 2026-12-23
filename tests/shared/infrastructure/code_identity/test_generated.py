@@ -141,7 +141,6 @@ def test_loaded_code_identity():
         assert loaded_code_identity() == "abc123"
 
 
-
 from shared.infrastructure.code_identity import code_drift
 
 
@@ -175,3 +174,31 @@ def test_code_drift():
 
     assert result.state == "match"
     mock_compute.assert_called_once_with(fake_git)
+
+
+
+from shared.infrastructure.code_identity import reset_process_identity
+
+
+# ID: ba0b41b2-6cb8-46be-a36b-5b6c9d490388
+def test_reset_process_identity():
+    import shared.infrastructure.code_identity as mod
+
+    identity = mod._ProcessIdentity
+    identity.captured = True
+    identity.release = True
+    identity.git = "abc123"
+    identity.loaded_identity = "some-id"
+    identity.capture_error = "boom"
+    identity.cached = "cached-value"
+    identity.cached_at = 123.45
+
+    reset_process_identity()
+
+    assert identity.captured is False
+    assert identity.release is False
+    assert identity.git is None
+    assert identity.loaded_identity is None
+    assert identity.capture_error is None
+    assert identity.cached is None
+    assert identity.cached_at == 0.0
