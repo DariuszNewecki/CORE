@@ -10,6 +10,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **`fix.logging` waits for your approval (#1631):** it is now rated `moderate`, also in the law a new project starts
+  with. The repair damaged files; the rating can go back to `safe` once the rewritten repair has proven itself.
 - **The installer brings core-cli 2.1.1:** `core proposals reject --not-a-problem` says the finding itself is wrong; CORE
   then stops reporting that rule on that file (#920).
 - **One copy of the GRC catalogs:** the root folder `grc-catalogs/` is gone; the repository and the installed package

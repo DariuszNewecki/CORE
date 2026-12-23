@@ -63,7 +63,7 @@ actions:
     impact_level: safe
     artifact_types: [python]
   fix.logging:
-    impact_level: safe
+    impact_level: moderate
     artifact_types: [python]
   fix.modularity:
     impact_level: moderate
