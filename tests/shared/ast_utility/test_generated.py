@@ -104,3 +104,22 @@ def test_ShadowedSymbol():
     assert symbol.name == "my_func"
     assert symbol.definition_line == 10
     assert symbol.orphan_line == 2
+
+
+
+
+# ID: 839515c9-2a5c-454a-b388-18b50293551e
+def test_find_orphan_shadowed_symbols():
+    from shared.ast_utility import find_orphan_shadowed_symbols
+
+    source = "# ID: orphan-anchor\ndef public_symbol():\n    return 1\n"
+
+    with patch(
+        "shared.ast_utility.find_orphan_id_lines",
+        return_value=[(1, "orphan-anchor")],
+    ):
+        result = find_orphan_shadowed_symbols(source)
+
+    assert len(result) == 1
+    assert result[0].name == "public_symbol"
+    assert result[0].definition_line == 2
