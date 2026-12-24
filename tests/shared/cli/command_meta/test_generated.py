@@ -75,3 +75,22 @@ def test_get_command_meta():
 
     result = get_command_meta(sample_command)
     assert result == meta
+
+
+from shared.cli.command_meta import infer_metadata_from_function
+
+
+# ID: 0ebf879b-fa0a-40d0-b99f-2e114d3755a6
+def test_infer_metadata_from_function():
+    # ID: ba673c64-f38d-4d60-a33a-4ce36eb973f4
+    def list_widgets():
+        """List all available widgets.
+
+        Additional details about listing widgets.
+        """
+
+    meta = infer_metadata_from_function(list_widgets, "widgets", group_prefix="will.")
+
+    assert meta.canonical_name == "will.widgets"
+    assert meta.summary == "List all available widgets."
+    assert meta.entrypoint == "list_widgets"
