@@ -115,3 +115,19 @@ def test_ShadowAuditDiff_new_findings():
     result = diff.new_findings()
 
     assert len(result) == 1
+
+
+# ID: 99b2161e-4ec8-480f-8641-9e62e78fb7ba
+def test_ShadowAuditDiff_resolved_findings():
+    disk_finding = {
+        "fingerprint": "abc123",
+        "id": "a",
+        "file": "x.py",
+        "line": 1,
+        "rule": "R1",
+    }
+    diff = ShadowAuditDiff([disk_finding], [])
+
+    resolved = diff.resolved_findings()
+
+    assert len(resolved) == 1
