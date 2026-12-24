@@ -62,3 +62,18 @@ def test_fallback_repo_root(tmp_path):
         result = fallback_repo_root(source_root)
 
     assert result == source_root
+
+
+from shared.config import resolve_default_mind_path
+
+
+# ID: 9aeb26e0-7443-49cb-9614-277c837de701
+def test_resolve_default_mind_path(tmp_path):
+    intent_dir = tmp_path / "repo" / ".intent"
+    intent_dir.mkdir(parents=True)
+
+    with patch("shared.config.discover_law_root", return_value=tmp_path / "repo"):
+        result = resolve_default_mind_path()
+
+    assert result == intent_dir
+    assert result.is_dir()
