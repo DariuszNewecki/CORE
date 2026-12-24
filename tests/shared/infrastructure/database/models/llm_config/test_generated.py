@@ -18,3 +18,24 @@ def test_RoleResourceAssignment():
     assert assignment.is_active is True
     assert RoleResourceAssignment.__tablename__ == "role_resource_assignments"
     assert RoleResourceAssignment.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.llm_config import SystemConfig
+
+
+# ID: 96c547ec-01ad-473d-9505-aa602bd76c4f
+def test_SystemConfig() -> None:
+    config = SystemConfig(
+        operating_mode="cloud_only",
+        llm_enabled=False,
+        request_timeout_seconds=600,
+        log_retention_months=12,
+        embed_model_revision="rev-123",
+    )
+
+    assert config.operating_mode == "cloud_only"
+    assert config.llm_enabled is False
+    assert config.request_timeout_seconds == 600
+    assert config.log_retention_months == 12
+    assert config.embed_model_revision == "rev-123"
+    assert SystemConfig.__tablename__ == "system_config"
