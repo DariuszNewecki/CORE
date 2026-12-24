@@ -24,10 +24,10 @@ src/cli/     Typer commands; Rich rendering only here
 
 ## Facts (update when they change)
 
-- PyPI: `core-runtime` 3.4.4 (2026-12-23; the audit lists the rules a change loosens, #1640,
-  and CORE says when its work is paused, #1647; consumers: users of the GitHub Action and of
-  a clone). MCP registry listing: `io.github.DariuszNewecki/core`. CI's released-engine pin
-  (`RELEASED_ENGINE`) is 3.4.4.
+- PyPI: `core-runtime` 3.4.5 (2026-12-24; a submitted change that another commit overtook is
+  refused at approval, with the reason, #1648; consumers: everyone who runs CORE with an
+  assistant that submits changes). MCP registry listing: `io.github.DariuszNewecki/core`. CI's released-engine pin
+  (`RELEASED_ENGINE`) is 3.4.5.
 - Latest proof run: 16 (2026-12-22, main fa8abb74; summary on #1609): full install on a
   clean Ubuntu machine, from the installer to an approved commit; passed. Runs 14 and 15
   found the faults it confirms fixed; run 13 (on 3.4.1 from PyPI, #1053) met the gate for
