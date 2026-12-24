@@ -123,8 +123,6 @@ def test_ShadowDiff_removed_symbols():
     mock_to_ref.assert_called_once_with("k1", disk_graph["symbols"]["k1"])
 
 
-
-
 # ID: 3c591aa1-106c-4970-8676-af8d21895589
 def test_ShadowDiff_added_symbols():
     disk_graph = {
@@ -144,3 +142,21 @@ def test_ShadowDiff_added_symbols():
     result = diff.added_symbols()
 
     assert len(result) == 1
+
+
+from shared.infrastructure.context.shadow_diff import SymbolRef
+
+
+# ID: e215accb-bce2-44fe-9117-9b2f930f3b06
+def test_SymbolRef():
+    ref = SymbolRef(
+        symbol_path="src/app/main.py::main",
+        name="main",
+        file_path="src/app/main.py",
+        kind="function",
+    )
+
+    assert ref.symbol_path == "src/app/main.py::main"
+    assert ref.name == "main"
+    assert ref.file_path == "src/app/main.py"
+    assert ref.kind == "function"
