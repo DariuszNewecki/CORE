@@ -164,3 +164,45 @@ def test_ModelPerformanceResult():
     assert isinstance(result.test_id, uuid.UUID)
     assert isinstance(result.evaluated_at, datetime)
     assert ModelPerformanceResult.__tablename__ == "model_performance_results"
+
+
+from shared.infrastructure.database.models.llm_config import LlmExchangeLog
+
+
+# ID: 5ebea9ee-885f-48c6-bbe6-54aa61572bab
+def test_LlmExchangeLog():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import Session
+
+    engine = create_engine("sqlite:///:memory:")
+    LlmExchangeLog.__table__.schema = None
+    LlmExchangeLog.__table__.create(engine)
+
+    with Session(engine) as session:
+        log = LlmExchangeLog(
+            id=uuid.uuid4(),
+            resource_name="test-resource",
+            cognitive_role="planner",
+            task_id=uuid.uuid4(),
+            prompt_tokens=120,
+            completion_tokens=80,
+            duration_ms=250,
+            model_snapshot="gpt-4o-2024-08-06",
+            cost_estimate=0.000123,
+            privacy_level="standard",
+            redacted=False,
+            ts=datetime.now(UTC),
+        )
+        session.add(log)
+        session.flush()
+
+        assert log.resource_name == "test-resource"
+        assert log.cognitive_role == "planner"
+        assert log.prompt_tokens == 120
+        assert log.completion_tokens == 80
+        assert log.model_snapshot == "gpt-4o-2024-08-06"
+        assert log.privacy_level == "standard"
+        assert log.redacted is False
+        assert log.id is not None
+        assert log.ts is not None
+        assert LlmExchangeLog.__tablename__ == "llm_exchange_log"
