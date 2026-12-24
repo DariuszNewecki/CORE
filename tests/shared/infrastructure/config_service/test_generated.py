@@ -85,3 +85,31 @@ def test_ConfigService_detach():
 
     assert service.db is None
     assert service._secrets_service is None
+
+
+# ID: bf0d18e2-f814-4502-a1bc-03574c0c9921
+async def test_ConfigService_get_secret():
+    db = MagicMock()
+    cache: dict = {}
+    cs = ConfigService(db, cache)
+
+    mock_secrets_service = MagicMock()
+    mock_secrets_service.get_secret = AsyncMock(return_value="super-secret-value")
+
+    with patch(
+        "shared.infrastructure.config_service.get_secrets_service",
+        new=AsyncMock(return_value=mock_secrets_service),
+    ):
+        result = await cs.get_secret(
+            "MY_SECRET",
+            audit_context="role-1",
+            resource_name="resource-x",
+        )
+
+    assert result == "super-secret-value"
+    mock_secrets_service.get_secret.assert_awaited_once_with(
+        db,
+        "MY_SECRET",
+        audit_context="role-1",
+        resource_name="resource-x",
+    )
