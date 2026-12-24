@@ -70,3 +70,18 @@ def test_ContextCache_get(tmp_path: Path):
 
     assert result == expected_packet
     mock_from_yaml.assert_called_once_with(str(cache_file))
+
+
+# ID: fbc3d331-564d-4893-a631-9472b8604f5f
+def test_ContextCache_set(tmp_path):
+    cache = ContextCache(cache_dir=str(tmp_path))
+    packet = {"key": "value"}
+
+    with patch(
+        "shared.infrastructure.context.cache.ContextSerializer.to_yaml"
+    ) as mock_to_yaml:
+        cache.set("mycachekey1234", packet)
+
+    mock_to_yaml.assert_called_once_with(
+        packet, str(tmp_path / "mycachekey1234.yaml"), cache._file_handler
+    )
