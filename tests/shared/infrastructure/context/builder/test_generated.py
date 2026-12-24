@@ -47,3 +47,22 @@ def test_ScopeTracker():
     assert "return 42" in baz["code"]
 
     assert tracker.stack == []
+
+
+from unittest.mock import MagicMock
+
+
+# ID: fd697e81-a804-4c9b-ab31-75f256abbc9f
+def test_ScopeTracker_visit_ClassDef():
+    tracker = ScopeTracker(source="example.py")
+
+    tree = ast.parse("class MyClass:\n    x = 1\n")
+    class_node = tree.body[0]
+
+    tracker._add_symbol = MagicMock()
+
+    tracker.visit_ClassDef(class_node)
+
+    tracker._add_symbol.assert_called_once_with(class_node)
+    assert len(tracker.stack) == 0
+    assert tracker.stack == []
