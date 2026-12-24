@@ -39,9 +39,6 @@
       scope:
         applies_to:
           - "src/**/*.py"
-        excludes:
-          - "src/shared/infrastructure/intent/intent_repository.py"
-          - "src/shared/infrastructure/specs/specs_repository.py"
 
     purity.no_dead_code:
       engine: workflow_gate
