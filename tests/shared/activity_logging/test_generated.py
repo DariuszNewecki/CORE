@@ -24,3 +24,36 @@ def test_new_activity_run():
 
     assert run.workflow_id == "workflow-123"
     assert run.run_id == fake_uuid
+
+
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+from shared.activity_logging import log_activity
+
+
+# ID: 925d3e4d-763a-4479-8d63-9287a2569237
+def test_log_activity():
+    run = SimpleNamespace(workflow_id="wf-1", run_id="run-2")
+
+    mock_logger = MagicMock()
+    with patch("shared.activity_logging.logger", mock_logger):
+        log_activity(
+            run,
+            event="phase:check",
+            status="info",
+            message="checking things",
+            details={"count": 3},
+        )
+
+    mock_logger.debug.assert_called_once()
+    args, kwargs = mock_logger.debug.call_args
+    assert args[0] == "checking things"
+    assert kwargs["extra"]["activity"] == {
+        "workflow_id": "wf-1",
+        "run_id": "run-2",
+        "event": "phase:check",
+        "status": "info",
+        "message": "checking things",
+        "details": {"count": 3},
+    }
