@@ -33,3 +33,28 @@ def test_CommandExposure():
     assert CommandExposure("governor-only") is CommandExposure.GOVERNOR_ONLY
     assert isinstance(CommandExposure.USER_FACING, str)
     assert {m.name for m in CommandExposure} == {"USER_FACING", "GOVERNOR_ONLY"}
+
+
+from shared.cli.command_meta import CommandMeta
+
+
+# ID: bc368791-1d71-417c-89e1-b6d365b1e13a
+def test_CommandMeta():
+    from shared.cli.command_meta import CommandBehavior, CommandExposure, CommandLayer
+
+    meta = CommandMeta(
+        canonical_name="inspect.drift.symbol",
+        behavior=CommandBehavior.READ,
+        layer=CommandLayer.BODY,
+        exposure=CommandExposure.USER_FACING,
+        summary="Inspect symbol drift",
+    )
+
+    assert meta.canonical_name == "inspect.drift.symbol"
+    assert meta.summary == "Inspect symbol drift"
+    assert meta.category == "inspect"
+    assert meta.aliases == []
+    assert meta.dangerous is False
+    assert meta.experimental is False
+    assert meta.requires_approval is False
+    assert meta.constitutional_constraints == []
