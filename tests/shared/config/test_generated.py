@@ -133,3 +133,15 @@ def test_Settings_initialize_for_test(tmp_path: Path) -> None:
     assert settings.MIND == tmp_path / ".intent"
     assert settings.SPECS == tmp_path / ".specs"
     assert settings._path_resolver is None
+
+
+# ID: 81a0842b-deae-4904-a636-cab0f6240043
+def test_Settings_get_path():
+    settings = Settings.model_construct(paths=MagicMock())
+    expected = Path("/tmp/some/path")
+    settings.paths.policy = MagicMock(return_value=expected)
+
+    result = Settings.get_path(settings, "data/raw")
+
+    settings.paths.policy.assert_called_once_with("data/raw")
+    assert result == expected
