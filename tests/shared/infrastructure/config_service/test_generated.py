@@ -113,3 +113,19 @@ async def test_ConfigService_get_secret():
         audit_context="role-1",
         resource_name="resource-x",
     )
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 20965c06-2031-41e6-bad6-607e98b2a664
+async def test_ConfigService_get_bool():
+    cache = {"my_bool": "true"}
+    service = ConfigService(db=None, cache=cache)
+
+    service.get = AsyncMock(return_value="true")
+
+    result = await service.get_bool("my_bool", default=False)
+
+    assert result is True
