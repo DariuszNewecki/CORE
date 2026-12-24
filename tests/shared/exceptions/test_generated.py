@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+
+# ID: 55da1f69-b1aa-414d-beba-e7c18ec61d7a
+def test_CoreException():
+    from shared.exceptions import CoreException
+
+    exc = CoreException("something went wrong")
+
+    assert exc.message == "something went wrong"
+    assert str(exc) == "something went wrong"
+    assert isinstance(exc, Exception)
+
+
+from shared.exceptions import CoreError
+
+
+# ID: e0dcb3ee-0058-44d8-ae51-fc2876b28c5f
+def test_CoreError():
+    error = CoreError("Operation failed", exit_code=2)
+    assert isinstance(error, CoreError)
+    assert str(error) == "Operation failed"
+    assert error.exit_code == 2
+
+    default_error = CoreError("Default error")
+    assert default_error.exit_code == 1
+    assert str(default_error) == "Default error"
