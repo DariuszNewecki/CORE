@@ -85,3 +85,14 @@ def test_ContextCache_set(tmp_path):
     mock_to_yaml.assert_called_once_with(
         packet, str(tmp_path / "mycachekey1234.yaml"), cache._file_handler
     )
+
+
+# ID: e8df6a0a-9662-41b9-9dd6-55788e52062a
+def test_ContextCache_put(tmp_path):
+    cache = ContextCache(cache_dir=str(tmp_path / "context_cache"))
+
+    with patch.object(ContextCache, "set") as mock_set:
+        packet = {"key": "value"}
+        cache.put("some-cache-key", packet)
+
+        mock_set.assert_called_once_with("some-cache-key", packet)
