@@ -83,7 +83,9 @@ from shared.config import Settings
 
 
 # ID: 0e154043-2825-452c-8d8f-42bb0cd3bc4f
-def test_Settings(tmp_path: Path) -> None:
+def test_Settings(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("QDRANT_URL", raising=False)
     with (
         patch("shared.config._load_dotenv_if_readable", return_value=False),
         patch("shared.config._read_secrets_file", return_value={}),
