@@ -1,0 +1,44 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+
+# ID: fb51bc34-6ab7-42de-aebe-b5fe4d1d4222
+def test_ContextCache(tmp_path):
+    from shared.infrastructure.context.cache import ContextCache
+
+    cache_dir = tmp_path / "context_cache"
+    handler = MagicMock()
+    cache = ContextCache(cache_dir=str(cache_dir), file_handler=handler)
+
+    # cache dir created on init
+    assert cache.cache_dir == cache_dir
+    assert cache_dir.exists()
+
+    packet = {"key": "value"}
+    cache_file = cache_dir / "abc123.yaml"
+
+    # avoid the repository-boundary check inside the real serializer by mocking it
+    # and manually creating the cache file to exercise get()/clear_all() happy paths
+    with (
+        patch(
+            "shared.infrastructure.context.cache.ContextSerializer.to_yaml"
+        ) as mock_to_yaml,
+        patch(
+            "shared.infrastructure.context.cache.ContextSerializer.from_yaml",
+            return_value=packet,
+        ) as mock_from_yaml,
+    ):
+        cache.set("abc123", packet)
+        mock_to_yaml.assert_called_once_with(packet, str(cache_file), handler)
+
+        cache_file.write_text("key: value\n", encoding="utf-8")
+
+        result = cache.get("abc123")
+        assert result == packet
+        mock_from_yaml.assert_called_once_with(str(cache_file))
+
+    # clear_all removes yaml entries and reports the count
+    removed = cache.clear_all()
+    assert removed == 1
+    assert not cache_file.exists()
