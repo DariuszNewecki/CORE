@@ -138,7 +138,6 @@ async def _restore_state(
         {
             "operating_mode": c.operating_mode,
             "llm_enabled": c.llm_enabled,
-            "request_timeout_seconds": c.request_timeout_seconds,
             "embed_model_revision": c.embed_model_revision,
             "log_retention_months": c.log_retention_months,
         }
