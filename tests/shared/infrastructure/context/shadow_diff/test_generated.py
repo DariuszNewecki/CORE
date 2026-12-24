@@ -201,3 +201,114 @@ def test_OrphanedCaller():
     assert caller.caller_name == "OrphanedCaller"
     assert caller.caller_file_path == "src/shared/infrastructure/context/shadow_diff.py"
     assert caller.orphaned_call == "missing_repo_symbol"
+
+
+# ID: 4ce9f0c2-8d27-472f-8d81-c6c7e148943d
+def test_ShadowDiff():
+    disk_graph = {
+        "metadata": {},
+        "symbols": {
+            "a.py::foo": {
+                "name": "foo",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [{"name": "x"}],
+                "calls": [],
+            },
+            "a.py::bar": {
+                "name": "bar",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [],
+                "calls": [],
+            },
+            "a.py::removed": {
+                "name": "removed",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [],
+                "calls": [],
+            },
+        },
+    }
+
+    shadow_graph = {
+        "metadata": {},
+        "symbols": {
+            "a.py::foo": {
+                "name": "foo",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [{"name": "x"}, {"name": "y"}],
+                "calls": ["removed"],
+            },
+            "a.py::bar": {
+                "name": "bar",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [],
+                "calls": [],
+            },
+            "a.py::added": {
+                "name": "added",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [],
+                "calls": [],
+            },
+        },
+    }
+
+    diff = ShadowDiff(disk_graph, shadow_graph)
+
+    added = diff.added_symbols()
+    assert [r.symbol_path for r in added] == ["a.py::added"]
+    assert added[0].name == "added"
+    assert added[0].kind == "function"
+
+    removed = diff.removed_symbols()
+    assert [r.symbol_path for r in removed] == ["a.py::removed"]
+    assert removed[0].name == "removed"
+
+    changed = diff.changed_signatures()
+    assert [d.symbol_path for d in changed] == ["a.py::foo"]
+    assert changed[0].disk_parameters == ({"name": "x"},)
+    assert changed[0].shadow_parameters == ({"name": "x"}, {"name": "y"})
+
+    orphans = diff.orphaned_callers()
+    assert len(orphans) == 1
+    assert orphans[0].caller_symbol_path == "a.py::foo"
+    assert orphans[0].orphaned_call == "removed"
+
+    assert diff.is_empty() is False
+
+
+# ID: 0ab1b973-a232-4c1b-b291-f0bfd8aa6b2b
+def test_ShadowDiff_empty():
+    graph = {
+        "metadata": {},
+        "symbols": {
+            "a.py::foo": {
+                "name": "foo",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [{"name": "x"}],
+                "calls": ["other"],
+            },
+            "a.py::other": {
+                "name": "other",
+                "type": "function",
+                "file_path": "a.py",
+                "parameters": [],
+                "calls": [],
+            },
+        },
+    }
+
+    diff = ShadowDiff(graph, graph)
+
+    assert diff.added_symbols() == []
+    assert diff.removed_symbols() == []
+    assert diff.changed_signatures() == []
+    assert diff.orphaned_callers() == []
+    assert diff.is_empty() is True
