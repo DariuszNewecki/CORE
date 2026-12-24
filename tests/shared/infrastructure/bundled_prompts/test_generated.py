@@ -16,3 +16,24 @@ def test_bundled_prompts_root():
 
     mock_files.assert_called_once_with("shared._prompts")
     assert result is fake_traversable
+
+
+from shared.infrastructure.bundled_prompts import bundled_prompt
+
+
+# ID: fdc8af46-a096-440c-9aa8-5458e189ba51
+def test_bundled_prompt():
+    fake_root = MagicMock()
+    fake_candidate = MagicMock()
+    fake_candidate.is_file.return_value = True
+    fake_candidate.is_dir.return_value = False
+    fake_root.joinpath.return_value = fake_candidate
+
+    with patch(
+        "shared.infrastructure.bundled_prompts.bundled_prompts_root",
+        return_value=fake_root,
+    ):
+        result = bundled_prompt("docstring_writer")
+
+    fake_root.joinpath.assert_called_once_with("docstring_writer")
+    assert result is fake_candidate
