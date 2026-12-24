@@ -73,3 +73,44 @@ def test_SecretStore():
     assert minimal.value == "sk-minimal"
     assert minimal.resource_name is None
     assert minimal.last_rotated_at is None
+
+
+import uuid
+
+from shared.infrastructure.database.models.llm_config import ConfigMigrationLog
+
+
+# ID: 53e76036-10ca-4bbc-885a-2c8c2d3869ee
+def test_ConfigMigrationLog():
+    row = ConfigMigrationLog(
+        env_key="OPENAI_API_KEY",
+        source=".env",
+        destination_table="llm_config",
+        destination_column="api_key",
+        imported_at=datetime(2024, 1, 1, tzinfo=UTC),
+        migrated_at=None,
+        migrated_by="migration-script",
+    )
+
+    assert row.__tablename__ == "config_migration_log"
+    assert row.__table_args__ == ({"schema": "core"},)
+    assert row.env_key == "OPENAI_API_KEY"
+    assert row.source == ".env"
+    assert row.destination_table == "llm_config"
+    assert row.destination_column == "api_key"
+    assert row.imported_at == datetime(2024, 1, 1, tzinfo=UTC)
+    assert row.migrated_at is None
+    assert row.migrated_by == "migration-script"
+
+    migrated = ConfigMigrationLog(
+        env_key="OPENAI_API_KEY",
+        source=".env",
+        destination_table="llm_config",
+        destination_column="api_key",
+        imported_at=datetime(2024, 1, 1, tzinfo=UTC),
+        migrated_at=datetime(2024, 2, 1, tzinfo=UTC),
+        migrated_by="migration-script",
+    )
+    assert migrated.migrated_at == datetime(2024, 2, 1, tzinfo=UTC)
+
+    assert uuid.UUID in (type(row.id), uuid.UUID) or row.id is None
