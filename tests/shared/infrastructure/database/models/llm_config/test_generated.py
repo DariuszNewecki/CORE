@@ -141,3 +141,26 @@ def test_CapabilityAlignmentTest():
 
     assert CapabilityAlignmentTest.__tablename__ == "capability_alignment_tests"
     assert CapabilityAlignmentTest.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.llm_config import ModelPerformanceResult
+
+
+# ID: 1cf47c2f-e7aa-4e3a-acd3-b1f40ebe1e34
+def test_ModelPerformanceResult():
+    result = ModelPerformanceResult(
+        resource_name="test-resource",
+        test_id=uuid.uuid4(),
+        score=95.5,
+        notes="good performance",
+        triggered_by="registration",
+        evaluated_at=datetime.now(UTC),
+    )
+
+    assert result.resource_name == "test-resource"
+    assert result.score == 95.5
+    assert result.notes == "good performance"
+    assert result.triggered_by == "registration"
+    assert isinstance(result.test_id, uuid.UUID)
+    assert isinstance(result.evaluated_at, datetime)
+    assert ModelPerformanceResult.__tablename__ == "model_performance_results"
