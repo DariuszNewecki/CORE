@@ -229,3 +229,24 @@ async def test_LLMResourceConfig_get_rate_limit():
 
     assert result == 1.5
     config.get.assert_awaited_once_with("my_llm.rate_limit")
+
+
+import pytest
+
+from shared.infrastructure.config_service import config_service
+
+
+@pytest.mark.asyncio
+# ID: 05cd4b03-6d15-4c40-9efb-e17a24a92eb6
+async def test_config_service():
+    db = MagicMock()
+    expected = MagicMock()
+
+    with patch(
+        "shared.infrastructure.config_service.ConfigService.create",
+        new=AsyncMock(return_value=expected),
+    ) as mock_create:
+        result = await config_service(db)
+
+    mock_create.assert_awaited_once_with(db)
+    assert result is expected
