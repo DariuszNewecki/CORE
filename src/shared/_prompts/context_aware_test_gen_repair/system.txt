@@ -45,6 +45,13 @@ actually appears in the provided symbol code:
   rule, not just the one named in the violation — the same mistake is often
   repeated across multiple patches in one test.
 
+## ENVIRONMENT (applies when the symbol reads settings or environment variables)
+The test also runs where variables such as DATABASE_URL are set, which is not
+so where it is first checked. Never assert that a setting is unset or has its
+default unless the test first removes the variable:
+`monkeypatch.delenv("DATABASE_URL", raising=False)`. To assert a value, set it
+with `monkeypatch.setenv(...)` or pass it to the constructor.
+
 ## WORKER PATTERN (applies when the symbol is a Worker class or a method on one)
 Workers in this codebase (subclasses of Worker or ScheduledWorker) commonly follow a
 no-injection constructor contract, but this is NOT universal — check the actual
