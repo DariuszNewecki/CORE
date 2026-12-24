@@ -98,3 +98,43 @@ def test_ScopeTracker_visit_AsyncFunctionDef():
     assert len(tracker.symbols) >= 1
     symbol = tracker.symbols[0]
     assert symbol["name"] == "foo"
+
+
+from unittest.mock import patch
+
+
+# ID: 4c19bf56-06ab-4c52-b4bf-4e708b371d6e
+def test_ContextBuilder():
+    from shared.infrastructure.context.builder import ContextBuilder
+
+    with patch(
+        "shared.infrastructure.context.builder.get_intent_repository",
+        return_value=MagicMock(),
+    ):
+        db_provider = MagicMock()
+        vector_provider = MagicMock()
+        ast_provider = MagicMock()
+        config = {"some_key": "some_value"}
+
+        builder = ContextBuilder(
+            db_provider=db_provider,
+            vector_provider=vector_provider,
+            ast_provider=ast_provider,
+            config=config,
+        )
+
+        assert builder.db is db_provider
+        assert builder.vectors is vector_provider
+        assert builder.ast is ast_provider
+        assert builder.config == config
+        assert builder.workspace is None
+        assert builder.intent is not None
+
+        # Verify config defaults to empty dict when None
+        builder_none_cfg = ContextBuilder(
+            db_provider=None,
+            vector_provider=None,
+            ast_provider=None,
+            config=None,
+        )
+        assert builder_none_cfg.config == {}
