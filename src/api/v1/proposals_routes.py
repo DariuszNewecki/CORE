@@ -15,8 +15,7 @@ CONSTITUTIONAL:
   ProposalExecutor invocation route through the will.governance.
   proposal_runner facade (ADR-049 D1 architectural-debt closure, #771) —
   mirroring the fix_runner / sync_runner pattern the /fix and /sync
-  surfaces use. Read/lifecycle endpoints delegate to ProposalService /
-  ConsequenceLogService facades.
+  surfaces use. Lifecycle endpoints delegate to the ProposalService facade.
 - CoreContext is read from request.app.state.core_context — never
   constructed in routes.
 
@@ -26,7 +25,7 @@ identity (D10.4). Submitting a producer's change (ADR-168) needs a producer
 or the governor identified on the Unix socket, and the producer recorded is
 that account, never the request's word (review M2: over TCP any local
 account could name any producer and fill the governor's queue). Reading
-proposals is open.
+proposals is open and lives in proposals_read_routes.py.
 """
 
 from __future__ import annotations
@@ -35,33 +34,23 @@ import asyncio
 from typing import Final, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.dependencies import (
     CallerPrincipal,
-    ConsequenceLogDep,
     caller_principal,
     get_api_session,
     require_governor,
     require_identified_producer,
 )
-from api.v1.schemas import (
-    GovernanceChainResponse,
-    ProposalResponse,
-    SubmitChangeResponse,
-)
+from api.v1.schemas import SubmitChangeResponse
 from shared.context import CoreContext
 from shared.infrastructure.background_pause import paused_notice
 from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 from shared.logger import getLogger
-from will.autonomy.goal_proposal_reasons import planner_reasons
-from will.autonomy.outdated_change import (
-    list_notices,
-    proposal_notice,
-    recently_failed,
-)
+from will.autonomy.outdated_change import proposal_notice
 from will.autonomy.proposal import ProposalStatus
 from will.autonomy.proposal_service import ProposalService
 from will.autonomy.proposal_state_manager import ProposalNotFoundError
@@ -271,128 +260,6 @@ async def create_proposal(
     if not result["ok"]:
         raise HTTPException(status_code=422, detail=result["errors"])
     return result
-
-
-@router.get(
-    "",
-    summary="List proposals",
-    description=(
-        "List proposals, optionally filtered by `status`. When `status` is "
-        "omitted, returns proposals awaiting approval. `limit` is capped at 500. "
-        "Pass `after=<next_cursor>` from a previous response to advance the page. "
-        "F-34 (web dashboard) consumes this endpoint to render the proposal queue. "
-        "`notices` names each change that can no longer run because another commit "
-        "landed first, with what to do next; without `status` it also names "
-        "approved ones that failed for that reason in the last 72 hours."
-    ),
-)
-# ID: b6575d68-b902-4071-8497-76b053430fec
-async def list_proposals(
-    status: str | None = Query(None, description="ProposalStatus value to filter by."),
-    limit: int = Query(50, ge=1, le=500),
-    after: str | None = Query(
-        None, description="Keyset cursor from a previous response."
-    ),
-    session: AsyncSession = Depends(get_api_session),
-) -> dict:
-    """List proposals, optionally filtered by status.
-
-    When `status` is omitted, returns proposals awaiting approval.
-    Returns `has_more` and `next_cursor` for keyset pagination.
-    """
-    service = ProposalService(session)
-    failed: list = []
-
-    if status is None:
-        failed = await recently_failed(service)
-        (
-            proposals,
-            has_more,
-            next_cursor,
-        ) = await service.list_pending_approval_paginated(
-            limit=limit, after_cursor=after
-        )
-    else:
-        try:
-            parsed = ProposalStatus(status)
-        except ValueError as exc:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"Invalid status {status!r}; allowed: "
-                    f"{[s.value for s in ProposalStatus]}"
-                ),
-            ) from exc
-        proposals, has_more, next_cursor = await service.list_by_status_paginated(
-            parsed, limit=limit, after_cursor=after
-        )
-
-    return {
-        "count": len(proposals),
-        "has_more": has_more,
-        "next_cursor": next_cursor,
-        "proposals": [p.to_dict() for p in proposals],
-        "notices": await asyncio.to_thread(list_notices, [*proposals, *failed]),
-    }
-
-
-@router.get(
-    "/{proposal_id}/chain",
-    response_model=GovernanceChainResponse,
-    summary="Governance chain for a proposal",
-    description=(
-        "Return the complete governance chain for a proposal: the proposal "
-        "itself, every linked finding (detected violations), and the execution "
-        "consequence (files changed, git SHAs). `consequence` is null when the "
-        "proposal has not yet been executed. Returns 404 if the proposal does "
-        "not exist."
-    ),
-)
-# ID: d139934f-6d86-4e67-a9b0-41daba44dfa5
-async def get_proposal_chain(
-    proposal_id: str,
-    svc: ConsequenceLogDep,
-    session: AsyncSession = Depends(get_api_session),
-) -> dict:
-    """Return the full governance chain for a proposal."""
-    chain = await svc.get_chain_for_proposal(proposal_id, session)
-    if chain is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Proposal not found: {proposal_id}",
-        )
-    return chain
-
-
-@router.get(
-    "/{proposal_id}",
-    response_model=ProposalResponse,
-    summary="Fetch a single proposal",
-    description=(
-        "Return a proposal by `proposal_id`. Returns 404 if no proposal "
-        "exists with that id. `notice` is null, or says that the change can no "
-        "longer run and what to do next. `planner_reasons` holds, for a proposal "
-        "made from a goal, the decisions its planner recorded."
-    ),
-)
-# ID: f99b7ebf-5664-4642-9ac0-500b2fa56216
-async def get_proposal(
-    proposal_id: str,
-    session: AsyncSession = Depends(get_api_session),
-) -> dict:
-    """Return a single proposal by id."""
-    service = ProposalService(session)
-    proposal = await service.get(proposal_id)
-    if proposal is None:
-        raise HTTPException(
-            status_code=404,
-            detail=f"Proposal not found: {proposal_id}",
-        )
-    return {
-        **proposal.to_dict(),
-        "notice": await asyncio.to_thread(proposal_notice, proposal),
-        "planner_reasons": await planner_reasons(proposal),
-    }
 
 
 @router.post(

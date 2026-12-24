@@ -14,7 +14,7 @@ import pytest
 from fastapi import HTTPException
 
 from api.v1.findings_routes import get_finding_chain
-from api.v1.proposals_routes import get_proposal_chain
+from api.v1.proposals_read_routes import get_proposal_chain
 
 
 def _mock_session() -> AsyncMock:
