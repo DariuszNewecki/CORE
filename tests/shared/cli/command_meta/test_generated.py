@@ -58,3 +58,20 @@ def test_CommandMeta():
     assert meta.experimental is False
     assert meta.requires_approval is False
     assert meta.constitutional_constraints == []
+
+
+from shared.cli.command_meta import get_command_meta
+
+
+# ID: e7e562fd-d4e9-4467-93db-3ea47d33eed8
+def test_get_command_meta():
+    meta = {"name": "build", "description": "Build the project"}
+
+    # ID: c04c36e5-2b23-493a-bc2c-cb39ad3d75cf
+    def sample_command():
+        return None
+
+    sample_command.__command_meta__ = meta
+
+    result = get_command_meta(sample_command)
+    assert result == meta
