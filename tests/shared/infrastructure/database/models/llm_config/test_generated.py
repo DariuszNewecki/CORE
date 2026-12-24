@@ -28,14 +28,12 @@ def test_SystemConfig() -> None:
     config = SystemConfig(
         operating_mode="cloud_only",
         llm_enabled=False,
-        request_timeout_seconds=600,
         log_retention_months=12,
         embed_model_revision="rev-123",
     )
 
     assert config.operating_mode == "cloud_only"
     assert config.llm_enabled is False
-    assert config.request_timeout_seconds == 600
     assert config.log_retention_months == 12
     assert config.embed_model_revision == "rev-123"
     assert SystemConfig.__tablename__ == "system_config"
