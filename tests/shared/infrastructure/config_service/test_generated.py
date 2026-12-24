@@ -142,3 +142,28 @@ async def test_ConfigService_reloas():
 
     svc._load_from_typed_tables.assert_awaited_once_with(db)
     assert svc._cache == {"a": 1, "b": 2}
+
+
+import pytest
+
+from shared.infrastructure.config_service import LLMResourceConfig
+
+
+@pytest.mark.asyncio
+# ID: 61db22da-0968-4e39-82a7-413653b7fd36
+async def test_LLMResourceConfig():
+    config = MagicMock()
+    config.get = AsyncMock(
+        side_effect=lambda key, default=None: {
+            "gpt_4.max_concurrent": "5",
+            "gpt_4.rate_limit": "1.5",
+        }.get(key, default)
+    )
+
+    wrapper = await LLMResourceConfig.for_resource(config, "Gpt-4")
+
+    assert wrapper.resource_name == "Gpt-4"
+    assert wrapper._prefix == "gpt_4"
+
+    assert await wrapper.get_max_concurrent() == 5
+    assert await wrapper.get_rate_limit() == 1.5
