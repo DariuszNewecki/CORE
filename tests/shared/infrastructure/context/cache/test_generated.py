@@ -96,3 +96,29 @@ def test_ContextCache_put(tmp_path):
         cache.put("some-cache-key", packet)
 
         mock_set.assert_called_once_with("some-cache-key", packet)
+
+
+# ID: 6339e628-f3a3-4093-9b29-b119512c0f79
+def test_ContextCache_clear_all(tmp_path):
+    cache_dir = tmp_path / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+
+    file_a = cache_dir / "a.yaml"
+    file_b = cache_dir / "b.yaml"
+    file_c = cache_dir / "c.yaml"
+    for f in (file_a, file_b, file_c):
+        f.write_text("data: value\n", encoding="utf-8")
+
+    # Non-yaml file should be left untouched
+    other = cache_dir / "keep.txt"
+    other.write_text("keep\n", encoding="utf-8")
+
+    cache = ContextCache(cache_dir=str(cache_dir))
+
+    removed = cache.clear_all()
+
+    assert removed == 3
+    assert not file_a.exists()
+    assert not file_b.exists()
+    assert not file_c.exists()
+    assert other.exists()
