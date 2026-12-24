@@ -9,3 +9,18 @@ def test_ActivityRun():
 
     assert run.workflow_id == "wf-123"
     assert run.run_id == "run-456"
+
+
+from unittest.mock import patch
+
+from shared.activity_logging import new_activity_run
+
+
+# ID: 016e6cb0-6691-4731-961c-cffbd3d781df
+def test_new_activity_run():
+    fake_uuid = "00000000-0000-0000-0000-000000000000"
+    with patch("shared.activity_logging.uuid.uuid4", return_value=fake_uuid):
+        run = new_activity_run("workflow-123")
+
+    assert run.workflow_id == "workflow-123"
+    assert run.run_id == fake_uuid
