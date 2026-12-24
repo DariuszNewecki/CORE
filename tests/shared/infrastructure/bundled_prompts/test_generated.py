@@ -49,3 +49,35 @@ def test_is_package_marker():
     assert is_package_marker("pkg/sub/__init__.py") is True
     assert is_package_marker("pkg/module.py") is False
     assert is_package_marker("README.md") is False
+
+
+from contextlib import contextmanager
+
+from shared.infrastructure.bundled_prompts import bundled_prompts_as_path
+
+
+# ID: 1fb36098-8cd9-4060-8047-294f0f7578b5
+def test_bundled_prompts_as_path(tmp_path):
+    fake_root = tmp_path / "prompts"
+    fake_root.mkdir()
+    (fake_root / "example.md").write_text("hello")
+
+    @contextmanager
+    # ID: ec85c0fb-75f1-4fca-bbee-86f73711d7c6
+    def fake_as_file(resource):
+        yield fake_root
+
+    with (
+        patch(
+            "shared.infrastructure.bundled_prompts.importlib.resources.as_file",
+            side_effect=fake_as_file,
+        ),
+        patch(
+            "shared.infrastructure.bundled_prompts.bundled_prompts_root",
+            return_value=fake_root,
+        ),
+    ):
+        with bundled_prompts_as_path() as path:
+            assert path == fake_root
+            assert path.is_dir()
+            assert (path / "example.md").read_text() == "hello"
