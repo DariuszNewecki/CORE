@@ -129,3 +129,16 @@ async def test_ConfigService_get_bool():
     result = await service.get_bool("my_bool", default=False)
 
     assert result is True
+
+
+# ID: 8de7c0e6-6577-44be-b99d-b3d68eb09354
+async def test_ConfigService_reloas():
+    db = MagicMock()
+    cache = {"old": "value"}
+    svc = ConfigService(db=db, cache=cache)
+    svc._load_from_typed_tables = AsyncMock(return_value={"a": 1, "b": 2})
+
+    await svc.reload()
+
+    svc._load_from_typed_tables.assert_awaited_once_with(db)
+    assert svc._cache == {"a": 1, "b": 2}
