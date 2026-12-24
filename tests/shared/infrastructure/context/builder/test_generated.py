@@ -138,3 +138,82 @@ def test_ContextBuilder():
             config=None,
         )
         assert builder_none_cfg.config == {}
+
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from shared.infrastructure.context.builder import ContextBuilder
+
+
+@pytest.mark.asyncio
+# ID: aa2c6cea-7064-43e3-a78e-95c4e0188518
+async def test_ContextBuilder_build():
+    db_provider = MagicMock()
+    vector_provider = MagicMock()
+    ast_provider = MagicMock()
+
+    with patch(
+        "shared.infrastructure.context.builder.get_intent_repository",
+        return_value=MagicMock(),
+    ):
+        builder = ContextBuilder(
+            db_provider=db_provider,
+            vector_provider=vector_provider,
+            ast_provider=ast_provider,
+            config={"some": "config"},
+            workspace=None,
+        )
+
+    request = MagicMock()
+    request.goal = "test goal"
+    request.trigger = "test trigger"
+    request.phase = "test phase"
+    request.workflow_id = "wf-1"
+    request.stage_id = "st-1"
+    request.target_files = ["file.py"]
+    request.target_symbols = ["symbol"]
+    request.target_paths = ["path/"]
+    request.include_constitution = False
+    request.include_policy = True
+    request.include_symbols = True
+    request.include_vectors = True
+    request.include_runtime = True
+
+    builder._load_truth = AsyncMock(return_value=MagicMock())
+    builder._select_providers = MagicMock(return_value=["ast", "vectors", "db"])
+    builder._build_header = MagicMock(return_value={"key": "value"})
+    builder._build_policy_context = MagicMock(return_value={"policy": True})
+    builder._build_constraints = MagicMock(return_value={"constraints": []})
+    builder._gather_ast_evidence = AsyncMock(
+        return_value=[{"source": "ast", "tokens_est": 10}]
+    )
+    builder._gather_vector_evidence = AsyncMock(
+        return_value=[{"source": "vectors", "tokens_est": 20}]
+    )
+    builder._gather_db_evidence = AsyncMock(
+        return_value=[{"source": "db", "tokens_est": 30}]
+    )
+    builder._finalize_evidence = MagicMock(side_effect=lambda evidence, req: evidence)
+    builder._build_runtime_context = MagicMock(return_value={"runtime": "ok"})
+    builder._build_layer_constraints = MagicMock(return_value={"layers": []})
+
+    with patch(
+        "shared.infrastructure.context.builder.ContextSerializer.compute_cache_key",
+        return_value="cache-key-123",
+    ):
+        result = await builder.build(request)
+
+    assert result["header"] == {"key": "value"}
+    assert result["phase"] == "test phase"
+    assert result["constitution"] == {}
+    assert result["policy"] == {"policy": True}
+    assert result["constraints"] == {"constraints": []}
+    assert result["runtime"] == {"runtime": "ok"}
+    assert result["layer_constraints"] == {"layers": []}
+    assert len(result["evidence"]) == 3
+    assert result["provenance"]["cache_key"] == "cache-key-123"
+    assert result["provenance"]["providers"] == ["ast", "vectors", "db"]
+    assert result["provenance"]["build_stats"]["evidence_total"] == 3
+    assert result["provenance"]["build_stats"]["tokens_total"] == 60
