@@ -72,3 +72,16 @@ async def test_ConfigService_create():
     assert isinstance(service, ConfigService)
     assert service.db is db
     assert service._cache == preloaded
+
+
+# ID: 6fc0fc04-81de-434f-a920-abc6c0e84172
+def test_ConfigService_detach():
+    db = MagicMock()
+    cache: dict = {}
+    service = ConfigService(db=db, cache=cache)
+    service._secrets_service = MagicMock()
+
+    service.detach()
+
+    assert service.db is None
+    assert service._secrets_service is None
