@@ -29,3 +29,58 @@ def test_FindingRef():
 
     assert ref_without_location.file_path is None
     assert ref_without_location.line_number is None
+
+
+from shared.infrastructure.context.shadow_audit_diff import ShadowAuditDiff
+
+
+# ID: 7d227022-818d-416b-96f9-2c450366694d
+def test_ShadowAuditDiff():
+    disk_findings = [
+        {
+            "check_id": "C-001",
+            "severity": "high",
+            "message": "existing violation",
+            "file_path": "a.py",
+            "line_number": 10,
+        },
+        {
+            "check_id": "C-002",
+            "severity": "low",
+            "message": "resolved violation",
+            "file_path": "b.py",
+            "line_number": 20,
+        },
+    ]
+    shadow_findings = [
+        {
+            "check_id": "C-001",
+            "severity": "high",
+            "message": "existing violation",
+            "file_path": "a.py",
+            "line_number": 10,
+        },
+        {
+            "check_id": "C-003",
+            "severity": "medium",
+            "message": "new violation",
+            "file_path": "c.py",
+            "line_number": 30,
+        },
+    ]
+
+    diff = ShadowAuditDiff(disk_findings, shadow_findings)
+
+    new_refs = diff.new_findings()
+    assert len(new_refs) == 1
+    assert new_refs[0].check_id == "C-003"
+    assert new_refs[0].file_path == "c.py"
+    assert new_refs[0].line_number == 30
+    assert new_refs[0].severity == "medium"
+    assert new_refs[0].message == "new violation"
+
+    resolved_refs = diff.resolved_findings()
+    assert len(resolved_refs) == 1
+    assert resolved_refs[0].check_id == "C-002"
+    assert resolved_refs[0].file_path == "b.py"
+    assert resolved_refs[0].line_number == 20
