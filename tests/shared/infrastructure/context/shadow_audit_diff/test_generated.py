@@ -84,3 +84,34 @@ def test_ShadowAuditDiff():
     assert resolved_refs[0].check_id == "C-002"
     assert resolved_refs[0].file_path == "b.py"
     assert resolved_refs[0].line_number == 20
+
+
+# ID: 47a1644a-7ab4-4656-a171-143f96dfa23a
+def test_ShadowAuditDiff_new_findings():
+    disk_findings = [
+        {
+            "rule_id": "R1",
+            "file_path": "a.py",
+            "line_number": 10,
+            "message": "existing violation",
+        },
+    ]
+    shadow_findings = [
+        {
+            "rule_id": "R1",
+            "file_path": "a.py",
+            "line_number": 10,
+            "message": "existing violation",
+        },
+        {
+            "rule_id": "R2",
+            "file_path": "b.py",
+            "line_number": 20,
+            "message": "new violation",
+        },
+    ]
+
+    diff = ShadowAuditDiff(disk_findings, shadow_findings)
+    result = diff.new_findings()
+
+    assert len(result) == 1
