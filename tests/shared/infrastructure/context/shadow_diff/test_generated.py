@@ -180,3 +180,24 @@ def test_SignatureDelta():
     assert delta.file_path == "pkg/mod.py"
     assert delta.disk_parameters == ("a", "b")
     assert delta.shadow_parameters == ("a", "b", "c")
+
+
+from shared.infrastructure.context.shadow_diff import OrphanedCaller
+
+
+# ID: 98577de6-3155-4c80-b9e8-4a35859db21e
+def test_OrphanedCaller():
+    caller = OrphanedCaller(
+        caller_symbol_path="shared.infrastructure.context.shadow_diff.OrphanedCaller",
+        caller_name="OrphanedCaller",
+        caller_file_path="src/shared/infrastructure/context/shadow_diff.py",
+        orphaned_call="missing_repo_symbol",
+    )
+
+    assert (
+        caller.caller_symbol_path
+        == "shared.infrastructure.context.shadow_diff.OrphanedCaller"
+    )
+    assert caller.caller_name == "OrphanedCaller"
+    assert caller.caller_file_path == "src/shared/infrastructure/context/shadow_diff.py"
+    assert caller.orphaned_call == "missing_repo_symbol"
