@@ -212,3 +212,20 @@ async def test_LLMResourceConfig_get_max_concurrent():
 
     assert result == 8
     config.get.assert_awaited_once_with("my_llm.max_concurrent")
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: e1bab182-4f34-45e2-9299-41e3fb27457b
+async def test_LLMResourceConfig_get_rate_limit():
+    config = MagicMock()
+    config.get = AsyncMock(return_value="1.5")
+
+    resource = LLMResourceConfig(config=config, resource_name="My-LLM")
+
+    result = await resource.get_rate_limit()
+
+    assert result == 1.5
+    config.get.assert_awaited_once_with("my_llm.rate_limit")
