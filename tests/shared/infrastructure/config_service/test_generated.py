@@ -167,3 +167,14 @@ async def test_LLMResourceConfig():
 
     assert await wrapper.get_max_concurrent() == 5
     assert await wrapper.get_rate_limit() == 1.5
+
+
+# ID: c60dd430-aba9-41a2-be3f-a9f133424cc2
+async def test_LLMResourceConfig_for_resource():
+    config = MagicMock()
+    result = await LLMResourceConfig.for_resource(config, "GPT-4o")
+
+    assert isinstance(result, LLMResourceConfig)
+    assert result.config is config
+    assert result.resource_name == "GPT-4o"
+    assert result._prefix == "gpt_4o"
