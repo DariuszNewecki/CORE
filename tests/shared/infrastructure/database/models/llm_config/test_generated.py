@@ -206,3 +206,29 @@ def test_LlmExchangeLog():
         assert log.id is not None
         assert log.ts is not None
         assert LlmExchangeLog.__tablename__ == "llm_exchange_log"
+
+
+from shared.infrastructure.database.models.llm_config import LlmResourceRate
+
+
+# ID: 71a2635e-a8d6-4d38-8ca7-fb67b885001e
+def test_LlmResourceRate():
+    effective_from = datetime(2025, 1, 1, tzinfo=UTC)
+
+    rate = LlmResourceRate(
+        model_snapshot="gpt-4o-mini",
+        input_per_mtok=0.15,
+        output_per_mtok=0.6,
+        effective_from=effective_from,
+    )
+
+    assert rate.model_snapshot == "gpt-4o-mini"
+    assert rate.input_per_mtok == 0.15
+    assert rate.output_per_mtok == 0.6
+    assert rate.effective_from == effective_from
+
+    assert LlmResourceRate.__tablename__ == "llm_resource_rates"
+    assert LlmResourceRate.__table_args__ == ({"schema": "core"},)
+
+    pk_cols = {c.name for c in LlmResourceRate.__table__.primary_key.columns}
+    assert pk_cols == {"model_snapshot", "effective_from"}
