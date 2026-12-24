@@ -42,3 +42,31 @@ def test_ContextCache(tmp_path):
     removed = cache.clear_all()
     assert removed == 1
     assert not cache_file.exists()
+
+
+from pathlib import Path
+
+from shared.infrastructure.context.cache import ContextCache
+
+
+# ID: 844ab362-a115-42c7-a26a-ad715e11e0b1
+def test_ContextCache_get(tmp_path: Path):
+    cache = ContextCache(cache_dir=str(tmp_path), file_handler=MagicMock())
+    cache.ttl_hours = 24
+
+    cache_file = cache.cache_dir / "abc123.yaml"
+    cache_file.write_text("dummy: yaml")
+
+    expected_packet = {"key": "value"}
+
+    with (
+        patch.object(cache, "_get_age_hours", return_value=1.0),
+        patch(
+            "shared.infrastructure.context.cache.ContextSerializer.from_yaml",
+            return_value=expected_packet,
+        ) as mock_from_yaml,
+    ):
+        result = cache.get("abc123")
+
+    assert result == expected_packet
+    mock_from_yaml.assert_called_once_with(str(cache_file))
