@@ -195,3 +195,20 @@ async def test_LLMResourceConfig_get_model_name():
 
     assert result == "gpt-4o"
     resource_config.get_model_name.assert_awaited_once()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 3e019a35-2d89-4edc-9595-7cc3dd7e2c77
+async def test_LLMResourceConfig_get_max_concurrent():
+    config = MagicMock()
+    config.get = AsyncMock(return_value="8")
+
+    resource = LLMResourceConfig(config=config, resource_name="My-LLM")
+
+    result = await resource.get_max_concurrent()
+
+    assert result == 8
+    config.get.assert_awaited_once_with("my_llm.max_concurrent")
