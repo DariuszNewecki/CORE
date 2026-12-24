@@ -178,3 +178,20 @@ async def test_LLMResourceConfig_for_resource():
     assert result.config is config
     assert result.resource_name == "GPT-4o"
     assert result._prefix == "gpt_4o"
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 3f5e47a7-170b-4984-8246-fc393c3ad64b
+async def test_LLMResourceConfig_get_model_name():
+    config = MagicMock()
+    config.get = AsyncMock(return_value="gpt-4o")
+    resource_config = LLMResourceConfig(config=config, resource_name="My-Resource")
+    resource_config.get_model_name = AsyncMock(return_value="gpt-4o")
+
+    result = await resource_config.get_model_name()
+
+    assert result == "gpt-4o"
+    resource_config.get_model_name.assert_awaited_once()
