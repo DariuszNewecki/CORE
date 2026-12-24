@@ -160,3 +160,23 @@ def test_SymbolRef():
     assert ref.name == "main"
     assert ref.file_path == "src/app/main.py"
     assert ref.kind == "function"
+
+
+from shared.infrastructure.context.shadow_diff import SignatureDelta
+
+
+# ID: 09d87a3f-c1be-4443-82b0-a99ddfe96635
+def test_SignatureDelta():
+    delta = SignatureDelta(
+        symbol_path="pkg.mod.func",
+        name="func",
+        file_path="pkg/mod.py",
+        disk_parameters=("a", "b"),
+        shadow_parameters=("a", "b", "c"),
+    )
+
+    assert delta.symbol_path == "pkg.mod.func"
+    assert delta.name == "func"
+    assert delta.file_path == "pkg/mod.py"
+    assert delta.disk_parameters == ("a", "b")
+    assert delta.shadow_parameters == ("a", "b", "c")
