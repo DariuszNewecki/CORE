@@ -110,3 +110,26 @@ def test_Settings_empty_qdrant_url_is_unset():
         Settings.empty_qdrant_url_is_unset("http://qdrant:6333") == "http://qdrant:6333"
     )
     assert Settings.empty_qdrant_url_is_unset(None) is None
+
+
+# ID: 06edbaf2-7601-4588-a2ef-08d53b6609d7
+def test_Settings_initialize_for_test(tmp_path: Path) -> None:
+    with (
+        patch("shared.config._load_dotenv_if_readable", return_value=False),
+        patch("shared.config._read_secrets_file", return_value={}),
+    ):
+        try:
+            settings = Settings()
+        except Exception:
+            settings = Settings.__new__(Settings)
+            settings.REPO_PATH = None
+            settings.MIND = None
+            settings.SPECS = None
+            settings._path_resolver = "sentinel"
+
+    settings.initialize_for_test(tmp_path)
+
+    assert settings.REPO_PATH == tmp_path
+    assert settings.MIND == tmp_path / ".intent"
+    assert settings.SPECS == tmp_path / ".specs"
+    assert settings._path_resolver is None
