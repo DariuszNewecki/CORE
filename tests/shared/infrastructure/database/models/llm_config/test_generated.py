@@ -114,3 +114,30 @@ def test_ConfigMigrationLog():
     assert migrated.migrated_at == datetime(2024, 2, 1, tzinfo=UTC)
 
     assert uuid.UUID in (type(row.id), uuid.UUID) or row.id is None
+
+
+from shared.infrastructure.database.models.llm_config import CapabilityAlignmentTest
+
+
+# ID: 1adbda6d-9227-407b-a399-f06634ed9e43
+def test_CapabilityAlignmentTest():
+    test_id = uuid.uuid4()
+    instance = CapabilityAlignmentTest(
+        id=test_id,
+        name="benchmark_suite_alpha",
+        capability="reasoning",
+        expected_behavior="Produces a correct chain-of-thought answer",
+        scoring_rubric={"criteria": ["accuracy", "clarity"], "max_score": 10},
+    )
+
+    assert instance.id == test_id
+    assert instance.name == "benchmark_suite_alpha"
+    assert instance.capability == "reasoning"
+    assert instance.expected_behavior == "Produces a correct chain-of-thought answer"
+    assert instance.scoring_rubric == {
+        "criteria": ["accuracy", "clarity"],
+        "max_score": 10,
+    }
+
+    assert CapabilityAlignmentTest.__tablename__ == "capability_alignment_tests"
+    assert CapabilityAlignmentTest.__table_args__ == ({"schema": "core"},)
