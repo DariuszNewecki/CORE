@@ -82,3 +82,19 @@ def test_ScopeTracker_visit_FunctionDef():
         sym.get("name") == "foo" or sym.get("symbol") == "foo"
         for sym in tracker.symbols
     )
+
+
+# ID: 9271640e-12b8-4b39-9a11-73f17ad9abc3
+def test_ScopeTracker_visit_AsyncFunctionDef():
+    from shared.infrastructure.context.builder import ScopeTracker
+
+    source = "async def foo():\n    pass\n"
+    tree = ast.parse(source)
+    tracker = ScopeTracker(source)
+
+    async_func_node = tree.body[0]
+    tracker.visit_AsyncFunctionDef(async_func_node)
+
+    assert len(tracker.symbols) >= 1
+    symbol = tracker.symbols[0]
+    assert symbol["name"] == "foo"
