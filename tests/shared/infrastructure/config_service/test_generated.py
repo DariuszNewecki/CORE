@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from shared.infrastructure.config_service import ConfigService
+
+
+@pytest.mark.asyncio
+# ID: 3f4ea944-8acf-4d6e-8142-8a5af8540ffd
+async def test_ConfigService():
+    resources_result = MagicMock()
+    resources_result.mappings.return_value = [
+        {
+            "env_prefix": "DEEPSEEK_CHAT",
+            "model_name": "deepseek-chat",
+            "api_url": "https://api.example.com",
+            "max_concurrent": 5,
+            "rate_limit_seconds": 60,
+        }
+    ]
+
+    system_exec_result = MagicMock()
+    system_exec_result.mappings.return_value.fetchone.return_value = {
+        "llm_enabled": True,
+        "embed_model_revision": "rev-1",
+    }
+
+    db = AsyncMock()
+    db.execute.side_effect = [resources_result, system_exec_result]
+
+    service = await ConfigService.create(db)
+
+    assert service.db is db
+    assert service._cache["deepseek_chat.model_name"] == "deepseek-chat"
+    assert service._cache["deepseek_chat.api_url"] == "https://api.example.com"
+    assert service._cache["deepseek_chat.max_concurrent"] == "5"
+    assert service._cache["deepseek_chat.rate_limit"] == "60"
+    assert service._cache["system.llm_enabled"] == "true"
+    assert service._cache["llm.enabled"] == "true"
+    assert service._cache["LLM_ENABLED"] == "true"
+    assert service._cache["embed_model.revision"] == "rev-1"
+
+    assert await service.get("deepseek_chat.model_name") == "deepseek-chat"
+    assert await service.get("missing.key", default="fallback") == "fallback"
+    assert await service.get("missing.key", "fallback", required=False) == "fallback"
+    with pytest.raises(KeyError):
+        await service.get("missing.key", required=True)
+
+    assert await service.get_bool("system.llm_enabled") is True
