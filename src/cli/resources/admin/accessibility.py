@@ -43,6 +43,7 @@ _API_ROUTE_MODULES: list[str] = [
     "api.v1.knowledge_routes",
     "api.v1.lane_routes",
     "api.v1.lint_routes",
+    "api.v1.proposals_read_routes",
     "api.v1.proposals_routes",
     "api.v1.quality_routes",
     "api.v1.refactor_routes",

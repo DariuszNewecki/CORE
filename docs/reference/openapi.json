@@ -199,92 +199,6 @@
         }
       }
     },
-    "/v1/proposals/{proposal_id}/chain": {
-      "get": {
-        "tags": [
-          "Proposals"
-        ],
-        "summary": "Governance chain for a proposal",
-        "description": "Return the complete governance chain for a proposal: the proposal itself, every linked finding (detected violations), and the execution consequence (files changed, git SHAs). `consequence` is null when the proposal has not yet been executed. Returns 404 if the proposal does not exist.",
-        "operationId": "get_proposal_chain_v1_proposals__proposal_id__chain_get",
-        "parameters": [
-          {
-            "name": "proposal_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Proposal Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/GovernanceChainResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/v1/proposals/{proposal_id}": {
-      "get": {
-        "tags": [
-          "Proposals"
-        ],
-        "summary": "Fetch a single proposal",
-        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id. `notice` is null, or says that the change can no longer run and what to do next. `planner_reasons` holds, for a proposal made from a goal, the decisions its planner recorded.",
-        "operationId": "get_proposal_v1_proposals__proposal_id__get",
-        "parameters": [
-          {
-            "name": "proposal_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Proposal Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProposalResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/v1/proposals/{proposal_id}/approve": {
       "post": {
         "tags": [
@@ -433,6 +347,92 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Execute Proposal V1 Proposals  Proposal Id  Execute Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proposals/{proposal_id}/chain": {
+      "get": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Governance chain for a proposal",
+        "description": "Return the complete governance chain for a proposal: the proposal itself, every linked finding (detected violations), and the execution consequence (files changed, git SHAs). `consequence` is null when the proposal has not yet been executed. Returns 404 if the proposal does not exist.",
+        "operationId": "get_proposal_chain_v1_proposals__proposal_id__chain_get",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceChainResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/proposals/{proposal_id}": {
+      "get": {
+        "tags": [
+          "Proposals"
+        ],
+        "summary": "Fetch a single proposal",
+        "description": "Return a proposal by `proposal_id`. Returns 404 if no proposal exists with that id. `notice` is null, or says that the change can no longer run and what to do next. `planner_reasons` holds, for a proposal made from a goal, the decisions its planner recorded.",
+        "operationId": "get_proposal_v1_proposals__proposal_id__get",
+        "parameters": [
+          {
+            "name": "proposal_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Proposal Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalResponse"
                 }
               }
             }
