@@ -66,3 +66,19 @@ def test_ScopeTracker_visit_ClassDef():
     tracker._add_symbol.assert_called_once_with(class_node)
     assert len(tracker.stack) == 0
     assert tracker.stack == []
+
+
+# ID: a386ab47-fc1b-430e-9fd5-f9b1aa994be9
+def test_ScopeTracker_visit_FunctionDef():
+    source = "def foo():\n    pass\n"
+    tracker = ScopeTracker(source)
+    tree = ast.parse(source)
+    func_node = tree.body[0]
+
+    tracker.visit_FunctionDef(func_node)
+
+    assert len(tracker.symbols) >= 1
+    assert any(
+        sym.get("name") == "foo" or sym.get("symbol") == "foo"
+        for sym in tracker.symbols
+    )
