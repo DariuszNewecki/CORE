@@ -57,3 +57,42 @@ def test_log_activity():
         "message": "checking things",
         "details": {"count": 3},
     }
+
+
+from shared.activity_logging import activity_run
+
+
+# ID: 761f7991-d9de-493e-b90d-87566e164a4c
+def test_activity_run():
+    fake_run = MagicMock()
+    fake_run.run_id = "run-123"
+
+    with (
+        patch(
+            "shared.activity_logging.new_activity_run", return_value=fake_run
+        ) as mock_new_run,
+        patch("shared.activity_logging.log_activity") as mock_log_activity,
+        patch("shared.activity_logging._current_run_id") as mock_ctx,
+    ):
+        mock_ctx.set.return_value = "token-abc"
+
+        with activity_run("check.audit", details={"foo": "bar"}) as run:
+            assert run is fake_run
+
+    mock_new_run.assert_called_once_with("check.audit")
+
+    # workflow_start logged on entry
+    start_call = mock_log_activity.call_args_list[0]
+    assert start_call.kwargs["event"] == "workflow_start"
+    assert start_call.kwargs["status"] == "start"
+    assert start_call.kwargs["details"] == {"foo": "bar"}
+
+    # workflow_complete logged on successful exit
+    complete_call = mock_log_activity.call_args_list[-1]
+    assert complete_call.kwargs["event"] == "workflow_complete"
+    assert complete_call.kwargs["status"] == "ok"
+    assert "duration_sec" in complete_call.kwargs["details"]
+
+    # context var set and reset properly
+    mock_ctx.set.assert_called_once_with("run-123")
+    mock_ctx.reset.assert_called_once_with("token-abc")
