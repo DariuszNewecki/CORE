@@ -77,3 +77,21 @@ def test_resolve_default_mind_path(tmp_path):
 
     assert result == intent_dir
     assert result.is_dir()
+
+
+from shared.config import Settings
+
+
+# ID: 0e154043-2825-452c-8d8f-42bb0cd3bc4f
+def test_Settings(tmp_path: Path) -> None:
+    with (
+        patch("shared.config._load_dotenv_if_readable", return_value=False),
+        patch("shared.config._read_secrets_file", return_value={}),
+    ):
+        settings = Settings(CORE_ENV="development")
+
+    assert settings.CORE_ENV is not None
+    assert isinstance(settings.REPO_PATH, Path)
+    assert isinstance(settings.CORE_STRICT_MODE, bool)
+    assert settings.DATABASE_URL is None
+    assert settings.QDRANT_URL is None
