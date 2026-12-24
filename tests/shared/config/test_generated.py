@@ -41,3 +41,24 @@ def test_resolve_default_repo_path():
     assert result == discovered
     mock_discover.assert_called_once_with()
     mock_fallback.assert_not_called()
+
+
+from unittest.mock import MagicMock
+
+from shared.config import fallback_repo_root
+
+
+# ID: abd1281a-9ccf-4df6-81d2-4b8a9957dfde
+def test_fallback_repo_root(tmp_path):
+    source_root = tmp_path / "repo"
+    config_file = source_root / "src" / "shared" / "config.py"
+    config_file.parent.mkdir(parents=True)
+    config_file.write_text("# config")
+
+    mock_path = MagicMock()
+    mock_path.is_file.return_value = True
+
+    with patch.object(Path, "is_file", mock_path.is_file):
+        result = fallback_repo_root(source_root)
+
+    assert result == source_root
