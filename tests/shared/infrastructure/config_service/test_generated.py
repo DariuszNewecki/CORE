@@ -49,3 +49,26 @@ async def test_ConfigService():
         await service.get("missing.key", required=True)
 
     assert await service.get_bool("system.llm_enabled") is True
+
+
+from unittest.mock import patch
+
+
+# ID: fa73cb9f-56d2-4add-ae41-5f8436765f0f
+async def test_ConfigService_create():
+    from shared.infrastructure.config_service import ConfigService
+
+    db = AsyncMock()
+    preloaded = {"key1": "value1", "key2": 42}
+
+    with patch.object(
+        ConfigService,
+        "_load_from_typed_tables",
+        new=AsyncMock(return_value=preloaded),
+    ) as mock_load:
+        service = await ConfigService.create(db)
+
+    mock_load.assert_awaited_once_with(db)
+    assert isinstance(service, ConfigService)
+    assert service.db is db
+    assert service._cache == preloaded
