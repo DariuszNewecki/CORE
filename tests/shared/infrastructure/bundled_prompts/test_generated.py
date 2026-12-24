@@ -37,3 +37,15 @@ def test_bundled_prompt():
 
     fake_root.joinpath.assert_called_once_with("docstring_writer")
     assert result is fake_candidate
+
+
+from shared.infrastructure.bundled_prompts import is_package_marker
+
+
+# ID: df29110d-e91d-4816-ada2-656f11fe9730
+def test_is_package_marker():
+    assert is_package_marker("__init__.py") is True
+    assert is_package_marker("pkg/__init__.py") is True
+    assert is_package_marker("pkg/sub/__init__.py") is True
+    assert is_package_marker("pkg/module.py") is False
+    assert is_package_marker("README.md") is False
