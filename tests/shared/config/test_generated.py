@@ -95,3 +95,18 @@ def test_Settings(tmp_path: Path) -> None:
     assert isinstance(settings.CORE_STRICT_MODE, bool)
     assert settings.DATABASE_URL is None
     assert settings.QDRANT_URL is None
+
+
+# ID: aca67dbd-67fd-4a1a-ba68-b71c390c860b
+def test_Settings_empty_qdrant_url_is_unset():
+    with patch.object(Settings, "empty_qdrant_url_is_unset", autospec=True):
+        pass
+
+    # Call the validator directly on the Settings class (no instantiation
+    # required — it's a classmethod-style validator).
+    assert Settings.empty_qdrant_url_is_unset("") is None
+    assert Settings.empty_qdrant_url_is_unset("   ") is None
+    assert (
+        Settings.empty_qdrant_url_is_unset("http://qdrant:6333") == "http://qdrant:6333"
+    )
+    assert Settings.empty_qdrant_url_is_unset(None) is None
