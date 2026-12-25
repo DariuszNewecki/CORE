@@ -28,3 +28,14 @@ def test_BootstrapRegistry_set_session_factory():
     with patch.object(BootstrapRegistry, "_session_factory", None):
         BootstrapRegistry.set_session_factory(factory)
         assert BootstrapRegistry._session_factory is factory
+
+
+# ID: 81e860c6-d723-46db-823b-39098378c65b
+def test_BootstrapRegistry_set_repo_path(tmp_path, monkeypatch):
+    target = tmp_path / "repo"
+    target.mkdir()
+    monkeypatch.setattr(BootstrapRegistry, "_repo_path", None, raising=False)
+
+    BootstrapRegistry.set_repo_path(target)
+
+    assert BootstrapRegistry._repo_path == target.resolve()
