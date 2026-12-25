@@ -28,3 +28,24 @@ def test_ContextBuildRequest():
 
     req2 = ContextBuildRequest(goal="other", trigger="agent", phase="runtime")
     assert req2.target_files is not req.target_files
+
+
+# ID: 6328a9ab-099c-4242-bde4-7acd9d74e11a
+def test_ContextPacket():
+    from unittest.mock import MagicMock
+
+    from shared.infrastructure.context.models import ContextPacket
+
+    require = MagicMock(return_value="req")
+
+    packet = ContextPacket(request=require)
+
+    assert packet.request is require
+    assert packet.header == {}
+    assert packet.layer_constraints == {}
+    assert packet.constitution == {}
+    assert packet.policy == {}
+    assert packet.constraints == {}
+    assert packet.evidence == {}
+    assert packet.runtime == {}
+    assert packet.provenance == {}
