@@ -177,3 +177,25 @@ def test_IntentRepository_load_document(tmp_path):
 
     assert result == {"title": "hello", "value": 42}
     assert isinstance(result, dict)
+
+
+# ID: ef8b3cee-b722-4756-9fb0-9c7eb218a43c
+def test_IntentRepository_iter_documents(tmp_path: Path) -> None:
+    root = tmp_path
+    nested = root / "enforcement" / "mappings"
+    nested.mkdir(parents=True)
+    file_a = nested / "a.yaml"
+    file_a.write_text("key: value\n", encoding="utf-8")
+
+    repo = IntentRepository.__new__(IntentRepository)
+    repo._root = root
+
+    repo.resolve_rel = MagicMock(return_value=nested)
+    repo._iter_policy_files = MagicMock(return_value=iter([file_a]))
+    repo.load_document = MagicMock(side_effect=lambda p: {"path": p.name})
+
+    results = list(repo.iter_documents(under="enforcement/mappings"))
+
+    assert results == [(file_a, {"path": "a.yaml"})]
+    repo.resolve_rel.assert_called_once_with("enforcement/mappings")
+    repo.load_document.assert_called_once_with(file_a)
