@@ -732,3 +732,25 @@ def test_IntentRepository_load_pack():
 
     assert result is expected
     mock_load.assert_called_once_with("core-governance", root.parent)
+
+
+from shared.infrastructure.intent.intent_repository import get_intent_repository
+
+
+# ID: 204212e6-5c2f-4389-8809-dcffd9cf07cd
+def test_get_intent_repository():
+    import shared.infrastructure.intent.intent_repository as intent_repository_module
+
+    original_repo = intent_repository_module._INTENT_REPO
+    intent_repository_module._INTENT_REPO = None
+    try:
+        mock_repo = MagicMock()
+        with patch(
+            "shared.infrastructure.intent.intent_repository.IntentRepository",
+            return_value=mock_repo,
+        ) as mock_cls:
+            repo = get_intent_repository()
+            assert repo is mock_repo
+            mock_cls.assert_called_once_with(strict=True)
+    finally:
+        intent_repository_module._INTENT_REPO = original_repo
