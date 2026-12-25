@@ -114,3 +114,26 @@ def test_IntentRepository(tmp_path: Path) -> None:
     assert repo._hierarchy is None
     assert repo._artifact_type_index is None
     assert repo._root == intent_root.resolve()
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 3d40ceed-9c49-4f40-9f53-7f8309ff88c3
+def test_IntentRepository_initialize():
+    mock_root = MagicMock()
+    mock_root.resolve.return_value = mock_root
+
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+    ):
+        repo = IntentRepository(root=mock_root, strict=False, allow_writable_root=True)
+
+    repo._ensure_index = MagicMock()
+
+    repo.initialize()
+
+    repo._ensure_index.assert_called_once_with()
