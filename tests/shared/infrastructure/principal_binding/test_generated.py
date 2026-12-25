@@ -14,3 +14,16 @@ def test_PrincipalBinding():
     assert binding.role_for(1002) == "viewer"
     assert binding.role_for(9999) is None
     assert binding.error is None
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 20b48656-3a8a-4156-93f0-362dc838dd21
+def test_PrincipalBinding_role_for():
+    binding = MagicMock(spec=PrincipalBinding)
+    binding.roles_by_uid = {42: "admin"}
+
+    result = PrincipalBinding.role_for(binding, 42)
+
+    assert result == "admin"
