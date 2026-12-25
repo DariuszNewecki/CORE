@@ -36,3 +36,23 @@ def test_Endpoint_unbound():
     )
     assert endpoint.host is None
     assert endpoint.unbound is True
+
+
+from shared.infrastructure.intent.external_run_egress import endpoint_from_url
+
+
+# ID: bb251416-8da7-4ecd-b824-15fa71d213ab
+def test_endpoint_from_url():
+    endpoint = endpoint_from_url(
+        "egress",
+        "primary",
+        "https://user:secret@Example.COM:8443/api/v1?token=abc",
+        source="config",
+    )
+
+    assert "egress" in repr(endpoint)
+    assert "primary" in repr(endpoint)
+    assert "https" in repr(endpoint)
+    assert "example.com" in repr(endpoint)
+    assert "8443" in repr(endpoint)
+    assert "config" in repr(endpoint)
