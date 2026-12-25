@@ -594,3 +594,27 @@ def test_IntentRepository_known_rule_ids(tmp_path):
     repo._ensure_index.assert_called_once()
     assert result == {"rule-1", "rule-2", "rule-3"}
     assert isinstance(result, set)
+
+
+# ID: 1f5008d0-5c42-4ca0-a5b1-da02baac6154
+def test_IntentRepository_rule_namespaces():
+    with (
+        patch(
+            "shared.infrastructure.intent.intent_repository.IntentRepository._check_root_safety"
+        ),
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+    ):
+        repo = IntentRepository()
+
+    repo._rule_index = {
+        "purity.docstrings.required": object(),
+        "purity.imports.sorted": object(),
+        "architecture.dependency.direction": object(),
+    }
+
+    repo._ensure_index = lambda: None
+
+    assert repo.rule_namespaces() == {"purity", "architecture"}
