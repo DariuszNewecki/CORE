@@ -618,3 +618,38 @@ def test_IntentRepository_rule_namespaces():
     repo._ensure_index = lambda: None
 
     assert repo.rule_namespaces() == {"purity", "architecture"}
+
+
+# ID: a142a962-2013-4f6c-84c3-eaab962e158f
+def test_IntentRepository_list_policies():
+    policy_b = MagicMock()
+    policy_b.policy_id = "POLICY-B"
+    policy_a = MagicMock()
+    policy_a.policy_id = "POLICY-A"
+
+    with (
+        patch(
+            "shared.infrastructure.intent.intent_repository.IntentRepository._check_root_safety"
+        ),
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+        patch(
+            "shared.infrastructure.intent.intent_repository.IntentRepository._ensure_index"
+        ) as mock_ensure,
+    ):
+        repo = IntentRepository(strict=False)
+
+        def _set_index() -> None:
+            repo._policy_index = {
+                policy_b.policy_id: policy_b,
+                policy_a.policy_id: policy_a,
+            }
+
+        mock_ensure.side_effect = _set_index
+
+        result = repo.list_policies()
+
+    mock_ensure.assert_called_once_with()
+    assert result == [policy_a, policy_b]
