@@ -359,3 +359,29 @@ def test_IntentRepository_load_worker():
     assert candidate.exists.called
     repo.load_document.assert_called_once_with(candidate)
     assert result == {"id": "workers/my_worker"}
+
+
+# ID: 80e3a149-e596-477d-8c9d-fbb79d9e61e5
+def test_IntentRepository_list_phases(tmp_path: Path) -> None:
+    repo_root = tmp_path / "repo"
+    phases_dir = repo_root / "phases"
+    phases_dir.mkdir(parents=True)
+    (phases_dir / "phase_b.md").write_text("# Phase B\n")
+    (phases_dir / "phase_a.md").write_text("# Phase A\n")
+    (phases_dir / "sub").mkdir()
+    (phases_dir / "sub" / "phase_c.md").write_text("# Phase C\n")
+
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+    ):
+        repo = IntentRepository(root=repo_root, strict=False)
+
+    repo._root = repo_root
+    repo._iter_policy_files = lambda base: base.rglob("*.md")
+
+    result = repo.list_phases()
+
+    assert result == ["phases/phase_a", "phases/phase_b", "phases/sub/phase_c"]
