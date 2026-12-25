@@ -385,3 +385,21 @@ def test_IntentRepository_list_phases(tmp_path: Path) -> None:
     result = repo.list_phases()
 
     assert result == ["phases/phase_a", "phases/phase_b", "phases/sub/phase_c"]
+
+
+# ID: 05dfd226-f927-41fd-8f3b-adf1c712882a
+def test_IntentRepository_load_phase(monkeypatch):
+    repo = object.__new__(IntentRepository)
+
+    expected_path = MagicMock(spec=Path)
+    expected_path.exists.return_value = True
+    expected_doc = {"phase_id": "P1", "name": "Phase One"}
+
+    repo._candidate_paths_for_id = MagicMock(return_value=[expected_path])
+    repo.load_document = MagicMock(return_value=expected_doc)
+
+    result = IntentRepository.load_phase(repo, "P1")
+
+    repo._candidate_paths_for_id.assert_called_once_with("phases/P1")
+    repo.load_document.assert_called_once_with(expected_path)
+    assert result == expected_doc
