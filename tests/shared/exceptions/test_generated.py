@@ -173,3 +173,16 @@ def test_MetadataProofViolationError_to_payload():
         "violations": ["Line 1 exceeds 80 chars", "Line 2 exceeds 80 chars"],
     }
     assert isinstance(payload["violations"], list)
+
+
+from shared.exceptions import NoLLMConfiguredError
+
+
+# ID: 245194b1-07d7-41ee-823a-d74e842a4d3a
+def test_NoLLMConfiguredError():
+    err = NoLLMConfiguredError("reasoner")
+    assert err.role_name == "reasoner"
+    assert "No LLM configured" in str(err)
+    assert "reasoner" in str(err)
+    assert "core-admin llm-resources setup --write" in str(err)
+    assert isinstance(err, RuntimeError)
