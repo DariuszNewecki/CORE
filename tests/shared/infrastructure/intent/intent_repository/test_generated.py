@@ -653,3 +653,29 @@ def test_IntentRepository_list_policies():
 
     mock_ensure.assert_called_once_with()
     assert result == [policy_a, policy_b]
+
+
+# ID: a98859eb-b665-4690-8946-223b3c0e162d
+def test_IntentRepository_list_artifact_types(monkeypatch):
+    root = Path("/tmp/fake_intent_root")
+    monkeypatch.setenv("MIND", str(root))
+
+    fake_ref_b = MagicMock()
+    fake_ref_b.id = "b-type"
+    fake_ref_a = MagicMock()
+    fake_ref_a.id = "a-type"
+
+    repo = IntentRepository.__new__(IntentRepository)
+    repo._root = root
+    repo._strict = True
+    repo._allow_writable_root = True
+    repo._policy_index = None
+    repo._rule_index = None
+    repo._hierarchy = None
+    repo._artifact_type_index = {"b-type": fake_ref_b, "a-type": fake_ref_a}
+    repo._ensure_index = MagicMock()
+
+    result = IntentRepository.list_artifact_types(repo)
+
+    repo._ensure_index.assert_called_once()
+    assert result == [fake_ref_a, fake_ref_b]
