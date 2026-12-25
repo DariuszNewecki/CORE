@@ -78,3 +78,38 @@ async def test_VectorProvider_search_similar():
         [0.1, 0.2, 0.3], 5, "core-code"
     )
     assert results == [{"id": "abc", "score": 0.99, "payload": {"text": "hello"}}]
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 0f2b5b97-189b-40c9-a955-082cb679fa19
+async def test_VectorProvider_search_by_embedding():
+    hit = MagicMock()
+    hit.score = 0.92
+    hit.payload = {"file": "a.py"}
+
+    qdrant = MagicMock()
+    qdrant.search = AsyncMock(return_value=[hit])
+
+    provider = VectorProvider(qdrant_client=qdrant)
+    provider._format_hit = MagicMock(
+        return_value={"score": 0.92, "payload": {"file": "a.py"}}
+    )
+
+    result = await provider.search_by_embedding(
+        embedding=[0.1, 0.2, 0.3],
+        top_k=3,
+        collection="core-code",
+    )
+
+    qdrant.search.assert_awaited_once_with(
+        collection_name="core-code",
+        query_vector=[0.1, 0.2, 0.3],
+        limit=3,
+    )
+    provider._format_hit.assert_called_once_with(
+        {"score": 0.92, "payload": {"file": "a.py"}}
+    )
+    assert result == [{"score": 0.92, "payload": {"file": "a.py"}}]
