@@ -225,3 +225,27 @@ def test_IntentRepository_iter_flow_documents(tmp_path: Path) -> None:
     instance.resolve_rel.assert_called_once_with("flows")
     instance._iter_policy_files.assert_called_once_with(flows_dir)
     assert instance.load_document.call_count == 2
+
+
+# ID: f021e3dc-415a-4a56-a309-701897fad12f
+def test_IntentRepository_load_text(tmp_path):
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    intent_root = tmp_path / ".intent"
+    intent_root.mkdir()
+    sample = intent_root / "readme.md"
+    sample.write_text("# Hello Intent\n", encoding="utf-8")
+
+    repo = IntentRepository(
+        root=intent_root,
+        strict=False,
+        allow_writable_root=True,
+    )
+
+    resolved = intent_root / "readme.md"
+    repo.resolve_rel = MagicMock(return_value=resolved)
+
+    result = repo.load_text("readme.md")
+
+    assert result == "# Hello Intent\n"
+    repo.resolve_rel.assert_called_once_with("readme.md")
