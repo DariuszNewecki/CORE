@@ -83,3 +83,29 @@ def test_ProviderQuotaExhausted():
     assert "All LLM resources exhausted:" in message
     assert "resource_a=429" in message
     assert "resource_b=provisioning_error" in message
+
+
+from shared.exceptions import RepositoryBoundaryViolationError
+
+
+# ID: 0caff6ba-9aa6-404b-a139-79f4cff7a8b8
+def test_RepositoryBoundaryViolationError():
+    attempted = "/tmp/outside/evil.txt"
+    root = "/repo"
+
+    err = RepositoryBoundaryViolationError(attempted_path=attempted, bound_root=root)
+
+    assert isinstance(err, ValueError)
+    assert err.attempted_path == attempted
+    assert err.bound_root == root
+    assert err.rule_id == "architecture.execution_write.repository_containment"
+    assert attempted in err.message
+    assert root in err.message
+
+    payload = err.to_payload()
+    assert payload == {
+        "rule_id": "architecture.execution_write.repository_containment",
+        "attempted_path": attempted,
+        "bound_root": root,
+        "message": err.message,
+    }
