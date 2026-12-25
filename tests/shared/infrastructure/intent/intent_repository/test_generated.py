@@ -703,3 +703,32 @@ def test_IntentRepository_get_artifact_type():
     result = repo.get_artifact_type(artifact_type_id)
 
     assert result is expected_ref
+
+
+# ID: c4db3d27-2160-4389-96d5-441f9d97ad89
+def test_IntentRepository_load_pack():
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    root = Path("/tmp/test_intent_root").resolve()
+    expected = MagicMock(name="LoadedPack")
+
+    with (
+        patch.object(IntentRepository, "_check_root_safety", return_value=None),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_intent_tree",
+            return_value=None,
+        ),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing",
+            return_value=None,
+        ),
+        patch(
+            "shared.infrastructure.intent.pack_loader.load_pack_from_sources",
+            return_value=expected,
+        ) as mock_load,
+    ):
+        repo = IntentRepository(root=root)
+        result = repo.load_pack("core-governance")
+
+    assert result is expected
+    mock_load.assert_called_once_with("core-governance", root.parent)
