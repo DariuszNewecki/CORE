@@ -317,3 +317,27 @@ def test_IntentRepository_load_workflow():
     mock_candidates.assert_called_once_with("workflows/definitions/my-workflow")
     candidate_path.exists.assert_called_once_with()
     mock_load_document.assert_called_once_with(candidate_path)
+
+
+# ID: 553e279a-17f6-424e-b4db-89348f3eeff7
+def test_IntentRepository_list_workers(tmp_path):
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    workers_dir = tmp_path / "workers"
+    workers_dir.mkdir(parents=True)
+    (workers_dir / "alpha.yaml").write_text("id: alpha\n", encoding="utf-8")
+    (workers_dir / "beta.yaml").write_text("id: beta\n", encoding="utf-8")
+
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+        patch.object(IntentRepository, "_check_root_safety", MagicMock()),
+    ):
+        repo = IntentRepository(root=tmp_path, strict=False)
+
+    repo.resolve_rel = MagicMock(return_value=workers_dir)
+    result = repo.list_workers()
+
+    assert result == ["workers/alpha", "workers/beta"]
