@@ -95,3 +95,21 @@ def test_dispose_engine():
         fake_engine.dispose.assert_awaited_once()
 
     asyncio.run(run())
+
+
+from shared.infrastructure.database.session_manager import (
+    dispose_all_engines_for_current_loop_only,
+)
+
+
+# ID: 694b28ac-14e6-4ee3-ab1b-b200fd84d23e
+def test_dispose_all_engines_for_current_loop_only():
+    async def _run():
+        with patch(
+            "shared.infrastructure.database.session_manager.dispose_engine",
+            new_callable=AsyncMock,
+        ) as mock_dispose:
+            await dispose_all_engines_for_current_loop_only()
+            mock_dispose.assert_awaited_once()
+
+    asyncio.run(_run())
