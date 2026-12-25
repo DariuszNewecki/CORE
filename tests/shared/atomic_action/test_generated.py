@@ -21,3 +21,42 @@ def test_ActionMetadata():
     assert metadata.impact is impact
     assert metadata.policies == ["policy-a", "policy-b"]
     assert metadata.category == "mutation"
+
+
+import asyncio
+from unittest.mock import AsyncMock, patch
+
+from shared.atomic_action import ActionImpact, atomic_action
+
+
+# ID: 3c16ffaf-3815-4549-8f33-b57e86d7772a
+def test_atomic_action():
+    """Happy path: decorating an async function accepting **kwargs, then awaiting the wrapper."""
+
+    # Pick a valid ActionImpact member without assuming a specific enum name.
+    if hasattr(ActionImpact, "LOW"):
+        impact = ActionImpact.LOW
+    else:
+        impact = next(iter(ActionImpact))
+
+    @atomic_action(
+        action_id="test.action",
+        intent="Verify atomic action happy path",
+        impact=impact,
+        policies=["policy.test"],
+        category="testing",
+    )
+    # ID: 681f19cc-06ff-4769-b799-683f3b86c26d
+    async def my_action(x: int, **kwargs) -> int:
+        return x + 1
+
+    # Metadata should be attached for introspection
+    assert my_action._atomic_action_metadata.action_id == "test.action"
+
+    with patch(
+        "shared.atomic_action.verify_authorization", new=AsyncMock(return_value=True)
+    ) as mock_auth:
+        result = asyncio.run(my_action(41, extra="ignored"))
+
+    assert result == 42
+    assert mock_auth.called
