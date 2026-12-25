@@ -110,3 +110,36 @@ def test_SymbolCapabilityLink():
     assert link.verified is True
     assert SymbolCapabilityLink.__tablename__ == "symbol_capability_links"
     assert SymbolCapabilityLink.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.knowledge import DecoratorRegistry
+
+
+# ID: 8672e2b5-5d04-4b96-aa7c-22ef5bdec032
+def test_DecoratorRegistry():
+    import uuid
+
+    decorator_id = uuid.uuid4()
+    registry_entry = DecoratorRegistry(
+        id=decorator_id,
+        decorator_name="@audit_log",
+        full_syntax="@audit_log(level='INFO')",
+        category="logging",
+        framework="fastapi",
+        purpose="Log access for auditing",
+        required_for=["compliance"],
+        parameters=[{"name": "level", "type": "str"}],
+        is_active=True,
+    )
+
+    assert registry_entry.id == decorator_id
+    assert registry_entry.decorator_name == "@audit_log"
+    assert registry_entry.full_syntax == "@audit_log(level='INFO')"
+    assert registry_entry.category == "logging"
+    assert registry_entry.framework == "fastapi"
+    assert registry_entry.purpose == "Log access for auditing"
+    assert registry_entry.required_for == ["compliance"]
+    assert registry_entry.parameters == [{"name": "level", "type": "str"}]
+    assert registry_entry.is_active is True
+    assert DecoratorRegistry.__tablename__ == "decorator_registry"
+    assert DecoratorRegistry.__table_args__ == ({"schema": "core"},)
