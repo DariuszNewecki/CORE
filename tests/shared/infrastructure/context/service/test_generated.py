@@ -28,3 +28,63 @@ def test_ContextService():
         assert service.cache is mock_cache_cls.return_value
         assert service.database is not None
         assert service.ast_provider is not None
+
+
+from unittest.mock import AsyncMock
+
+
+# ID: ff54b433-a3a5-4f5f-b9b1-1fb77f27c636
+async def test_ContextService_build(tmp_path):
+    from shared.infrastructure.context.models import ContextBuildRequest, ContextPacket
+    from shared.infrastructure.context.service import ContextService
+
+    service = ContextService(config={"cache_dir": str(tmp_path / "context_cache")})
+
+    request = MagicMock(spec=ContextBuildRequest)
+    request.cache_key = "test-key"
+
+    # Async helper dependency
+    service._ensure_brain_services = AsyncMock()
+
+    # Cache miss path
+    service.cache = MagicMock()
+    service.cache.get.return_value = None
+    service.cache.set = MagicMock()
+
+    packet = MagicMock(spec=ContextPacket)
+
+    # Builder returns a packet and its model_dump-friendly payload
+    builder = MagicMock()
+    builder.build = AsyncMock(return_value=packet)
+    service._build_context_builder = MagicMock(return_value=builder)
+
+    # Validation succeeds
+    validation_result = MagicMock()
+    validation_result.ok = True
+    validation_result.validated_data = {"content": "hello"}
+    service.validator = MagicMock()
+    service.validator.validate = MagicMock(return_value=validation_result)
+
+    # Redaction returns a dict payload
+    service.redactor = MagicMock()
+    service.redactor.redact = MagicMock(return_value={"content": "redacted"})
+
+    # Cache key computation and payload->packet conversion
+    service._compute_request_cache_key = MagicMock(return_value="test-key")
+    service._payload_to_packet = MagicMock(return_value=packet)
+
+    with patch(
+        "shared.infrastructure.context.service.ContextSerializer"
+    ) as mock_serializer:
+        mock_serializer.compute_packet_hash = MagicMock(return_value="abc123")
+
+        result = await service.build(request, use_cache=True)
+
+    assert result is packet
+    service._ensure_brain_services.assert_awaited_once()
+    builder.build.assert_awaited_once_with(request)
+    service.validator.validate.assert_called_once_with(packet)
+    service.redactor.redact.assert_called_once_with({"content": "hello"})
+    service.cache.get.assert_called_once_with("test-key")
+    service.cache.set.assert_called_once()
+    service._payload_to_packet.assert_called_once()
