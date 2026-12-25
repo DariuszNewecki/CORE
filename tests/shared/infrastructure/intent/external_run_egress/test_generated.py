@@ -56,3 +56,60 @@ def test_endpoint_from_url():
     assert "example.com" in repr(endpoint)
     assert "8443" in repr(endpoint)
     assert "config" in repr(endpoint)
+
+
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.intent.external_run_egress import configured_endpoints
+
+
+# ID: c0939633-d9aa-4344-849b-cdaeb0274ed3
+def test_configured_endpoints():
+    seed_resources = [
+        {"name": "zeta", "api_url": "https://zeta.example.com"},
+        {"name": "alpha", "api_url": "https://alpha.example.com"},
+    ]
+
+    created = []
+
+    # ID: 4131d1c7-e7fe-4b40-b6ff-dd185e5513e4
+    def fake_endpoint_from_url(kind, name, url, *, source):
+        endpoint = MagicMock()
+        endpoint.kind = kind
+        endpoint.name = name
+        endpoint.url = url
+        endpoint.source = source
+        created.append(endpoint)
+        return endpoint
+
+    with patch(
+        "shared.infrastructure.intent.external_run_egress.endpoint_from_url",
+        side_effect=fake_endpoint_from_url,
+    ) as mock_from_url:
+        endpoints = configured_endpoints(
+            seed_resources,
+            database_url="postgres://user:pass@localhost/db",
+            qdrant_url="http://localhost:6333",
+        )
+
+    assert len(endpoints) == 4
+    for returned, expected in zip(endpoints, created):
+        assert returned is expected
+
+    # Seed resources are sorted by name before endpoint construction.
+    assert [e.name for e in created[:2]] == ["alpha", "zeta"]
+    assert created[0].kind == "llm_resource"
+    assert created[0].url == "https://alpha.example.com"
+    assert created[0].source == "seed:llm_resources/alpha.yaml::api_url"
+
+    assert created[2].kind == "database"
+    assert created[2].name == "DATABASE_URL"
+    assert created[2].url == "postgres://user:pass@localhost/db"
+    assert created[2].source == "env"
+
+    assert created[3].kind == "vector_store"
+    assert created[3].name == "QDRANT_URL"
+    assert created[3].url == "http://localhost:6333"
+    assert created[3].source == "env"
+
+    assert mock_from_url.call_count == 4
