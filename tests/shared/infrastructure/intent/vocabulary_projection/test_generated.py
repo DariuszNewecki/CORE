@@ -48,3 +48,54 @@ def test_VocabularyProjectionError():
 
     assert error.state == "broken"
     assert error.reason == "projection failed"
+
+
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+from shared.infrastructure.intent.vocabulary_projection import (
+    load_vocabulary_projection,
+)
+
+
+# ID: 2a19b19c-ab08-4d62-8104-32afdac414e4
+def test_load_vocabulary_projection(tmp_path: Path):
+    meta_dir = tmp_path / ".intent" / "META"
+    meta_dir.mkdir(parents=True, exist_ok=True)
+
+    instance = {
+        "metadata": {"source_hash": "abc123"},
+        "terms": [
+            {
+                "term": "widget",
+                "definition": "a small gadget",
+                "not": "a large machine",
+                "aliases": ["gadget"],
+                "see_also": ["sprocket"],
+            }
+        ],
+    }
+    schema = {"type": "object"}
+
+    (meta_dir / "vocabulary.json").write_text(json.dumps(instance), encoding="utf-8")
+    (meta_dir / "vocabulary.schema.json").write_text(
+        json.dumps(schema), encoding="utf-8"
+    )
+
+    with patch(
+        "shared.infrastructure.intent.vocabulary_projection._validate_schema",
+        return_value=None,
+    ):
+        result = load_vocabulary_projection(repo_root=tmp_path)
+
+    assert result.state == "healthy"
+    assert result.drift_detected is False
+    assert result.source_hash == "abc123"
+    assert len(result.terms) == 1
+    term = result.terms[0]
+    assert term.term == "widget"
+    assert term.definition == "a small gadget"
+    assert term.not_ == "a large machine"
+    assert term.aliases == ("gadget",)
+    assert term.see_also == ("sprocket",)
