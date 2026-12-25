@@ -1,0 +1,51 @@
+from __future__ import annotations
+
+from unittest.mock import AsyncMock, MagicMock
+
+import pytest
+
+from shared.infrastructure.context.providers.vectors import VectorProvider
+
+
+@pytest.mark.asyncio
+# ID: 69cb095b-799e-448d-867d-f9792fdfc3c9
+async def test_VectorProvider():
+    qdrant = MagicMock()
+    hit = MagicMock()
+    hit.score = 0.87
+    hit.payload = {
+        "file_path": "src/app/main.py",
+        "section": "main",
+        "item_id": "chunk-1",
+        "chunk_type": "function",
+        "artifact_type": "code",
+    }
+    qdrant.search = AsyncMock(return_value=[hit])
+
+    cognitive = MagicMock()
+    cognitive.get_embedding_for_code = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    provider = VectorProvider(qdrant_client=qdrant, cognitive_service=cognitive)
+
+    results = await provider.search_similar(
+        "how does main work", top_k=5, collection="core-code"
+    )
+
+    cognitive.get_embedding_for_code.assert_awaited_once_with("how does main work")
+    qdrant.search.assert_awaited_once_with(
+        collection_name="core-code",
+        query_vector=[0.1, 0.2, 0.3],
+        limit=5,
+    )
+
+    assert len(results) == 1
+    item = results[0]
+    assert item["name"] == "main"
+    assert item["path"] == "src/app/main.py"
+    assert item["item_type"] == "semantic_match"
+    assert item["score"] == 0.87
+    assert item["source"] == "vector_search"
+    assert item["symbol_path"] == "main"
+    assert item["metadata"]["chunk_id"] == "chunk-1"
+    assert item["metadata"]["chunk_type"] == "function"
+    assert item["metadata"]["artifact_type"] == "code"
