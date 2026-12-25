@@ -88,3 +88,60 @@ async def test_ContextService_build(tmp_path):
     service.cache.get.assert_called_once_with("test-key")
     service.cache.set.assert_called_once()
     service._payload_to_packet.assert_called_once()
+
+
+from shared.infrastructure.context.service import ContextService
+
+
+# ID: a0b29af7-9890-4990-b469-eaef8614029f
+async def test_ContextService_build_for_task(tmp_path):
+    cache_dir = tmp_path / "context_cache"
+    service = ContextService(
+        qdrant_client=None,
+        cognitive_service=None,
+        config={"cache_dir": str(cache_dir)},
+        project_root=str(tmp_path),
+        session_factory=None,
+        workspace=None,
+        brain_services_provider=None,
+        file_handler=None,
+    )
+
+    fake_packet = MagicMock()
+    fake_packet.evidence = [{"id": "ev1"}, {"id": "ev2"}]
+    fake_packet.provenance = {"source": "test"}
+    fake_packet.header = {"version": 1}
+
+    service.build = AsyncMock(return_value=fake_packet)
+
+    task_spec = {
+        "task_id": "T-1",
+        "task_type": "code_generation",
+        "target_file": "src/app.py",
+        "target_symbol": "App.run",
+        "summary": "Implement run method",
+        "scope": {"include": ["src/app.py", "src/util.py"], "traversal_depth": 2},
+        "constraints": {"max_tokens": 1000, "max_items": 10},
+    }
+
+    with (
+        patch(
+            "shared.infrastructure.context.service.resolve_phase",
+            return_value="implementation",
+        ),
+        patch(
+            "shared.infrastructure.context.service.ContextBuildRequest"
+        ) as mock_request_cls,
+    ):
+        mock_request_cls.return_value = MagicMock(name="ContextBuildRequest")
+        result = await service.build_for_task(task_spec, use_cache=True)
+
+    service.build.assert_awaited_once()
+    request = mock_request_cls.call_args.kwargs
+    assert request["goal"] == "Implement run method"
+    assert request["target_files"] == ["src/app.py", "src/util.py"]
+    assert request["target_symbols"] == ["App.run"]
+
+    assert result["context"] == [{"id": "ev1"}, {"id": "ev2"}]
+    assert result["provenance"] == {"source": "test"}
+    assert result["header"] == {"version": 1}
