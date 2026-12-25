@@ -141,3 +141,24 @@ def test_is_allowed():
 
     # Bound endpoint with a non-matching host is rejected
     assert is_allowed(bound, ("other.com",)) is False
+
+
+from shared.infrastructure.intent.external_run_egress import rejected_endpoints
+
+
+# ID: 916276ba-45f7-4e32-afdb-6459960908af
+def test_rejected_endpoints():
+    allowed = ("api.example.com", "cdn.example.com")
+    allowed_ep = MagicMock(name="allowed")
+    rejected_ep = MagicMock(name="rejected")
+    another_rejected = MagicMock(name="another_rejected")
+
+    with patch(
+        "shared.infrastructure.intent.external_run_egress.is_allowed",
+        side_effect=[True, False, False],
+    ):
+        result = rejected_endpoints(
+            [allowed_ep, rejected_ep, another_rejected], allowed
+        )
+
+    assert result == [rejected_ep, another_rejected]
