@@ -488,3 +488,70 @@ def test_IntentRepository_list_policy_rules():
         "section": "principles",
         "rule": {"description": "principle one", "id": "P1"},
     }
+
+
+# ID: 70f0e792-5a2a-457a-b2c4-1b784849c868
+def test_IntentRepository_find_rules(monkeypatch):
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    # Construct an instance without running I/O-heavy validation in __init__.
+    repo = MagicMock(spec=IntentRepository)
+
+    # Stub the collaborator methods called by find_rules.
+    repo.list_policy_rules = MagicMock(
+        return_value=[
+            {
+                "policy_id": "policies/security",
+                "policy_name": "security",
+                "section": "access",
+                "rule": {
+                    "id": "SEC-001",
+                    "rule_id": "SEC-001",
+                    "phase": "PLAN",
+                    "authority": "OWNER",
+                },
+            },
+            {
+                "policy_id": "policies/security",
+                "policy_name": "security",
+                "section": "access",
+                "rule": {
+                    "id": "SEC-002",
+                    "rule_id": "SEC-002",
+                    "phase": "review",
+                    "authority": "reviewer",
+                },
+            },
+            {
+                "policy_id": "policies/other",
+                "policy_name": "other",
+                "section": "misc",
+                "rule": {
+                    "id": "OTH-001",
+                    "rule_id": "OTH-001",
+                    "phase": "plan",
+                    "authority": "owner",
+                },
+            },
+        ]
+    )
+    repo._extract_rule_phase = MagicMock(side_effect=lambda r: r.get("phase"))
+    repo._extract_rule_authority = MagicMock(side_effect=lambda r: r.get("authority"))
+
+    # Bind find_rules to the mocked instance so its internal `self.list_policy_rules()`
+    # call resolves to the stub.
+    result = IntentRepository.find_rules(
+        repo,
+        phase="plan",
+        authority="owner",
+        policy_ids=["security"],
+        sections=["access"],
+    )
+
+    assert len(result) == 1
+    assert result[0]["id"] == "SEC-001"
+    assert result[0]["phase"] == "PLAN"
+    assert result[0]["authority"] == "OWNER"
+    assert result[0]["policy_id"] == "policies/security"
+    assert result[0]["section"] == "access"
+    repo.list_policy_rules.assert_called_once_with()
