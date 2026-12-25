@@ -102,3 +102,23 @@ async def test_FallbackAwareLLMClient_get_embedding():
     client._call_with_fallback.assert_awaited_once_with(
         "get_embedding", "some text", model="m1"
     )
+
+
+# ID: b36d960a-cdaa-4c68-a4f7-91277bdf258e
+async def test_FallbackAwareLLMClient_get_embeddings_batch():
+    expected = [[0.1, 0.2], [0.3, 0.4]]
+
+    client = MagicMock()
+    client.get_embeddings_batch = AsyncMock(return_value=expected)
+
+    factory = AsyncMock(return_value=client)
+
+    wrapper = FallbackAwareLLMClient(
+        client_factories=[factory],
+        resource_names=["default"],
+    )
+
+    result = await wrapper.get_embeddings_batch(["a", "b"])
+
+    assert result == expected
+    client.get_embeddings_batch.assert_awaited_once_with(["a", "b"])
