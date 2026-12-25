@@ -154,3 +154,22 @@ def test_MetadataProofViolationError():
         "path": "src/shared/foo.py",
         "violations": ["Function foo changed body"],
     }
+
+
+# ID: eda11395-db49-41f5-a107-c32a43d1a1e2
+def test_MetadataProofViolationError_to_payload():
+    error = MetadataProofViolationError(
+        action_id="act-123",
+        rel_path="docs/readme.md",
+        violations=["Line 1 exceeds 80 chars", "Line 2 exceeds 80 chars"],
+    )
+
+    payload = error.to_payload()
+
+    assert payload == {
+        "rule_id": "metadata.operations.comment_length_limit",
+        "action_id": "act-123",
+        "path": "docs/readme.md",
+        "violations": ["Line 1 exceeds 80 chars", "Line 2 exceeds 80 chars"],
+    }
+    assert isinstance(payload["violations"], list)
