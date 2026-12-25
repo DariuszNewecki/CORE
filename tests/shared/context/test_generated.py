@@ -55,3 +55,14 @@ def test_CoreContext():
 
     # db_available reflects whether a DATABASE_URL is configured
     assert ctx.db_available == bool(ctx.settings.DATABASE_URL)
+
+
+from unittest.mock import patch
+
+
+# ID: 8553b0ad-f37d-4bd0-94e4-e09e984ff4a7
+def test_CoreContext_db_available():
+    with patch("shared.context.settings") as mock_settings:
+        mock_settings.DATABASE_URL = "postgresql://user:pass@localhost/db"
+        ctx = object.__new__(CoreContext)
+        assert CoreContext.db_available.fget(ctx) is True
