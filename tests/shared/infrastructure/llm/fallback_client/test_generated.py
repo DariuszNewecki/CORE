@@ -85,3 +85,20 @@ async def test_FallbackAwareLLMClient_make_request_with_system_async():
     client.make_request_with_system_async.assert_awaited_once_with(
         "system prompt", "user prompt"
     )
+
+
+# ID: 43904f8a-31b4-43c9-95b6-cd9326452b51
+async def test_FallbackAwareLLMClient_get_embedding():
+    factory = MagicMock()
+    client = FallbackAwareLLMClient(
+        client_factories=[factory],
+        resource_names=["primary"],
+    )
+    client._call_with_fallback = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    result = await client.get_embedding("some text", model="m1")
+
+    assert result == [0.1, 0.2, 0.3]
+    client._call_with_fallback.assert_awaited_once_with(
+        "get_embedding", "some text", model="m1"
+    )
