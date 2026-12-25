@@ -249,3 +249,20 @@ def test_IntentRepository_load_text(tmp_path):
 
     assert result == "# Hello Intent\n"
     repo.resolve_rel.assert_called_once_with("readme.md")
+
+
+# ID: aef2025f-3f63-47e3-a2bd-a6ea5f0673bd
+def test_IntentRepository_load_policy():
+    repo = IntentRepository.__new__(IntentRepository)
+    repo._root = Path("/tmp/intent-root")
+
+    fake_path = MagicMock(spec=Path)
+    fake_path.exists.return_value = True
+    repo._candidate_paths_for_id = MagicMock(return_value=[fake_path])
+    repo.load_document = MagicMock(return_value={"id": "policy-1", "rules": []})
+
+    result = repo.load_policy("policy-1")
+
+    repo._candidate_paths_for_id.assert_called_once_with("policy-1")
+    repo.load_document.assert_called_once_with(fake_path)
+    assert result == {"id": "policy-1", "rules": []}
