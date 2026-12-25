@@ -83,3 +83,30 @@ def test_Capability():
     assert capability.dependencies == ["cap_000"]
     assert capability.tags == ["core", "v1"]
     assert Capability.__tablename__ == "capabilities"
+
+
+import uuid
+
+from shared.infrastructure.database.models.knowledge import SymbolCapabilityLink
+
+
+# ID: 06f30505-9c29-4674-90f6-f54f8f09edd2
+def test_SymbolCapabilityLink():
+    symbol_id = uuid.uuid4()
+    capability_id = uuid.uuid4()
+
+    link = SymbolCapabilityLink(
+        symbol_id=symbol_id,
+        capability_id=capability_id,
+        source="manual",
+        confidence=0.85,
+        verified=True,
+    )
+
+    assert link.symbol_id == symbol_id
+    assert link.capability_id == capability_id
+    assert link.source == "manual"
+    assert link.confidence == 0.85
+    assert link.verified is True
+    assert SymbolCapabilityLink.__tablename__ == "symbol_capability_links"
+    assert SymbolCapabilityLink.__table_args__ == ({"schema": "core"},)
