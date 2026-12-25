@@ -679,3 +679,27 @@ def test_IntentRepository_list_artifact_types(monkeypatch):
 
     repo._ensure_index.assert_called_once()
     assert result == [fake_ref_a, fake_ref_b]
+
+
+# ID: 927cb751-55f3-46ce-bc19-2fd47f186258
+def test_IntentRepository_get_artifact_type():
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+        patch.object(IntentRepository, "_check_root_safety", return_value=None),
+    ):
+        repo = IntentRepository(strict=False)
+
+    repo._ensure_index()
+
+    artifact_types = repo.list_artifact_types()
+    assert len(artifact_types) > 0
+
+    expected_ref = artifact_types[0]
+    artifact_type_id = expected_ref.id
+
+    result = repo.get_artifact_type(artifact_type_id)
+
+    assert result is expected_ref
