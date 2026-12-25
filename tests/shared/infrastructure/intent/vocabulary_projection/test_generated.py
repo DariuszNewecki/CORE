@@ -37,3 +37,14 @@ def test_VocabularyProjection():
     assert projection.drift_detected is False
     assert projection.state == "healthy"
     assert projection.source_hash == "abc123"
+
+
+from shared.infrastructure.intent.vocabulary_projection import VocabularyProjectionError
+
+
+# ID: c12530e6-d8da-441d-ae1f-bbb8faf36196
+def test_VocabularyProjectionError():
+    error = VocabularyProjectionError(state="broken", reason="projection failed")
+
+    assert error.state == "broken"
+    assert error.reason == "projection failed"
