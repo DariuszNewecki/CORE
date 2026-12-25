@@ -403,3 +403,30 @@ def test_IntentRepository_load_phase(monkeypatch):
     repo._candidate_paths_for_id.assert_called_once_with("phases/P1")
     repo.load_document.assert_called_once_with(expected_path)
     assert result == expected_doc
+
+
+# ID: 7dcc7bf8-310f-430d-8ea1-1d7648854428
+def test_IntentRepository_get_precedence_map():
+    fake_path = MagicMock()
+    fake_path.exists.return_value = True
+    fake_path.__str__.return_value = "/tmp/constitution/precedence_rules.yaml"
+
+    repo = MagicMock(spec=IntentRepository)
+    repo._strict = True
+    repo.resolve_rel.return_value = fake_path
+    repo.load_document.return_value = {
+        "policy_hierarchy": [
+            {"policy": "constitution.json", "level": 1},
+            {"policies": ["security.yaml", "privacy.yml"], "level": 2},
+            {"policy": "governance", "level": "3"},
+        ]
+    }
+
+    mapping = IntentRepository.get_precedence_map(repo)
+
+    assert mapping == {
+        "constitution": 1,
+        "security": 2,
+        "privacy": 2,
+        "governance": 3,
+    }
