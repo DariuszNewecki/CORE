@@ -286,3 +286,34 @@ def test_IntentRepository_has_policy(tmp_path):
     assert result is True
     repo._candidate_paths_for_id.assert_called_once_with("my/policy")
     existing.exists.assert_called_once()
+
+
+# ID: 3b5f725a-d004-4016-8a7a-82a188e34c71
+def test_IntentRepository_load_workflow():
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    repository = IntentRepository.__new__(IntentRepository)
+
+    candidate_path = MagicMock()
+    candidate_path.exists.return_value = True
+
+    expected_document = {"id": "my-workflow", "steps": []}
+
+    with (
+        patch.object(
+            IntentRepository,
+            "_candidate_paths_for_id",
+            return_value=[candidate_path],
+        ) as mock_candidates,
+        patch.object(
+            IntentRepository,
+            "load_document",
+            return_value=expected_document,
+        ) as mock_load_document,
+    ):
+        result = IntentRepository.load_workflow(repository, "  /my-workflow  ")
+
+    assert result == expected_document
+    mock_candidates.assert_called_once_with("workflows/definitions/my-workflow")
+    candidate_path.exists.assert_called_once_with()
+    mock_load_document.assert_called_once_with(candidate_path)
