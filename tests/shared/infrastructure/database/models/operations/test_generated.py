@@ -59,3 +59,32 @@ def test_CognitiveRole():
 
     assert CognitiveRole.__tablename__ == "cognitive_roles"
     assert CognitiveRole.__table_args__ == ({"schema": "core"},)
+
+
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.database.models.operations import Task
+
+
+# ID: d94cea42-f43e-4b63-84e8-5f3d7e9b459c
+def test_Task():
+    with patch("uuid.uuid4", return_value=MagicMock()):
+        task = Task(intent="do the thing")
+
+    assert task.intent == "do the thing"
+    assert Task.__tablename__ == "tasks"
+    assert Task.__table_args__ == ({"schema": "core"},)
+
+    task_id_mock = MagicMock()
+    task.id = task_id_mock
+    assert task.id is task_id_mock
+
+    task.assigned_role = "planner"
+    task.status = "pending"
+    task.context = {"key": "value"}
+    task.plan = [{"step": 1}]
+
+    assert task.assigned_role == "planner"
+    assert task.status == "pending"
+    assert task.context == {"key": "value"}
+    assert task.plan == [{"step": 1}]
