@@ -93,3 +93,16 @@ def test_limbworkspace_list_files(tmp_path):
             "src/nested/virtual_nested.py",
         ]
     )
+
+
+# ID: 6b33ff3f-fac1-47c3-8ef0-b8b1a7de0e50
+def test_LimbWorkspace_get_crate_content():
+    crate_files = {"README.md": "hello", "src/app.py": "print('hi')"}
+    workspace = LimbWorkspace(repo_root=Path("/tmp/repo"), crate_files=crate_files)
+
+    content = workspace.get_crate_content()
+
+    assert content == crate_files
+    # Returned dict must be a copy, not the internal mapping
+    content["new_file.py"] = "x"
+    assert "new_file.py" not in workspace.get_crate_content()
