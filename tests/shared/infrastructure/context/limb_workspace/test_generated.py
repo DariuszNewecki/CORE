@@ -48,3 +48,19 @@ def test_limb_workspace_read_text(tmp_path: Path):
 
     assert workspace.read_text("src/app.py") == "print('from crate')\n"
     assert workspace.read_text("./README.md") == "hello disk\n"
+
+
+# ID: c30e9505-ee9e-45fa-873f-ba140ba775dd
+def test_LimbWorkspace_exists(tmp_path):
+    ws = LimbWorkspace(tmp_path, crate_files={"src/app.py": "print('hi')"})
+
+    # Exists in virtual crate files
+    assert ws.exists("./src/app.py") is True
+
+    # Exists on physical disk
+    physical = tmp_path / "README.md"
+    physical.write_text("hi")
+    assert ws.exists("README.md") is True
+
+    # Does not exist anywhere
+    assert ws.exists("missing/file.txt") is False
