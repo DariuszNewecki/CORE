@@ -24,3 +24,18 @@ def test_law_root_problem(tmp_path: Path) -> None:
     (rules / "rule.yaml").write_text("id: rule-1\n", encoding="utf-8")
 
     assert law_root_problem(mind) is None
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.law_root_gate import require_service_law_root
+
+
+# ID: b9aa9e82-d17c-4e97-a4fb-53d1c0440431
+def test_require_service_law_root(tmp_path):
+    with patch(
+        "shared.infrastructure.intent.law_root_gate.law_root_problem",
+        return_value=None,
+    ) as mock_problem:
+        require_service_law_root("my-service", tmp_path)
+        mock_problem.assert_called_once_with(tmp_path)
