@@ -67,3 +67,25 @@ def test_load_core_cli_tree():
     assert command_tree is fake_app
     assert version == "1.2.3"
     mock_click_command_for.assert_called_once_with(fake_app)
+
+
+import typer
+
+from shared.cli.reference_markdown import click_command_for
+
+
+# ID: 706ba467-092a-424e-99b4-d669bbfe945b
+def test_click_command_for():
+    app = typer.Typer()
+
+    @app.command()
+    # ID: 3eefb464-b78f-41fb-9cc2-72d40ba731ac
+    def hello():
+        """Say hello."""
+
+    expected = object()
+    with patch("typer.main.get_command", return_value=expected) as mock_get_command:
+        result = click_command_for(app)
+
+    mock_get_command.assert_called_once_with(app)
+    assert result is expected
