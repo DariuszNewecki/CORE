@@ -113,3 +113,31 @@ def test_configured_endpoints():
     assert created[3].source == "env"
 
     assert mock_from_url.call_count == 4
+
+
+from shared.infrastructure.intent.external_run_egress import is_allowed
+
+
+# ID: 48ab3a6c-6edf-4618-9baf-26493239e38c
+def test_is_allowed():
+    # An unbound endpoint reaches nothing and is always allowed
+    unbound = MagicMock()
+    unbound.unbound = True
+    assert is_allowed(unbound, ()) is True
+
+    # Bound endpoint matching a host-only allowed entry
+    bound = MagicMock()
+    bound.unbound = False
+    bound.host = "example.com"
+    bound.port = 443
+
+    assert is_allowed(bound, ("example.com",)) is True
+
+    # Bound endpoint matching a host:port allowed entry
+    assert is_allowed(bound, ("example.com:443",)) is True
+
+    # Bound endpoint with a non-matching port is rejected
+    assert is_allowed(bound, ("example.com:80",)) is False
+
+    # Bound endpoint with a non-matching host is rejected
+    assert is_allowed(bound, ("other.com",)) is False
