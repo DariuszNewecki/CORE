@@ -22,3 +22,17 @@ def test_Endpoint():
     assert payload["name"] == "DATABASE_URL"
     assert payload["host"] == "db.example.com"
     assert payload["port"] == 5432
+
+
+# ID: e2d4fa8b-322b-41dc-aeab-8daafbd83166
+def test_Endpoint_unbound():
+    endpoint = Endpoint(
+        role="egress",
+        name="test",
+        scheme="https",
+        host=None,
+        port=443,
+        source="test_source",
+    )
+    assert endpoint.host is None
+    assert endpoint.unbound is True
