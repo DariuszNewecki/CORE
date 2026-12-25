@@ -39,3 +39,19 @@ def test_RuleRef():
     assert rule_ref.content == {"id": "rule-001", "severity": "high", "enabled": True}
     assert rule_ref.content["severity"] == "high"
     assert rule_ref.rule_content_hash == "abc123def456"
+
+
+from shared.infrastructure.intent.intent_repository import ArtifactTypeRef
+
+
+# ID: ef0a3743-a273-4fb2-8752-163b1d8fc8b4
+def test_ArtifactTypeRef():
+    ref = ArtifactTypeRef(
+        id="artifact_type.feature",
+        path=Path(".intent/artifact_types/feature.json"),
+        content={"id": "artifact_type.feature", "name": "Feature"},
+    )
+
+    assert ref.id == "artifact_type.feature"
+    assert ref.path == Path(".intent/artifact_types/feature.json")
+    assert ref.content["name"] == "Feature"
