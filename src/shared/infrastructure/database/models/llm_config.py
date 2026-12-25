@@ -95,9 +95,6 @@ class SystemConfig(Base):
     llm_enabled: Mapped[bool] = mapped_column(
         Boolean, nullable=False, server_default="true"
     )
-    request_timeout_seconds: Mapped[int] = mapped_column(
-        Integer, nullable=False, server_default="300"
-    )
     log_retention_months: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default="24"
     )

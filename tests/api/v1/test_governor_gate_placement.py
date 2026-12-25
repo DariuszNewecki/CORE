@@ -14,7 +14,12 @@ from fastapi import APIRouter
 from fastapi.routing import APIRoute
 
 from api.dependencies import get_governor
-from api.v1 import daemon_routes, fix_routes, proposals_routes
+from api.v1 import (
+    daemon_routes,
+    fix_routes,
+    proposals_read_routes,
+    proposals_routes,
+)
 
 
 def _gated(router: APIRouter) -> dict[tuple[str, str], bool]:
@@ -47,6 +52,7 @@ def test_proposal_lifecycle_needs_the_governor() -> None:
 def test_producer_submission_and_reads_are_open() -> None:
     table = _gated(proposals_routes.router)
     assert not table[("POST", "/proposals/submit")]
+    table = _gated(proposals_read_routes.router)
     assert not table[("GET", "/proposals")]
     assert not table[("GET", "/proposals/{proposal_id}")]
     assert not table[("GET", "/proposals/{proposal_id}/chain")]
