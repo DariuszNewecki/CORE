@@ -69,3 +69,29 @@ def test_get_db_session():
                 await agen.__anext__()
 
         asyncio.run(_run())
+
+
+from shared.infrastructure.database.session_manager import dispose_engine
+
+
+# ID: c9e97788-0d0f-469e-a347-de1e04eb9144
+def test_dispose_engine():
+    # ID: d41cfe51-6f0b-4de9-af52-57ac91e3f686
+    async def run() -> None:
+        loop = asyncio.get_running_loop()
+        fake_engine = MagicMock()
+        fake_engine.dispose = AsyncMock()
+        state = MagicMock()
+        state.engine = fake_engine
+
+        import shared.infrastructure.database.session_manager as sm
+
+        sm._DB_BY_LOOP[loop] = state
+        try:
+            await dispose_engine()
+        finally:
+            sm._DB_BY_LOOP.pop(loop, None)
+
+        fake_engine.dispose.assert_awaited_once()
+
+    asyncio.run(run())
