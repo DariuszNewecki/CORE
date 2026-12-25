@@ -64,3 +64,32 @@ def test_LimbWorkspace_exists(tmp_path):
 
     # Does not exist anywhere
     assert ws.exists("missing/file.txt") is False
+
+
+# ID: 664709cb-7618-40e4-9a53-934287e42d3a
+def test_limbworkspace_list_files(tmp_path):
+    from shared.infrastructure.context.limb_workspace import LimbWorkspace
+
+    # Create physical files on disk within the repo root
+    src_dir = tmp_path / "src"
+    src_dir.mkdir()
+    (src_dir / "physical_file.py").write_text("# physical")
+
+    # Virtual crate files, including one inside src and one outside
+    crate_files = {
+        "src/virtual_file.py": "print('virtual')",
+        "src/nested/virtual_nested.py": "print('nested')",
+        "docs/readme.py": "should not be listed",
+    }
+
+    workspace = LimbWorkspace(repo_root=tmp_path, crate_files=crate_files)
+
+    result = workspace.list_files(directory="src", pattern="*.py")
+
+    assert result == sorted(
+        [
+            "src/physical_file.py",
+            "src/virtual_file.py",
+            "src/nested/virtual_nested.py",
+        ]
+    )
