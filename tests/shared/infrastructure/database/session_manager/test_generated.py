@@ -36,3 +36,36 @@ async def test_get_session():
             mock_state.session_factory.assert_called_once()
 
         mock_session.close.assert_awaited_once()
+
+
+import asyncio
+
+import pytest
+
+from shared.infrastructure.database.session_manager import get_db_session
+
+
+# ID: 2817a3a3-7dff-4899-b18e-da9ffbaf4009
+def test_get_db_session():
+    mock_session = MagicMock()
+
+    class _Ctx:
+        async def __aenter__(self):
+            return mock_session
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+    with patch(
+        "shared.infrastructure.database.session_manager.get_session",
+        return_value=_Ctx(),
+    ):
+
+        async def _run():
+            agen = get_db_session()
+            session = await agen.__anext__()
+            assert session is mock_session
+            with pytest.raises(StopAsyncIteration):
+                await agen.__anext__()
+
+        asyncio.run(_run())
