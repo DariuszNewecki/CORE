@@ -59,3 +59,29 @@ async def test_FallbackAwareLLMClient_make_request_async():
     mock_call.assert_awaited_once_with(
         "make_request_async", "some prompt", temperature=0.5
     )
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: bb59a6ea-832d-4dc6-88fb-9a56a8a5513f
+async def test_FallbackAwareLLMClient_make_request_with_system_async():
+    client = MagicMock()
+    client.make_request_with_system_async = AsyncMock(return_value="response")
+    factory = AsyncMock(return_value=client)
+
+    fallback_client = FallbackAwareLLMClient(
+        client_factories=[factory],
+        resource_names=["primary"],
+    )
+
+    result = await fallback_client.make_request_with_system_async(
+        "system prompt", "user prompt"
+    )
+
+    assert result == "response"
+    factory.assert_awaited_once()
+    client.make_request_with_system_async.assert_awaited_once_with(
+        "system prompt", "user prompt"
+    )
