@@ -137,3 +137,28 @@ def test_IntentRepository_initialize():
     repo.initialize()
 
     repo._ensure_index.assert_called_once_with()
+
+
+# ID: 31fdbec0-18a5-4437-ad6c-1f22273ede4f
+def test_IntentRepository_reload(monkeypatch):
+    repo = IntentRepository.__new__(IntentRepository)
+    repo._INDEX_LOCK = MagicMock()
+    repo._INDEX_LOCK.__enter__ = MagicMock(return_value=None)
+    repo._INDEX_LOCK.__exit__ = MagicMock(return_value=None)
+    repo._policy_index = {"p1": object()}
+    repo._rule_index = {"r1": object()}
+    repo._hierarchy = {"a": ["b"]}
+    repo._artifact_type_index = {"t1": object()}
+
+    ensure_index = MagicMock()
+    repo._ensure_index = ensure_index
+
+    repo.reload()
+
+    assert repo._policy_index is None
+    assert repo._rule_index is None
+    assert repo._hierarchy is None
+    assert repo._artifact_type_index is None
+    repo._INDEX_LOCK.__enter__.assert_called_once_with()
+    repo._INDEX_LOCK.__exit__.assert_called_once()
+    ensure_index.assert_called_once_with()
