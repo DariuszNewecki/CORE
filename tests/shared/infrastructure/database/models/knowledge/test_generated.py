@@ -31,3 +31,30 @@ def test_Domain():
     assert domain.description == "Sales domain"
     assert Domain.__tablename__ == "domains"
     assert Domain.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.knowledge import Symbol
+
+
+# ID: f23ceccb-59c9-42e1-be2e-a445676bc27a
+def test_Symbol():
+    symbol = Symbol(
+        symbol_path="shared.infrastructure.database.models.knowledge.Symbol",
+        module="shared.infrastructure.database.models.knowledge",
+        qualname="Symbol",
+        kind="class",
+        ast_signature="class Symbol(Base): ...",
+        fingerprint="abc123",
+        calls=["foo", "bar"],
+    )
+
+    assert (
+        symbol.symbol_path == "shared.infrastructure.database.models.knowledge.Symbol"
+    )
+    assert symbol.module == "shared.infrastructure.database.models.knowledge"
+    assert symbol.qualname == "Symbol"
+    assert symbol.kind == "class"
+    assert symbol.ast_signature == "class Symbol(Base): ..."
+    assert symbol.fingerprint == "abc123"
+    assert symbol.calls == ["foo", "bar"]
+    assert Symbol.__tablename__ == "symbols"
