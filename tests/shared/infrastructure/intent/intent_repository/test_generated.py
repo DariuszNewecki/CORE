@@ -341,3 +341,21 @@ def test_IntentRepository_list_workers(tmp_path):
     result = repo.list_workers()
 
     assert result == ["workers/alpha", "workers/beta"]
+
+
+# ID: eb3e5b6e-a6c9-4945-925c-3255fc74cb10
+def test_IntentRepository_load_worker():
+    repo = IntentRepository.__new__(IntentRepository)
+
+    candidate = MagicMock(spec=Path)
+    candidate.exists.return_value = True
+
+    repo._candidate_paths_for_id = MagicMock(return_value=[candidate])
+    repo.load_document = MagicMock(return_value={"id": "workers/my_worker"})
+
+    result = IntentRepository.load_worker(repo, "  /workers/my_worker  ")
+
+    repo._candidate_paths_for_id.assert_called_once_with("workers/my_worker")
+    assert candidate.exists.called
+    repo.load_document.assert_called_once_with(candidate)
+    assert result == {"id": "workers/my_worker"}
