@@ -88,3 +88,33 @@ def test_Task():
     assert task.status == "pending"
     assert task.context == {"key": "value"}
     assert task.plan == [{"step": 1}]
+
+
+import uuid
+
+from shared.infrastructure.database.models.operations import Action
+
+
+# ID: bb9182f0-944a-47b3-acb2-59097e56be32
+def test_Action():
+    action = Action(
+        id=uuid.uuid4(),
+        task_id=uuid.uuid4(),
+        action_type="create",
+        target="resource",
+        payload={"key": "value"},
+        result={"status": "ok"},
+        success=True,
+        cognitive_role="executor",
+        reasoning="because",
+        duration_ms=123,
+    )
+
+    assert isinstance(action, Action)
+    assert action.action_type == "create"
+    assert action.success is True
+    assert action.payload == {"key": "value"}
+    assert action.result == {"status": "ok"}
+    assert action.cognitive_role == "executor"
+    assert action.duration_ms == 123
+    assert Action.__tablename__ == "actions"
