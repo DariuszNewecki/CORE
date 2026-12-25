@@ -143,3 +143,32 @@ def test_DecoratorRegistry():
     assert registry_entry.is_active is True
     assert DecoratorRegistry.__tablename__ == "decorator_registry"
     assert DecoratorRegistry.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.knowledge import SymbolDecorator
+
+
+# ID: 8dbb6850-bc45-461e-bfd4-c5ed54046da5
+def test_SymbolDecorator():
+    symbol_id = uuid.uuid4()
+    decorator_id = uuid.uuid4()
+
+    decorator = SymbolDecorator(
+        symbol_id=symbol_id,
+        decorator_id=decorator_id,
+        order_index=1,
+        parameters={"key": "value"},
+        source="inferred",
+        reasoning="because",
+        is_active=True,
+    )
+
+    assert decorator.symbol_id == symbol_id
+    assert decorator.decorator_id == decorator_id
+    assert decorator.order_index == 1
+    assert decorator.parameters == {"key": "value"}
+    assert decorator.source == "inferred"
+    assert decorator.reasoning == "because"
+    assert decorator.is_active is True
+    assert SymbolDecorator.__tablename__ == "symbol_decorators"
+    assert SymbolDecorator.__table_args__ == ({"schema": "core"},)
