@@ -28,3 +28,34 @@ async def test_FallbackAwareLLMClient():
     assert result == "hello"
     assert client.served_model == "test-model"
     fake_client.make_request_async.assert_awaited_once_with("prompt", temperature=0.1)
+
+
+from unittest.mock import patch
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 61275813-fcc5-424a-a603-dde3ec04bcc2
+async def test_FallbackAwareLLMClient_make_request_async():
+    mock_client = AsyncMock()
+    mock_client.make_request_async = AsyncMock(return_value="hello world")
+
+    factory = MagicMock(return_value=mock_client)
+
+    client = FallbackAwareLLMClient(
+        client_factories=[factory],
+        resource_names=["primary"],
+    )
+
+    with patch.object(
+        client,
+        "_call_with_fallback",
+        new=AsyncMock(return_value="hello world"),
+    ) as mock_call:
+        result = await client.make_request_async("some prompt", temperature=0.5)
+
+    assert result == "hello world"
+    mock_call.assert_awaited_once_with(
+        "make_request_async", "some prompt", temperature=0.5
+    )
