@@ -60,3 +60,22 @@ def test_atomic_action():
 
     assert result == 42
     assert mock_auth.called
+
+
+from unittest.mock import MagicMock
+
+from shared.atomic_action import get_action_metadata
+
+
+# ID: d96da4a9-57d7-4d0f-87b0-a453db0ec02f
+def test_get_action_metadata():
+    # ID: e6bb0775-1ab3-4a0f-93e2-73eede08b634
+    def func():
+        return None
+
+    sentinel = MagicMock(name="action_metadata")
+    func._atomic_action_metadata = sentinel
+
+    result = get_action_metadata(func)
+
+    assert result is sentinel
