@@ -82,3 +82,35 @@ def test_compute_rule_content_hash():
     # Deterministic regardless of key insertion order
     reordered = {"nested": {"x": None, "y": True}, "a": 1, "b": 2}
     assert compute_rule_content_hash(reordered) == result
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.intent_repository import IntentRepository
+
+
+# ID: b37cc731-f69c-40bc-93c9-9964bb8a1fed
+def test_IntentRepository(tmp_path: Path) -> None:
+    intent_root = tmp_path / ".intent"
+    intent_root.mkdir()
+
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+        patch(
+            "shared.infrastructure.intent.intent_repository.settings"
+        ) as mock_settings,
+    ):
+        mock_settings.MIND = intent_root
+        repo = IntentRepository(root=intent_root, strict=True, allow_writable_root=True)
+
+    assert repo._root == intent_root.resolve()
+    assert repo._strict is True
+    assert repo._allow_writable_root is True
+    assert repo._policy_index is None
+    assert repo._rule_index is None
+    assert repo._hierarchy is None
+    assert repo._artifact_type_index is None
+    assert repo._root == intent_root.resolve()
