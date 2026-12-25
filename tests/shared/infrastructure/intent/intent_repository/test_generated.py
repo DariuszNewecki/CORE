@@ -162,3 +162,18 @@ def test_IntentRepository_reload(monkeypatch):
     repo._INDEX_LOCK.__enter__.assert_called_once_with()
     repo._INDEX_LOCK.__exit__.assert_called_once()
     ensure_index.assert_called_once_with()
+
+
+# ID: 7574c9dc-6488-4e60-b389-2c1a28ef1f61
+def test_IntentRepository_load_document(tmp_path):
+    # Create a real JSON file to exercise the happy path for the .json branch
+    artifact_path = tmp_path / "artifact.json"
+    artifact_path.write_text('{"title": "hello", "value": 42}', encoding="utf-8")
+
+    repo = MagicMock(spec=IntentRepository)
+    repo.load_document = IntentRepository.load_document.__get__(repo, IntentRepository)
+
+    result = repo.load_document(artifact_path)
+
+    assert result == {"title": "hello", "value": 42}
+    assert isinstance(result, dict)
