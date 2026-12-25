@@ -555,3 +555,25 @@ def test_IntentRepository_find_rules(monkeypatch):
     assert result[0]["policy_id"] == "policies/security"
     assert result[0]["section"] == "access"
     repo.list_policy_rules.assert_called_once_with()
+
+
+# ID: 614158ac-79e6-4b29-ba92-3bb0b3ac49dc
+def test_IntentRepository_get_rule():
+    fake_root = Path("/tmp/fake_intent_root")
+    fake_rule = MagicMock()
+
+    with (
+        patch("shared.infrastructure.intent.intent_repository.validate_intent_tree"),
+        patch(
+            "shared.infrastructure.intent.intent_repository.validate_register_casing"
+        ),
+        patch.object(IntentRepository, "_check_root_safety"),
+        patch.object(IntentRepository, "_ensure_index") as mock_ensure_index,
+    ):
+        repo = IntentRepository(root=fake_root)
+        repo._rule_index = {"r1": fake_rule}
+
+        result = repo.get_rule("r1")
+
+        mock_ensure_index.assert_called_once()
+        assert result is fake_rule
