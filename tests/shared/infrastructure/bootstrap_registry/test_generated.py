@@ -51,3 +51,24 @@ def test_BootstrapRegistry_get_session():
 
         assert session is fake_session
         fake_factory.assert_called_once_with()
+
+
+from pathlib import Path
+
+
+# ID: 74e8c6bd-b1dc-4b1c-a60c-cd7c4c4d8da0
+def test_BootstrapRegistry_get_repo_path():
+    # ID: a844f8de-6915-4655-a704-6368d644d4fa
+    class DummyRegistry(BootstrapRegistry):
+        _repo_path = Path("/tmp/example_repo")
+
+    result = DummyRegistry.get_repo_path()
+    assert result == Path("/tmp/example_repo")
+
+    # ID: f44105c8-6ab0-4a65-bc4b-e31f8306d310
+    class FallbackRegistry(BootstrapRegistry):
+        _repo_path = None
+
+    with patch.object(Path, "cwd", return_value=Path("/tmp/current")):
+        fallback_result = FallbackRegistry.get_repo_path()
+    assert fallback_result == Path("/tmp/current").resolve()
