@@ -266,3 +266,23 @@ def test_IntentRepository_load_policy():
     repo._candidate_paths_for_id.assert_called_once_with("policy-1")
     repo.load_document.assert_called_once_with(fake_path)
     assert result == {"id": "policy-1", "rules": []}
+
+
+# ID: 458445d3-0df9-4332-af5c-95ed4ac06240
+def test_IntentRepository_has_policy(tmp_path):
+    from shared.infrastructure.intent.intent_repository import IntentRepository
+
+    repo = IntentRepository.__new__(IntentRepository)
+
+    existing = MagicMock(spec=Path)
+    existing.exists.return_value = True
+    missing = MagicMock(spec=Path)
+    missing.exists.return_value = False
+
+    repo._candidate_paths_for_id = MagicMock(return_value=[missing, existing])
+
+    result = IntentRepository.has_policy(repo, "  /my/policy  ")
+
+    assert result is True
+    repo._candidate_paths_for_id.assert_called_once_with("my/policy")
+    existing.exists.assert_called_once()
