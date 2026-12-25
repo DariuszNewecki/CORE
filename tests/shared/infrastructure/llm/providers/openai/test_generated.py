@@ -47,3 +47,55 @@ def test_OpenAIProvider():
     assert result == "hello back"
     assert usage_sink == {"prompt_tokens": 5, "completion_tokens": 3}
     mock_client.post.assert_awaited_once()
+
+
+from shared.infrastructure.llm.providers.openai import OpenAIProvider
+
+
+# ID: e405d528-afe5-4a23-8efe-7c879d81798c
+async def test_OpenAIProvider_chat_completion():
+    provider = object.__new__(OpenAIProvider)
+    provider.api_url = "https://api.example.com/v1"
+    provider.model_name = "gpt-4o-mini"
+    provider.timeout = 30.0
+    provider.headers = {"Authorization": "Bearer test-key"}
+    provider._map_response_format = MagicMock(return_value=None)
+
+    mock_response = MagicMock()
+    mock_response.raise_for_status = MagicMock()
+    mock_response.json.return_value = {
+        "choices": [{"message": {"content": "Hello there!"}}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+    }
+
+    mock_client = AsyncMock()
+    mock_client.post = AsyncMock(return_value=mock_response)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=None)
+
+    usage_sink: dict[str, int] = {}
+
+    with (
+        patch(
+            "shared.infrastructure.llm.providers.openai.httpx.AsyncClient",
+            return_value=mock_client,
+        ),
+        patch(
+            "shared.infrastructure.llm.providers.openai.load_operational_config",
+            return_value=MagicMock(llm=MagicMock(default_max_tokens=256)),
+        ),
+    ):
+        result = await OpenAIProvider.chat_completion(
+            provider,
+            prompt="Hi",
+            user_id="user-123",
+            system_prompt="You are helpful.",
+            usage_sink=usage_sink,
+        )
+
+    assert result == "Hello there!"
+    assert usage_sink == {"prompt_tokens": 10, "completion_tokens": 5}
+    mock_client.post.assert_awaited_once()
+    _, kwargs = mock_client.post.call_args
+    assert kwargs["json"]["model"] == "gpt-4o-mini"
+    assert kwargs["json"]["user"] == "user-123"
