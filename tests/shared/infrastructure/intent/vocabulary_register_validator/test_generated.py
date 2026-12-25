@@ -49,3 +49,26 @@ def test_check_register_casing(tmp_path: Path):
     report = check_register_casing(intent_root)
 
     assert report.violations == []
+
+
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from shared.infrastructure.intent.vocabulary_register_validator import (
+    validate_register_casing,
+)
+
+
+# ID: a55c65ec-5301-44db-9f5d-bef86899d516
+def test_validate_register_casing():
+    intent_root = Path("/tmp/fake-intent-root")
+    fake_report = SimpleNamespace(violations=[])
+
+    with patch(
+        "shared.infrastructure.intent.vocabulary_register_validator.check_register_casing",
+        return_value=fake_report,
+    ) as mock_check:
+        result = validate_register_casing(intent_root, strict=True)
+
+    assert result == []
+    mock_check.assert_called_once_with(intent_root)
