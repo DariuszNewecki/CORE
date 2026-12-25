@@ -577,3 +577,20 @@ def test_IntentRepository_get_rule():
 
         mock_ensure_index.assert_called_once()
         assert result is fake_rule
+
+
+# ID: 302f43a6-a275-4fe3-bb54-e0305a2b8816
+def test_IntentRepository_known_rule_ids(tmp_path):
+    repo = IntentRepository.__new__(IntentRepository)
+    repo._rule_index = {
+        "rule-1": MagicMock(),
+        "rule-2": MagicMock(),
+        "rule-3": MagicMock(),
+    }
+    repo._ensure_index = MagicMock()
+
+    result = IntentRepository.known_rule_ids(repo)
+
+    repo._ensure_index.assert_called_once()
+    assert result == {"rule-1", "rule-2", "rule-3"}
+    assert isinstance(result, set)
