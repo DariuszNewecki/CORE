@@ -199,3 +199,29 @@ def test_IntentRepository_iter_documents(tmp_path: Path) -> None:
     assert results == [(file_a, {"path": "a.yaml"})]
     repo.resolve_rel.assert_called_once_with("enforcement/mappings")
     repo.load_document.assert_called_once_with(file_a)
+
+
+# ID: e413b910-8176-4843-9494-ada5c7f98c9b
+def test_IntentRepository_iter_flow_documents(tmp_path: Path) -> None:
+    instance = object.__new__(IntentRepository)
+
+    flows_dir = tmp_path / "flows"
+    flows_dir.mkdir()
+
+    flow_a = flows_dir / "a.yaml"
+    flow_b = flows_dir / "b.yaml"
+    flow_a.write_text("id: a\n", encoding="utf-8")
+    flow_b.write_text("id: b\n", encoding="utf-8")
+
+    docs = {flow_a: {"id": "a"}, flow_b: {"id": "b"}}
+
+    instance.resolve_rel = MagicMock(return_value=flows_dir)
+    instance._iter_policy_files = MagicMock(return_value=[flow_b, flow_a])
+    instance.load_document = MagicMock(side_effect=lambda p: docs[p])
+
+    results = list(IntentRepository.iter_flow_documents(instance))
+
+    assert results == [(flow_a, {"id": "a"}), (flow_b, {"id": "b"})]
+    instance.resolve_rel.assert_called_once_with("flows")
+    instance._iter_policy_files.assert_called_once_with(flows_dir)
+    assert instance.load_document.call_count == 2
