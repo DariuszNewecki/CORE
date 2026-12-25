@@ -430,3 +430,61 @@ def test_IntentRepository_get_precedence_map():
         "privacy": 2,
         "governance": 3,
     }
+
+
+# ID: 1489ef05-6d9e-447c-a738-99634b2c62f8
+def test_IntentRepository_list_policy_rules():
+    repo = object.__new__(IntentRepository)
+
+    pref = MagicMock()
+    pref.policy_id = "policies/example_policy.yaml"
+    pref.path = Path("/tmp/policies/example_policy.yaml")
+
+    repo.list_policies = MagicMock(return_value=[pref])
+    repo.load_document = MagicMock(
+        return_value={
+            "rules": [
+                {"id": "R1", "description": "rule one"},
+                {"id": "R2", "description": "rule two"},
+            ],
+            "safety_rules": {"S1": {"description": "safety one"}},
+            "agent_rules": [
+                "not a dict",
+                {"id": "A1", "description": "agent one"},
+            ],
+            "principles": {"P1": {"description": "principle one"}},
+        }
+    )
+
+    result = repo.list_policy_rules()
+
+    repo.list_policies.assert_called_once_with()
+    repo.load_document.assert_called_once_with(
+        Path("/tmp/policies/example_policy.yaml")
+    )
+
+    assert len(result) == 5
+    assert result[0] == {
+        "policy_name": "example_policy.yaml",
+        "policy_id": "policies/example_policy.yaml",
+        "section": "rules",
+        "rule": {"id": "R1", "description": "rule one"},
+    }
+    assert result[2] == {
+        "policy_name": "example_policy.yaml",
+        "policy_id": "policies/example_policy.yaml",
+        "section": "safety_rules",
+        "rule": {"description": "safety one", "id": "S1"},
+    }
+    assert result[3] == {
+        "policy_name": "example_policy.yaml",
+        "policy_id": "policies/example_policy.yaml",
+        "section": "agent_rules",
+        "rule": {"id": "A1", "description": "agent one"},
+    }
+    assert result[4] == {
+        "policy_name": "example_policy.yaml",
+        "policy_id": "policies/example_policy.yaml",
+        "section": "principles",
+        "rule": {"description": "principle one", "id": "P1"},
+    }
