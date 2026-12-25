@@ -36,3 +36,15 @@ def test_LimbWorkspace(tmp_path: Path) -> None:
     }
     crate_content["mutated"] = "x"
     assert "mutated" not in workspace.get_crate_content()
+
+
+# ID: 46679f5f-7e0f-40ef-af33-a4e42975a701
+def test_limb_workspace_read_text(tmp_path: Path):
+    crate = {"src/app.py": "print('from crate')\n"}
+    workspace = LimbWorkspace(tmp_path, crate_files=crate)
+
+    disk_file = tmp_path / "README.md"
+    disk_file.write_text("hello disk\n", encoding="utf-8")
+
+    assert workspace.read_text("src/app.py") == "print('from crate')\n"
+    assert workspace.read_text("./README.md") == "hello disk\n"
