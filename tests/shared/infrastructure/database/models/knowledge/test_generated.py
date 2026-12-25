@@ -58,3 +58,28 @@ def test_Symbol():
     assert symbol.fingerprint == "abc123"
     assert symbol.calls == ["foo", "bar"]
     assert Symbol.__tablename__ == "symbols"
+
+
+from shared.infrastructure.database.models.knowledge import Capability
+
+
+# ID: f19fc87a-5c27-432a-b7ac-0f595131d57f
+def test_Capability():
+    capability = Capability(
+        name="cap_001",
+        title="Sample Capability",
+        owner="owner@example.com",
+        domain="general",
+        objective="Deliver value",
+        dependencies=["cap_000"],
+        tags=["core", "v1"],
+    )
+
+    assert capability.name == "cap_001"
+    assert capability.title == "Sample Capability"
+    assert capability.owner == "owner@example.com"
+    assert capability.domain == "general"
+    assert capability.objective == "Deliver value"
+    assert capability.dependencies == ["cap_000"]
+    assert capability.tags == ["core", "v1"]
+    assert Capability.__tablename__ == "capabilities"
