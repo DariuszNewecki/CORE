@@ -25,3 +25,14 @@ def test_CoreError():
     default_error = CoreError("Default error")
     assert default_error.exit_code == 1
     assert str(default_error) == "Default error"
+
+
+from shared.exceptions import SecretsError
+
+
+# ID: 399034d6-6fbb-4269-8c43-f972d5426398
+def test_SecretsError():
+    exc = SecretsError("secret not found")
+    assert isinstance(exc, SecretsError)
+    assert isinstance(exc, Exception)
+    assert "secret not found" in str(exc)
