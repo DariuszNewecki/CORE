@@ -36,3 +36,26 @@ def test_LlmResource():
     assert resource.health_status == "unknown"
     assert LlmResource.__tablename__ == "llm_resources"
     assert LlmResource.__table_args__ == ({"schema": "core"},)
+
+
+from shared.infrastructure.database.models.operations import CognitiveRole
+
+
+# ID: 66844a1d-867d-4541-88d0-6ff001d49cfa
+def test_CognitiveRole():
+    role = CognitiveRole(
+        role="analyst",
+        description="Analyzes cognitive state",
+        required_capabilities=["reasoning", "planning"],
+        specialization={"domain": "operations"},
+        is_active=True,
+    )
+
+    assert role.role == "analyst"
+    assert role.description == "Analyzes cognitive state"
+    assert role.required_capabilities == ["reasoning", "planning"]
+    assert role.specialization == {"domain": "operations"}
+    assert role.is_active is True
+
+    assert CognitiveRole.__tablename__ == "cognitive_roles"
+    assert CognitiveRole.__table_args__ == ({"schema": "core"},)
