@@ -109,3 +109,20 @@ def test_RepositoryBoundaryViolationError():
         "bound_root": root,
         "message": err.message,
     }
+
+
+# ID: 4a04aa1f-b28a-4061-b068-de5fa70eb06b
+def test_RepositoryBoundaryViolationError_to_payload():
+    error = RepositoryBoundaryViolationError(
+        attempted_path="/repo/../secret.txt",
+        bound_root="/repo",
+    )
+
+    payload = error.to_payload()
+
+    assert payload == {
+        "rule_id": error.rule_id,
+        "attempted_path": "/repo/../secret.txt",
+        "bound_root": "/repo",
+        "message": error.message,
+    }
