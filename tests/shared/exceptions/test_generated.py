@@ -67,3 +67,19 @@ def test_GovernanceInstrumentError():
         == "Governance instrument 'vocabulary_projection' is degraded: BROKEN state"
     )
     assert isinstance(err, Exception)
+
+
+from shared.exceptions import ProviderQuotaExhausted
+
+
+# ID: f9e55a81-f84f-4b3e-a670-69313904b5b6
+def test_ProviderQuotaExhausted():
+    tried = [("resource_a", "429"), ("resource_b", "provisioning_error")]
+
+    exc = ProviderQuotaExhausted(tried)
+
+    assert exc.tried_resources == tried
+    message = str(exc)
+    assert "All LLM resources exhausted:" in message
+    assert "resource_a=429" in message
+    assert "resource_b=provisioning_error" in message
