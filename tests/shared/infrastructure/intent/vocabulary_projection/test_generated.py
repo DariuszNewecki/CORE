@@ -18,3 +18,22 @@ def test_VocabularyTerm() -> None:
     assert "materialization" in term.not_
     assert term.aliases == ("appearance", "emergence")
     assert term.see_also == ("evidence", "signal")
+
+
+from shared.infrastructure.intent.vocabulary_projection import VocabularyProjection
+
+
+# ID: 19af1efe-5f83-47b9-b388-5b65eb71a106
+def test_VocabularyProjection():
+    term = object()
+    projection = VocabularyProjection(
+        terms=(term,),
+        drift_detected=False,
+        state="healthy",
+        source_hash="abc123",
+    )
+
+    assert projection.terms == (term,)
+    assert projection.drift_detected is False
+    assert projection.state == "healthy"
+    assert projection.source_hash == "abc123"
