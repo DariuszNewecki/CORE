@@ -49,3 +49,21 @@ def test_SecretNotFoundError():
     assert "db_password" in str(err)
     assert str(err) == "Secret not found: db_password"
     assert isinstance(err, Exception)
+
+
+from shared.exceptions import GovernanceInstrumentError
+
+
+# ID: 17ac3946-6115-441a-9cd6-e96cc157163b
+def test_GovernanceInstrumentError():
+    err = GovernanceInstrumentError(
+        instrument="vocabulary_projection", reason="BROKEN state"
+    )
+
+    assert err.instrument == "vocabulary_projection"
+    assert err.reason == "BROKEN state"
+    assert (
+        str(err)
+        == "Governance instrument 'vocabulary_projection' is degraded: BROKEN state"
+    )
+    assert isinstance(err, Exception)
