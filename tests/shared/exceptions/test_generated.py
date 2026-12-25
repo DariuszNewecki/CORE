@@ -126,3 +126,31 @@ def test_RepositoryBoundaryViolationError_to_payload():
         "bound_root": "/repo",
         "message": error.message,
     }
+
+
+from shared.exceptions import MetadataProofViolationError
+
+
+# ID: 6baa3357-092c-40ca-bb50-787ecd8f568a
+def test_MetadataProofViolationError():
+    err = MetadataProofViolationError(
+        action_id="act-123",
+        rel_path="src/shared/foo.py",
+        violations=["Function foo changed body"],
+    )
+
+    assert err.action_id == "act-123"
+    assert err.rel_path == "src/shared/foo.py"
+    assert err.violations == ["Function foo changed body"]
+    assert err.rule_id == "metadata.semantic_preservation"
+    assert "act-123" in str(err)
+    assert "src/shared/foo.py" in str(err)
+    assert isinstance(err, ValueError)
+
+    payload = err.to_payload()
+    assert payload == {
+        "rule_id": "metadata.semantic_preservation",
+        "action_id": "act-123",
+        "path": "src/shared/foo.py",
+        "violations": ["Function foo changed body"],
+    }
