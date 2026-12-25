@@ -36,3 +36,16 @@ def test_SecretsError():
     assert isinstance(exc, SecretsError)
     assert isinstance(exc, Exception)
     assert "secret not found" in str(exc)
+
+
+from shared.exceptions import SecretNotFoundError
+
+
+# ID: f35fff68-840f-4727-81c2-7fdaa6d0b8a0
+def test_SecretNotFoundError():
+    err = SecretNotFoundError("db_password")
+
+    assert err.key == "db_password"
+    assert "db_password" in str(err)
+    assert str(err) == "Secret not found: db_password"
+    assert isinstance(err, Exception)
