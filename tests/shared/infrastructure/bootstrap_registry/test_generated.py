@@ -39,3 +39,15 @@ def test_BootstrapRegistry_set_repo_path(tmp_path, monkeypatch):
     BootstrapRegistry.set_repo_path(target)
 
     assert BootstrapRegistry._repo_path == target.resolve()
+
+
+# ID: ff2513da-822f-4ddf-a19d-721a5c6db9b7
+def test_BootstrapRegistry_get_session():
+    fake_session = MagicMock(name="fake_session")
+    fake_factory = MagicMock(return_value=fake_session)
+
+    with patch.object(BootstrapRegistry, "_session_factory", fake_factory):
+        session = BootstrapRegistry.get_session()
+
+        assert session is fake_session
+        fake_factory.assert_called_once_with()
