@@ -55,3 +55,30 @@ def test_ArtifactTypeRef():
     assert ref.id == "artifact_type.feature"
     assert ref.path == Path(".intent/artifact_types/feature.json")
     assert ref.content["name"] == "Feature"
+
+
+import hashlib
+import json
+
+from shared.infrastructure.intent.intent_repository import compute_rule_content_hash
+
+
+# ID: cd49af82-9d41-48db-923e-e335fc527530
+def test_compute_rule_content_hash():
+    content = {"b": 2, "a": 1, "nested": {"y": True, "x": None}}
+    expected_canonical = json.dumps(
+        content,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
+    expected = hashlib.sha256(expected_canonical.encode("utf-8")).hexdigest()
+
+    result = compute_rule_content_hash(content)
+
+    assert result == expected
+    assert isinstance(result, str)
+    assert len(result) == 64
+    # Deterministic regardless of key insertion order
+    reordered = {"nested": {"x": None, "y": True}, "a": 1, "b": 2}
+    assert compute_rule_content_hash(reordered) == result
