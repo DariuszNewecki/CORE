@@ -1,0 +1,57 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock
+
+from shared.context import CoreContext
+
+
+# ID: 92f08576-52e7-4013-9f2d-f19bee4aa7b3
+def test_CoreContext():
+    git_service = MagicMock()
+    knowledge_service = MagicMock()
+    file_handler = MagicMock()
+    file_service = MagicMock()
+    registry = MagicMock()
+
+    factory = MagicMock(return_value="context-service-instance")
+
+    ctx = CoreContext(
+        registry=registry,
+        git_service=git_service,
+        knowledge_service=knowledge_service,
+        file_handler=file_handler,
+        file_service=file_service,
+        context_service_factory=factory,
+    )
+
+    # Mandatory services are retained as provided
+    assert ctx.registry is registry
+    assert ctx.git_service is git_service
+    assert ctx.knowledge_service is knowledge_service
+    assert ctx.file_handler is file_handler
+    assert ctx.file_service is file_service
+
+    # Optional services default to None / False
+    assert ctx.cognitive_service is None
+    assert ctx.auditor_context is None
+    assert ctx.qdrant_service is None
+    assert ctx.planner_config is None
+    assert ctx.target_binding is None
+    assert ctx.path_resolver is None
+    assert ctx.action_executor is None
+    assert ctx.debug is False
+    assert ctx.verbose is False
+
+    # Shared filesystem cache is freshly created per context
+    assert ctx.file_content_cache == {}
+    ctx.file_content_cache["a.py"] = "print(1)"
+    assert ctx.file_content_cache["a.py"] == "print(1)"
+
+    # context_service is lazily created once via the configured factory
+    service = ctx.context_service
+    assert service == "context-service-instance"
+    assert ctx.context_service is service
+    factory.assert_called_once_with()
+
+    # db_available reflects whether a DATABASE_URL is configured
+    assert ctx.db_available == bool(ctx.settings.DATABASE_URL)
