@@ -493,3 +493,16 @@ def test_GitService_added_paths():
     mock_run_raw.assert_called_once_with(
         ["diff", "--name-only", "-z", "--diff-filter=A", "abc123", "def456"]
     )
+
+
+# ID: 2551710b-e368-4e2a-b7e6-75b4915512bb
+def test_GitService_read_tree_update():
+    with patch.object(GitService, "_run_command") as mock_run_command:
+        service = GitService("/tmp/repo")
+        service._run_command = mock_run_command
+
+        service.read_tree_update("abc123", "def456")
+
+        mock_run_command.assert_called_once_with(
+            ["read-tree", "-m", "-u", "abc123", "def456"]
+        )
