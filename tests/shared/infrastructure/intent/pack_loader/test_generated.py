@@ -51,3 +51,50 @@ def test_LoadedPack_rule_ids():
     result = LoadedPack.rule_ids.fget(dummy)
 
     assert result == {"rule-1", "rule-2", "rule-3"}
+
+
+from pathlib import Path
+from unittest.mock import patch
+
+from shared.infrastructure.intent.pack_loader import PackLoader
+
+
+# ID: db8c5da9-c994-427c-ae93-32d44476772e
+def test_PackLoader(tmp_path: Path) -> None:
+    pack_file = tmp_path / "core_baseline.yaml"
+    pack_file.write_text("id: core_baseline\n")
+
+    loaded_data = {
+        "id": "core_baseline",
+        "kind": "governance_pack",
+        "version": "1.0.0",
+        "title": "Core Baseline",
+        "description": "Baseline governance pack",
+        "level": "starter",
+        "target_language": "python",
+        "compatibility_floor": "0.1.0",
+        "supersedes": None,
+        "rules": ["rule-1"],
+        "enforcement_mappings": {"rule-1": "enforcer-1"},
+    }
+
+    loader = PackLoader(tmp_path)
+
+    with patch(
+        "shared.infrastructure.intent.pack_loader.strict_yaml_processor.load_strict",
+        return_value=loaded_data,
+    ):
+        pack_ids = loader.list_pack_ids()
+        assert pack_ids == ["core_baseline"]
+
+        pack = loader.load_pack("core_baseline")
+        assert pack is not None
+        assert pack.pack_id == "core_baseline"
+        assert pack.version == "1.0.0"
+        assert pack.title == "Core Baseline"
+        assert pack.rules == ["rule-1"]
+        assert pack.enforcement_mappings == {"rule-1": "enforcer-1"}
+
+        all_packs = loader.load_all()
+        assert len(all_packs) == 1
+        assert all_packs[0].pack_id == "core_baseline"
