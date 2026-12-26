@@ -479,3 +479,17 @@ def test_GitService_is_ancestor(tmp_path):
     assert "abc123" in args[0]
     assert "def456" in args[0]
     assert kwargs["cwd"] == git_service.repo_path
+
+
+# ID: 354667b1-b58e-4496-bc62-327ec303876b
+def test_GitService_added_paths():
+    with patch.object(
+        GitService, "_run_raw", return_value="src/new.py\0docs/readme.md\0"
+    ) as mock_run_raw:
+        service = GitService("/tmp/fake-repo")
+        result = service.added_paths("abc123", "def456")
+
+    assert result == ["src/new.py", "docs/readme.md"]
+    mock_run_raw.assert_called_once_with(
+        ["diff", "--name-only", "-z", "--diff-filter=A", "abc123", "def456"]
+    )
