@@ -111,3 +111,22 @@ def test_sibling_test_paths(tmp_path: Path):
         ]
     )
     assert result == expected
+
+
+from shared.infrastructure.intent.test_coverage_paths import (
+    resolve_contained_source_path,
+)
+
+
+# ID: d54c2fa3-7836-4070-a7f6-e0b3b8e85edf
+def test_resolve_contained_source_path(tmp_path):
+    repo_root = tmp_path / "repo"
+    repo_root.mkdir()
+    source = repo_root / "src" / "pkg" / "module.py"
+    source.parent.mkdir(parents=True)
+    source.write_text("x = 1\n")
+
+    result = resolve_contained_source_path(repo_root, "src/pkg/module.py")
+
+    assert result == source.resolve()
+    assert result.exists()
