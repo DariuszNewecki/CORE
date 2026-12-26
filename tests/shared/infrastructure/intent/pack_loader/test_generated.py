@@ -33,3 +33,21 @@ def test_LoadedPack():
     assert len(pack.rules) == 3
     assert pack.enforcement_mappings == {"rule-001": {"enforcement": "block"}}
     assert pack.rule_ids == {"rule-001", "rule-002"}
+
+
+from types import SimpleNamespace
+
+
+# ID: ae8f40f0-8c6b-42a0-8a26-13a0a9622622
+def test_LoadedPack_rule_ids():
+    rules = [
+        {"id": "rule-1", "title": "First"},
+        {"id": "rule-2"},
+        {"title": "No id here"},
+        {"id": "rule-3"},
+    ]
+
+    dummy = SimpleNamespace(rules=rules)
+    result = LoadedPack.rule_ids.fget(dummy)
+
+    assert result == {"rule-1", "rule-2", "rule-3"}
