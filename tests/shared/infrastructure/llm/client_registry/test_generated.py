@@ -38,3 +38,12 @@ def test_CachedConfigService_get():
     result = asyncio.run(service.get("api_key"))
 
     assert result == "secret-123"
+
+
+@pytest.mark.asyncio
+# ID: 5d2ceef2-dd05-40c8-8859-3d801573ed91
+async def test_CachedConfigService_get_secret():
+    service = CachedConfigService({"some_key": "some_value"})
+
+    with pytest.raises(NotImplementedError):
+        await service.get_secret("my-secret")
