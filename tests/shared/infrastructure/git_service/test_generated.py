@@ -105,3 +105,14 @@ def test_GitService_configure_local_identity(tmp_path):
             ((["config", "user.name", "Dev User"],), {}),
             ((["config", "commit.gpgsign", "false"],), {}),
         ]
+
+
+# ID: 00365287-565e-4223-83e5-195e44db9831
+def test_GitService_get_current_commit(tmp_path):
+    service = GitService(tmp_path)
+    with patch.object(
+        GitService, "_run_command", return_value="abc123def456"
+    ) as mock_run:
+        result = service.get_current_commit()
+    assert result == "abc123def456"
+    mock_run.assert_called_once_with(["rev-parse", "HEAD"])
