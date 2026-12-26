@@ -41,3 +41,39 @@ def test_TargetClassBoundaries():
     assert boundaries.boundaries == (boundary_a, boundary_b)
     assert boundaries.default == "default_class"
     assert len(boundaries.boundaries) == 2
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.target_class import load_target_class_boundaries
+
+
+# ID: 6efa1ef1-43bd-45bd-8240-c09d172a9b9e
+def test_load_target_class_boundaries(tmp_path):
+    document = {
+        "boundaries": [
+            {"prefix": "src/app/", "target_class": "APPLICATION"},
+            {"prefix": "src/domain/", "target_class": "DOMAIN"},
+        ],
+        "default": "APPLICATION",
+    }
+    valid_classes = {"APPLICATION", "DOMAIN"}
+
+    with (
+        patch(
+            "shared.infrastructure.intent.target_class._load_target_class_enum",
+            return_value=valid_classes,
+        ),
+        patch(
+            "shared.infrastructure.intent.target_class._load_document",
+            return_value=document,
+        ),
+    ):
+        result = load_target_class_boundaries(tmp_path)
+
+    assert result.default == "APPLICATION"
+    assert len(result.boundaries) == 2
+    assert result.boundaries[0].prefix == "src/app/"
+    assert result.boundaries[0].target_class == "APPLICATION"
+    assert result.boundaries[1].prefix == "src/domain/"
+    assert result.boundaries[1].target_class == "DOMAIN"
