@@ -146,3 +146,47 @@ async def test_AIProvider_get_embedding():
 
         assert result == [0.1, 0.2, 0.3]
         assert usage_sink["prompt_tokens"] == 2
+
+
+import pytest
+
+from shared.infrastructure.llm.providers.base import AIProvider
+
+
+@pytest.mark.asyncio
+# ID: 7adcb8e7-2175-48f8-b1c2-35ac6d6009de
+async def test_AIProvider_get_embeddings_batch():
+    class _ConcreteProvider(AIProvider):
+        def _prepare_headers(self) -> dict[str, str]:
+            return {"Authorization": "Bearer k"}
+
+        # ID: cb27c20e-4925-409e-bf90-a4c06de3dc25
+        async def chat_completion(self, *args, **kwargs):
+            return None
+
+        # ID: 0cae7be3-88d2-42dc-8405-e4bea8051c04
+        async def get_embedding(self, text, usage_sink=None):
+            return [0.0]
+
+    with patch(
+        "shared.infrastructure.llm.providers.base.load_operational_config"
+    ) as mock_config:
+        mock_config.return_value.llm.provider_timeout_sec = 30
+        provider = _ConcreteProvider(
+            api_url="https://api.example.com/",
+            model_name="test-model",
+            api_key="k",
+        )
+
+    fake_vectors = [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6]]
+    provider.get_embedding = AsyncMock(side_effect=fake_vectors)
+
+    usage_sink: dict[str, int] = {}
+
+    result = await provider.get_embeddings_batch(
+        ["hello", "world", "again"], usage_sink=usage_sink
+    )
+
+    assert result == fake_vectors
+    assert provider.get_embedding.await_count == 3
+    assert usage_sink == {}
