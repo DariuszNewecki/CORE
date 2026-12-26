@@ -16,3 +16,21 @@ def test_autonomous_identity(monkeypatch):
 
     assert name == "CORE Bot"
     assert email == "core@example.com"
+
+
+from shared.infrastructure.git_service import producer_identity
+
+
+# ID: d32bab5d-929b-4b0a-863a-bbe06136dfca
+def test_producer_identity():
+    fake_cfg = type(
+        "GitCfg",
+        (),
+        {"autonomous_author_email": "core@core.invalid"},
+    )()
+
+    with patch("shared.infrastructure.git_service._CFG_GIT", fake_cfg):
+        name, email = producer_identity("Claude Sonnet 4.5")
+
+    assert name == "Claude Sonnet 4.5"
+    assert email == "claude-sonnet-4.5@core.invalid"
