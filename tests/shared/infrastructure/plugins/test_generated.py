@@ -39,3 +39,41 @@ def test_InstalledPlugin_label():
 
     result = plugin.label() if callable(plugin.label) else plugin.label
     assert result == "example-plugin 1.2.3"
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.plugins import installed_plugins
+
+
+# ID: 3eac24d4-a523-4ec0-8ef3-33bc6324bf31
+def test_installed_plugins():
+    ep_a = MagicMock()
+    ep_a.name = "alpha"
+    ep_b = MagicMock()
+    ep_b.name = "beta"
+
+    plugin_a = MagicMock(name="plugin_a")
+    plugin_b = MagicMock(name="plugin_b")
+
+    with (
+        patch(
+            "shared.infrastructure.plugins.importlib.metadata.entry_points",
+            return_value=[ep_b, ep_a],
+        ) as mock_entry_points,
+        patch(
+            "shared.infrastructure.plugins._dist_name",
+            side_effect=lambda ep: {"alpha": "dist-a", "beta": "dist-b"}[ep.name],
+        ),
+        patch(
+            "shared.infrastructure.plugins._load",
+            side_effect=[plugin_a, plugin_b],
+        ) as mock_load,
+        patch("shared.infrastructure.plugins._log_loaded") as mock_log_loaded,
+    ):
+        result = installed_plugins(log=True)
+
+    assert result == [plugin_a, plugin_b]
+    mock_entry_points.assert_called_once_with(group="core.plugins")
+    assert mock_load.call_count == 2
+    assert mock_log_loaded.call_count == 2
