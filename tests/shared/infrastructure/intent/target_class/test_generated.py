@@ -104,3 +104,16 @@ def test_resolve_target_class():
 
     assert result == "production"
     mock_load.assert_called_once()
+
+
+from shared.infrastructure.intent.target_class import reset_target_class_cache
+
+
+# ID: 6ef006a2-501c-4384-894c-3caf8ef20904
+def test_reset_target_class_cache() -> None:
+    import shared.infrastructure.intent.target_class as target_class_module
+
+    with patch.object(target_class_module, "_CACHED_BOUNDARIES", object()):
+        reset_target_class_cache()
+
+    assert target_class_module._CACHED_BOUNDARIES is None
