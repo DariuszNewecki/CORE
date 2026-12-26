@@ -19,3 +19,23 @@ def test_InstalledPlugin():
     )
 
     assert plugin.label == "demo 1.2.3"
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 557330fe-484a-4738-8388-55c574bd4a6f
+def test_InstalledPlugin_label():
+    plugin = InstalledPlugin(
+        name="example-plugin",
+        version="1.2.3",
+        core_engine_api=MagicMock(),
+        root=MagicMock(),
+        engines=(),
+        catalogs=(),
+        packs=(),
+        fingerprint="abc123",
+    )
+
+    result = plugin.label() if callable(plugin.label) else plugin.label
+    assert result == "example-plugin 1.2.3"
