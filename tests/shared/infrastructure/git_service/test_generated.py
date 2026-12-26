@@ -539,3 +539,44 @@ def test_GitService_write_blobs(tmp_path):
         ["hash-object", "-w", "--stdin-paths"],
         stdin="file1.txt\nfile2.txt\n",
     )
+
+
+# ID: 580bfaa3-b2d8-460d-98d6-caf8125f511d
+def test_GitService_tree_with(tmp_path):
+    # Bind the method explicitly to the class if it's a descriptor; call via instance.
+    svc = GitService(tmp_path)
+
+    tmp_dir = tmp_path / "var_tmp_test"
+    resolver_instance = MagicMock()
+    resolver_instance.tmp_dir = tmp_dir
+
+    writes = ["abc123treeid"]
+
+    # ID: 4cb790c9-2e3f-4aa5-8e9c-8eb3f78ab8b2
+    def fake_run_env(args, env):
+        return writes[0]
+
+    with (
+        patch(
+            "shared.infrastructure.git_service.PathResolver",
+            return_value=resolver_instance,
+        ),
+        patch.object(svc, "_run_env", side_effect=fake_run_env) as mock_run_env,
+    ):
+        changes = {"a.txt": "blob111", "b.txt": None}
+        result = svc.tree_with("HEAD", changes)
+
+    assert result == "abc123treeid"
+
+    # read-tree should have been invoked on the base
+    called_args = [call.args[0] for call in mock_run_env.call_args_list]
+    assert called_args[0] == ["read-tree", "HEAD"]
+    assert any(
+        a[:2] == ["update-index", "--force-remove"] and a[-1] == "b.txt"
+        for a in called_args
+    )
+    assert any(
+        a[:2] == ["update-index", "--add"] and "100644,blob111,a.txt" in a
+        for a in called_args
+    )
+    assert called_args[-1] == ["write-tree"]
