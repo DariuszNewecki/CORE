@@ -67,3 +67,21 @@ def test_SeedDocument():
     )
     assert default_doc.resource("alpha") is None
     assert default_doc.file_hashes == {}
+
+
+# ID: 291c79c1-f203-4afc-814a-f485ee77da53
+def test_SeedDocument_resource():
+    resources = [
+        {"name": "alpha", "kind": "file"},
+        {"name": "beta", "kind": "note"},
+    ]
+    seed = SeedDocument(
+        resources=resources,
+        assignments={},
+        system_config={},
+        source_dir="/tmp/src",
+    )
+
+    result = seed.resource("beta")
+
+    assert result == {"name": "beta", "kind": "note"}
