@@ -65,3 +65,30 @@ def test_observe_law_state(tmp_path):
     assert state.relationship == "MATCH"
     assert state.head_sha == "abc123"
     assert state.drift_paths == []
+
+
+from unittest.mock import MagicMock
+
+from shared.infrastructure.intent.law_state import law_drift_findings
+
+
+# ID: d69d5a99-2343-421e-83a7-a2961bd62e04
+def test_law_drift_findings():
+    state = MagicMock()
+    state.relationship = "DRIFT"
+    state.head_sha = "abcdef1234567890"
+    state.record_digest = "rec-digest"
+    state.evaluated_digest = "eval-digest"
+    state.reason = None
+    state.drift_paths = [".intent/law.py", ".intent/rules.py"]
+
+    findings = law_drift_findings(state)
+
+    assert len(findings) == 2
+    assert {f.file_path for f in findings} == {".intent/law.py", ".intent/rules.py"}
+    for finding in findings:
+        assert finding.check_id == "governance.law_drift"
+        assert finding.severity.name == "MEDIUM"
+        assert finding.context["finding_type"] == "LAW_DRIFT"
+        assert finding.context["relationship"] == "DRIFT"
+        assert finding.context["head_sha"] == "abcdef1234567890"
