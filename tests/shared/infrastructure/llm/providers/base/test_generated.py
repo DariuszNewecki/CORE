@@ -55,3 +55,55 @@ def test_AIProvider():
         .run_until_complete(provider.get_embeddings_batch(["a", "b"]))
     )
     assert result == [[0.1, 0.2], [0.1, 0.2]]
+
+
+import asyncio
+
+
+class _ConcreteProvider(AIProvider):
+    def _prepare_headers(self):
+        return {"Content-Type": "application/json"}
+
+    # ID: bdc5f885-3003-499f-b42f-aa18e83ef742
+    async def get_embedding(self, text: str) -> list[float]:
+        return [0.1, 0.2]
+
+    # ID: 190ec2f0-d1c4-41ba-925a-831e5693f4ac
+    async def chat_completion(
+        self,
+        prompt,
+        user_id,
+        system_prompt="",
+        max_tokens=None,
+        response_format=None,
+        usage_sink=None,
+    ):
+        return "ok"
+
+
+# ID: 2be68bb7-098c-4ad0-82b8-33df10a2bb05
+def test_AIProvider_chat_completion():
+    import inspect
+
+    assert inspect.iscoroutinefunction(AIProvider.chat_completion)
+
+    with patch(
+        "shared.infrastructure.llm.providers.base.load_operational_config"
+    ) as mock_cfg:
+        mock_cfg.return_value.llm.provider_timeout_sec = 30
+        provider = _ConcreteProvider(
+            api_url="https://api.example.com/",
+            model_name="test-model",
+            api_key="test-key",
+        )
+
+    result = asyncio.get_event_loop().run_until_complete(
+        provider.chat_completion(
+            prompt="Hello",
+            user_id="user-123",
+            system_prompt="You are helpful.",
+            max_tokens=100,
+        )
+    )
+
+    assert result == "ok"
