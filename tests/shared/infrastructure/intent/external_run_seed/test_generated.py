@@ -85,3 +85,67 @@ def test_SeedDocument_resource():
     result = seed.resource("beta")
 
     assert result == {"name": "beta", "kind": "note"}
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.external_run_seed import load_seed_document
+
+
+# ID: fbede57f-c86e-4ea2-b13a-76f76df5d779
+def test_load_seed_document(tmp_path: Path) -> None:
+    res_dir = tmp_path / "llm_resources"
+    res_dir.mkdir()
+    (res_dir / "alpha.yaml").write_text("name: alpha\n")
+
+    (tmp_path / "assignments.yaml").write_text(
+        "assignments:\n"
+        "  - role: planner\n"
+        "    resource: alpha\n"
+        "    priority: 1\n"
+        "    is_active: true\n"
+    )
+
+    (tmp_path / "system_config.yaml").write_text(
+        "operating_mode: hybrid\nllm_enabled: true\n"
+    )
+
+    docs = {
+        tmp_path / "llm_resources" / "alpha.yaml": {"name": "alpha"},
+        tmp_path / "assignments.yaml": {
+            "assignments": [
+                {
+                    "role": "planner",
+                    "resource": "alpha",
+                    "priority": 1,
+                    "is_active": True,
+                }
+            ]
+        },
+        tmp_path / "system_config.yaml": {
+            "operating_mode": "hybrid",
+            "llm_enabled": True,
+        },
+    }
+
+    # ID: 143d208f-cd14-4a0d-b099-52f4a59d3a0b
+    def fake_load_yaml(path: Path):
+        return docs[Path(path)]
+
+    with patch(
+        "shared.infrastructure.intent.external_run_seed._load_yaml",
+        side_effect=fake_load_yaml,
+    ):
+        seed = load_seed_document(tmp_path)
+
+    assert len(seed.resources) == 1
+    assert seed.resources[0]["name"] == "alpha"
+    assert len(seed.assignments) == 1
+    assert seed.assignments[0]["role"] == "planner"
+    assert seed.system_config == {"operating_mode": "hybrid", "llm_enabled": True}
+    assert Path(seed.source_dir) == tmp_path
+    assert set(seed.file_hashes) == {
+        "llm_resources/alpha.yaml",
+        "assignments.yaml",
+        "system_config.yaml",
+    }
