@@ -96,3 +96,35 @@ async def test_LLMClient_make_request_async():
     assert result == "completion result"
     client._request_with_retry.assert_awaited_once()
     client._log_exchange.assert_awaited_once()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 4f0c9fb9-83e0-4b53-bcfa-8dd6aa4ae6b4
+async def test_LLMClient_make_request_with_system_async():
+    provider = MagicMock()
+    provider.model_name = "test-model"
+    provider.chat_completion = AsyncMock(return_value="mock response")
+
+    resource_config = MagicMock()
+
+    client = LLMClient(provider=provider, resource_config=resource_config)
+
+    client._log_exchange = AsyncMock()
+    client._request_with_retry = AsyncMock(return_value="mock response")
+
+    result = await client.make_request_with_system_async(
+        prompt="hello",
+        system_prompt="constitutional system prompt",
+        user_id="test_user",
+        max_tokens=100,
+        cognitive_role="analyst",
+        privacy_level="standard",
+    )
+
+    assert result == "mock response"
+
+    client._request_with_retry.assert_awaited_once()
+    client._log_exchange.assert_awaited_once()
