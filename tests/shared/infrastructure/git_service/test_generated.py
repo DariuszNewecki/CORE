@@ -456,3 +456,26 @@ def test_GitService_resolve_ref(tmp_path):
     assert cmd[-1] == "HEAD^{commit}"
     assert kwargs["cwd"] == service.repo_path
     assert kwargs["check"] is False
+
+
+from types import SimpleNamespace
+
+
+# ID: 934f7e7b-03e2-4aa7-9695-645be292db34
+def test_GitService_is_ancestor(tmp_path):
+    git_service = GitService(tmp_path)
+
+    completed = SimpleNamespace(returncode=0, stdout="", stderr="")
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run", return_value=completed
+    ) as run_mock:
+        result = git_service.is_ancestor("abc123", "def456")
+
+    assert result is True
+    run_mock.assert_called_once()
+    args, kwargs = run_mock.call_args
+    assert args[0][0] == "git"
+    assert "merge-base" in args[0]
+    assert "abc123" in args[0]
+    assert "def456" in args[0]
+    assert kwargs["cwd"] == git_service.repo_path
