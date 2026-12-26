@@ -273,3 +273,27 @@ def test_GitService_status_porcelain(tmp_path):
         ["status", "--porcelain", "--untracked-files=all"]
     )
     assert result == "?? tests/new_pkg/test_generated.py\n"
+
+
+# ID: 0f5f4266-0ff6-479a-b56f-acd08fa2e15f
+def test_GitService_toplevel_of(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    nested = repo / "sub" / "dir"
+    nested.mkdir(parents=True)
+
+    completed = MagicMock()
+    completed.stdout = str(repo) + "\n"
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run",
+        return_value=completed,
+    ) as mock_run:
+        result = GitService.toplevel_of(nested)
+
+    assert result == Path(str(repo))
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    assert args[0] == ["git", "rev-parse", "--show-toplevel"]
+    assert kwargs["cwd"] == Path(nested)
+    assert kwargs["check"] is True
