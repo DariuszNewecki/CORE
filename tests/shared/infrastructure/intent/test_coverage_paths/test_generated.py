@@ -11,3 +11,40 @@ def test_InstrumentUnavailable():
         raise InstrumentUnavailable("source root unreachable")
     assert "source root unreachable" in str(exc_info.value)
     assert exc_info.value.__class__.__name__ == "InstrumentUnavailable"
+
+
+from unittest.mock import MagicMock, patch
+
+
+# ID: 41f53be9-5bcd-420b-9d9f-48061ffd4e80
+def test_load_test_coverage_config() -> None:
+    from shared.infrastructure.intent.test_coverage_paths import (
+        load_test_coverage_config,
+    )
+
+    expected_config = {
+        "source_root": "lib",
+        "test_root": "spec",
+        "test_file_suffix": "/test_auto.py",
+        "excluded_filenames": ["__init__.py", "conftest.py"],
+    }
+
+    mock_repo = MagicMock()
+    mock_repo.resolve_rel.return_value = (
+        "/abs/path/enforcement/config/test_coverage.yaml"
+    )
+    mock_repo.load_document.return_value = expected_config
+
+    with patch(
+        "shared.infrastructure.intent.intent_repository.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        result = load_test_coverage_config()
+
+    assert result == expected_config
+    mock_repo.resolve_rel.assert_called_once_with(
+        "enforcement/config/test_coverage.yaml"
+    )
+    mock_repo.load_document.assert_called_once_with(
+        "/abs/path/enforcement/config/test_coverage.yaml"
+    )
