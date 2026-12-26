@@ -27,3 +27,36 @@ def test_load_action_risk():
     assert result["fix.format"] == "safe"
     mock_repo.resolve_rel.assert_called_once_with("enforcement/config/action_risk.yaml")
     mock_repo.load_document.assert_called_once_with("resolved/path/action_risk.yaml")
+
+
+# ID: 559d3f7d-62be-4dee-8ade-4f3675c95ab2
+def test_load_action_risk_raw():
+    from shared.infrastructure.intent.action_risk import load_action_risk_raw
+
+    actions = {
+        "file.read": "safe",
+        "file.create": {"impact_level": "moderate", "artifact_types": ["file"]},
+    }
+    mock_repo = MagicMock()
+    mock_repo.resolve_rel.return_value = (
+        "/repo/.intent/enforcement/config/action_risk.yaml"
+    )
+    mock_repo.load_document.return_value = {"actions": actions}
+
+    with (
+        patch(
+            "shared.infrastructure.intent.intent_repository.get_intent_repository",
+            return_value=mock_repo,
+        ),
+        patch(
+            "shared.infrastructure.intent.action_risk._validate_config",
+            return_value=None,
+        ),
+    ):
+        result = load_action_risk_raw()
+
+    assert result == actions
+    mock_repo.resolve_rel.assert_called_once_with("enforcement/config/action_risk.yaml")
+    mock_repo.load_document.assert_called_once_with(
+        "/repo/.intent/enforcement/config/action_risk.yaml"
+    )
