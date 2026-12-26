@@ -66,3 +66,14 @@ def test_resolve_phase():
     ) as mock_loader:
         assert resolve_phase("feature") == "design"
         mock_loader.assert_called_once()
+
+
+from shared.infrastructure.intent.task_type_phases import allowed_task_types
+
+
+# ID: a287a9cf-c466-43f2-b06b-fd7eb2531b59
+def test_allowed_task_types():
+    config = {"mapping": {"feature": {}, "bugfix": {}, "refactor": {}}}
+    result = allowed_task_types(config)
+    assert result == frozenset({"feature", "bugfix", "refactor"})
+    assert isinstance(result, frozenset)
