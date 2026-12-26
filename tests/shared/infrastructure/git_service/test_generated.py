@@ -344,3 +344,35 @@ def test_GitService_hash_working_paths(tmp_path: Path):
 
     assert result == {"a.txt": blob_a, "b.txt": blob_b}
     assert service._run_raw.call_count == 2
+
+
+# ID: cf32c1b9-0647-4c07-ad44-e5eea91c53e6
+def test_GitService_commits_between(tmp_path):
+    service = GitService(str(tmp_path))
+
+    fake_output = (
+        "\x00aaa111\x09Alice <alice@example.com>\n"
+        "src/a.py\n"
+        "src/b.py\n"
+        "\x00bbb222\x09Bob <bob@example.com>\n"
+        "docs/readme.md\n"
+    )
+
+    with patch.object(service, "_run_raw", return_value=fake_output) as mock_run:
+        result = service.commits_between("base-sha", "head-sha")
+
+    mock_run.assert_called_once_with(
+        [
+            "-c",
+            "core.quotepath=off",
+            "log",
+            "--reverse",
+            "--format=%x00%H%x09%an <%ae>",
+            "--name-only",
+            "base-sha..head-sha",
+        ]
+    )
+    assert result == [
+        ("aaa111", "Alice <alice@example.com>", ["src/a.py", "src/b.py"]),
+        ("bbb222", "Bob <bob@example.com>", ["docs/readme.md"]),
+    ]
