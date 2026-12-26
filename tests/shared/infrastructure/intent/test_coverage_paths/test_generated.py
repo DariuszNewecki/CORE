@@ -160,3 +160,57 @@ def test_in_test_scope():
     assert in_test_scope("lib/util.py", config) is True
     assert in_test_scope("src/generated/schema.py", config) is False
     assert in_test_scope("tests/test_app.py", config) is False
+
+
+from shared.infrastructure.intent.test_coverage_paths import uncovered_source_files
+
+
+# ID: 08033928-f816-4c04-a08d-35288e1738d7
+def test_uncovered_source_files(tmp_path: Path) -> None:
+    src_root = tmp_path / "src"
+    src_root.mkdir()
+
+    uncovered_module = src_root / "uncovered_mod.py"
+    uncovered_module.write_text("def public_api() -> int:\n    return 1\n")
+
+    covered_module = src_root / "covered_mod.py"
+    covered_module.write_text("def public_api() -> int:\n    return 1\n")
+
+    config = {
+        "source_root": "src",
+        "test_root": "tests",
+        "test_file_suffix": "_test.py",
+        "excluded_filenames": ["__init__.py"],
+        "include_paths": ["src/**"],
+        "exclude_paths": [],
+    }
+
+    with (
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths.in_test_scope",
+            return_value=True,
+        ),
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths.source_to_test_path",
+            side_effect=lambda source_file, cfg: (
+                "tests/" + Path(source_file).stem + "_test.py"
+            ),
+        ),
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths.has_untested_public_symbols",
+            return_value=False,
+        ),
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths.has_public_testable_symbols",
+            return_value=False,
+        ),
+    ):
+        test_dir = tmp_path / "tests"
+        test_dir.mkdir()
+        (test_dir / "covered_mod_test.py").write_text(
+            "def test_public_api() -> None:\n    pass\n"
+        )
+
+        result = uncovered_source_files(tmp_path, config)
+
+    assert result == ["src/uncovered_mod.py"]
