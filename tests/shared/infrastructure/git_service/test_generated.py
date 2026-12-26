@@ -399,3 +399,35 @@ def test_GitService_authors_since(tmp_path):
         ("Alice", "Bob <bob@example.com>;Carol <carol@example.com>"),
         ("Dave", ""),
     ]
+
+
+# ID: ee2eef6f-7d7a-42a2-9106-e5f7812f9be5
+def test_fetch_branch(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    svc = GitService(str(repo_dir))
+
+    svc._run_raw = MagicMock(return_value=None)
+    svc._run_command = MagicMock(return_value="deadbeef" * 5)
+
+    sha = svc.fetch_branch(
+        url="https://example.com/repo.git",
+        branch="main",
+        into_ref="refs/remotes/origin/main",
+    )
+
+    svc._run_raw.assert_called_once_with(
+        [
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "https://example.com/repo.git",
+            "refs/heads/main:refs/remotes/origin/main",
+        ]
+    )
+    svc._run_command.assert_called_once_with(
+        ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]
+    )
+    assert sha == "deadbeef" * 5
