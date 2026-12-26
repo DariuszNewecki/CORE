@@ -144,3 +144,23 @@ def test_PackLoader_load_pack(tmp_path: Path):
 
     assert result == "loaded-pack"
     loader._build.assert_called_once()
+
+
+# ID: b6fe8310-39a4-4ca9-8557-f7484e58faef
+def test_PackLoader_load_all(tmp_path):
+    pack_file = tmp_path / "sample.yaml"
+    pack_file.write_text("kind: governance_pack\n")
+
+    loader = PackLoader(tmp_path)
+    expected_pack = MagicMock()
+    loader._build = MagicMock(return_value=expected_pack)
+
+    with patch(
+        "shared.infrastructure.intent.pack_loader.strict_yaml_processor.load_strict",
+        return_value={"kind": "governance_pack", "name": "sample"},
+    ) as mock_load_strict:
+        packs = loader.load_all()
+
+    assert packs == [expected_pack]
+    mock_load_strict.assert_called_once_with(pack_file)
+    loader._build.assert_called_once()
