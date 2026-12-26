@@ -93,3 +93,41 @@ def test_load_safe_auto_approval_envelope():
     assert result["authorized_path_prefixes"] == ()
     assert result["authorized_extensions"] == ()
     mock_repo.load_document.assert_called_once()
+
+
+from pathlib import Path
+
+from shared.infrastructure.intent.action_risk import validate_envelope_file
+
+
+# ID: b8f22faa-1082-4a8c-b39a-64703e3fc196
+def test_validate_envelope_file(tmp_path: Path):
+    envelope_path = (
+        tmp_path / "enforcement" / "config" / "safe_auto_approval_envelope.yaml"
+    )
+    envelope_path.parent.mkdir(parents=True)
+    envelope_path.write_text(
+        "safe_auto_approval_envelope:\n  max_risk: low\n",
+        encoding="utf-8",
+    )
+
+    fake_envelope = {"max_risk": "low"}
+    expected = {"_error": False, "envelope": fake_envelope}
+
+    with (
+        patch(
+            "yaml.safe_load",
+            return_value={"safe_auto_approval_envelope": fake_envelope},
+        ),
+        patch(
+            "shared.infrastructure.intent.action_risk._validate_envelope",
+            return_value=None,
+        ),
+        patch(
+            "shared.infrastructure.intent.action_risk._parsed_envelope",
+            return_value=expected,
+        ),
+    ):
+        result = validate_envelope_file(tmp_path)
+
+    assert result == expected
