@@ -84,3 +84,24 @@ def test_GitService_init(tmp_path):
     service.init(target)
 
     service._run_command.assert_called_once_with(["init"], cwd=target)
+
+
+# ID: 45dc8d87-3b01-461d-b656-3d7b505b288c
+def test_GitService_configure_local_identity(tmp_path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    with patch.object(GitService, "_run_command") as mock_run_command:
+        git_service = GitService(repo_path)
+        mock_run_command.reset_mock()
+
+        git_service.configure_local_identity(
+            email="dev@example.com",
+            name="Dev User",
+        )
+
+        assert mock_run_command.call_args_list == [
+            ((["config", "user.email", "dev@example.com"],), {}),
+            ((["config", "user.name", "Dev User"],), {}),
+            ((["config", "commit.gpgsign", "false"],), {}),
+        ]
