@@ -107,3 +107,60 @@ async def test_LLMClientRegistry():
     assert client_first is client_second
     provider_factory.assert_awaited_once_with(resource)
     assert "test-resource" in registry._clients
+
+
+from types import SimpleNamespace
+
+
+# ID: a31df941-d1c8-4177-b11c-a41a01e3a976
+def test_LLMClientRegistry_get_or_create_client():
+    registry = LLMClientRegistry()
+
+    resource = SimpleNamespace(name="test-resource")
+
+    provider = SimpleNamespace(model_name="test-model")
+    provider_factory = AsyncMock(return_value=provider)
+
+    fake_config_service = MagicMock()
+    fake_config_service._cache = {"max_concurrent": 5}
+
+    session_cm = MagicMock()
+    session_cm.__aenter__ = AsyncMock(return_value=MagicMock())
+    session_cm.__aexit__ = AsyncMock(return_value=False)
+
+    fake_config_service_cls = MagicMock()
+    fake_config_service_cls.create = AsyncMock(return_value=fake_config_service)
+
+    fake_resource_config = MagicMock()
+    fake_resource_config.get_max_concurrent = AsyncMock(return_value=3)
+
+    fake_client = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.llm.client_registry.get_session",
+            return_value=session_cm,
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.ConfigService",
+            fake_config_service_cls,
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.CachedConfigService",
+            MagicMock(return_value=MagicMock()),
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.LLMResourceConfig",
+            MagicMock(return_value=fake_resource_config),
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.LLMClient",
+            MagicMock(return_value=fake_client),
+        ),
+    ):
+        client = asyncio.run(registry.get_or_create_client(resource, provider_factory))
+
+    assert client is fake_client
+    provider_factory.assert_awaited_once_with(resource)
+    assert isinstance(fake_client._semaphore, asyncio.Semaphore)
+    assert registry._clients["test-resource"] is fake_client
