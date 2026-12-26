@@ -139,3 +139,48 @@ async def test_OllamaProvider_get_embedding() -> None:
     assert args[0] == "http://localhost:11434/api/embed"
     assert kwargs["json"]["model"] == "nomic-embed-text"
     assert kwargs["json"]["input"] == "hello world"
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 394b1c7a-5902-4a39-b148-3279438406c1
+async def test_OllamaProvider_get_embeddings_batch():
+    provider = object.__new__(OllamaProvider)
+    provider.api_url = "http://localhost:11434"
+    provider.model_name = "nomic-embed-text"
+    provider.timeout = 30.0
+    provider.headers = {"Content-Type": "application/json"}
+
+    mock_response = MagicMock()
+    mock_response.raise_for_status = MagicMock()
+    mock_response.json = MagicMock(
+        return_value={
+            "embeddings": [[0.1, 0.2, 0.3, 0.4], [0.5, 0.6, 0.7, 0.8]],
+            "prompt_eval_count": 42,
+        }
+    )
+
+    mock_client = AsyncMock()
+    mock_client.post = AsyncMock(return_value=mock_response)
+    mock_client.__aenter__ = AsyncMock(return_value=mock_client)
+    mock_client.__aexit__ = AsyncMock(return_value=None)
+
+    usage_sink: dict[str, int] = {}
+
+    with patch(
+        "shared.infrastructure.llm.providers.ollama.httpx.AsyncClient",
+        return_value=mock_client,
+    ):
+        result = await provider.get_embeddings_batch(
+            ["hello", "world"], usage_sink=usage_sink
+        )
+
+    assert result == [[0.1, 0.2, 0.3, 0.4], [0.5, 0.6, 0.7, 0.8]]
+    assert usage_sink == {"prompt_tokens": 42}
+    mock_client.post.assert_awaited_once()
+    args, kwargs = mock_client.post.call_args
+    assert args[0] == "http://localhost:11434/api/embed"
+    assert kwargs["json"]["model"] == "nomic-embed-text"
+    assert kwargs["json"]["input"] == ["hello", "world"]
