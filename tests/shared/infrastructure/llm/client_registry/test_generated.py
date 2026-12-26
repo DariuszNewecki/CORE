@@ -47,3 +47,63 @@ async def test_CachedConfigService_get_secret():
 
     with pytest.raises(NotImplementedError):
         await service.get_secret("my-secret")
+
+
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from shared.infrastructure.llm.client_registry import LLMClientRegistry
+
+
+@pytest.mark.asyncio
+# ID: c6a5d6f1-1ef2-4f6f-9906-cb69b0397a17
+async def test_LLMClientRegistry():
+    registry = LLMClientRegistry()
+
+    resource = MagicMock()
+    resource.name = "test-resource"
+
+    provider = MagicMock()
+    provider.model_name = "gpt-test"
+
+    provider_factory = AsyncMock(return_value=provider)
+
+    fake_config_service = MagicMock()
+    fake_config_service._cache = {"max_concurrent": 5}
+
+    fake_resource_config = MagicMock()
+    fake_resource_config.get_max_concurrent = AsyncMock(return_value=5)
+
+    fake_session_cm = MagicMock()
+    fake_session_cm.__aenter__ = AsyncMock(return_value=MagicMock())
+    fake_session_cm.__aexit__ = AsyncMock(return_value=None)
+
+    with (
+        patch(
+            "shared.infrastructure.llm.client_registry.get_session",
+            return_value=fake_session_cm,
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.ConfigService.create",
+            new=AsyncMock(return_value=fake_config_service),
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.CachedConfigService",
+            return_value=MagicMock(),
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.LLMResourceConfig",
+            return_value=fake_resource_config,
+        ),
+        patch(
+            "shared.infrastructure.llm.client_registry.LLMClient",
+            return_value=MagicMock(),
+        ),
+    ):
+        client_first = await registry.get_or_create_client(resource, provider_factory)
+        client_second = await registry.get_or_create_client(resource, provider_factory)
+
+    assert client_first is client_second
+    provider_factory.assert_awaited_once_with(resource)
+    assert "test-resource" in registry._clients
