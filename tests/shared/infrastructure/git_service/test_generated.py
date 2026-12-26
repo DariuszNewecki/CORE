@@ -177,3 +177,15 @@ def test_GitService_write_tree(tmp_path: Path):
 
     mock_run.assert_called_once_with(["write-tree"])
     assert result == "deadbeef1234567890"
+
+
+# ID: 217791b9-dcb1-41fe-9d8f-89cfeb76e703
+def test_GitService_list_tracked_files():
+    service = GitService.__new__(GitService)
+    service.repo_path = MagicMock()
+    service._run_command = MagicMock(return_value="a.py\nb/c.txt\n")
+
+    result = GitService.list_tracked_files(service)
+
+    assert result == ["a.py", "b/c.txt"]
+    service._run_command.assert_called_once_with(["ls-files"])
