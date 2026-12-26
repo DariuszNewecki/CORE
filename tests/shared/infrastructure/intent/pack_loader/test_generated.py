@@ -126,3 +126,21 @@ def test_PackLoader_list_pack_ids(tmp_path: Path):
 
     assert result == ["alpha", "beta"]
     assert fake_processor.load_strict.call_count == 2
+
+
+# ID: 0aebf44b-69fe-43fe-adf6-55cee207ef3e
+def test_PackLoader_load_pack(tmp_path: Path):
+    pack_file = tmp_path / "pack.yaml"
+    pack_file.write_text("id: example-pack\n")
+
+    loader = PackLoader(tmp_path)
+    loader._build = MagicMock(return_value="loaded-pack")
+
+    with patch(
+        "shared.infrastructure.intent.pack_loader.strict_yaml_processor.load_strict",
+        return_value={"id": "example-pack"},
+    ):
+        result = loader.load_pack("example-pack")
+
+    assert result == "loaded-pack"
+    loader._build.assert_called_once()
