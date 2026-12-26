@@ -69,3 +69,18 @@ def test_GitService(tmp_path):
     assert args[0][-3:] == ["rev-parse", "--abbrev-ref", "HEAD"]
     assert kwargs["cwd"] == repo.repo_path
     assert kwargs["check"] is True
+
+
+# ID: 4e421ca7-7394-4c74-8de5-260251a21fcb
+def test_GitService_init(tmp_path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    service = GitService(repo_path)
+    service._run_command = MagicMock()
+
+    target = Path("/some/new/repo")
+
+    service.init(target)
+
+    service._run_command.assert_called_once_with(["init"], cwd=target)
