@@ -151,3 +151,16 @@ def test_GitService_get_remote_url():
 
     assert result == "https://github.com/example/repo.git"
     mock_run.assert_called_once_with(["remote", "get-url", "origin"])
+
+
+# ID: 95c4b8e8-94d5-475f-8a30-9a0bf99c2c59
+def test_GitService_get_staged_files(tmp_path):
+    svc = GitService(tmp_path)
+    svc._run_command = MagicMock(return_value="src/a.py\nsrc/b.py\nsrc/c.py")
+
+    result = svc.get_staged_files()
+
+    assert result == ["src/a.py", "src/b.py", "src/c.py"]
+    svc._run_command.assert_called_once_with(
+        ["diff", "--cached", "--name-only", "--diff-filter=ACMR"]
+    )
