@@ -580,3 +580,36 @@ def test_GitService_tree_with(tmp_path):
         for a in called_args
     )
     assert called_args[-1] == ["write-tree"]
+
+
+# ID: 38187471-4d3e-4614-80ea-be28a094f4d7
+def test_GitService_commit_tree(tmp_path):
+    service = GitService(tmp_path)
+    service._run_env = MagicMock(return_value="abc123def456")
+
+    result = service.commit_tree(
+        tree="tree_sha",
+        parents=["parent1", "parent2"],
+        message="test commit",
+        identity=("Committer", "committer@example.com"),
+    )
+
+    assert result == "abc123def456"
+    service._run_env.assert_called_once_with(
+        [
+            "commit-tree",
+            "tree_sha",
+            "-p",
+            "parent1",
+            "-p",
+            "parent2",
+            "-m",
+            "test commit",
+        ],
+        {
+            "GIT_AUTHOR_NAME": "Committer",
+            "GIT_AUTHOR_EMAIL": "committer@example.com",
+            "GIT_COMMITTER_NAME": "Committer",
+            "GIT_COMMITTER_EMAIL": "committer@example.com",
+        },
+    )
