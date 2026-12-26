@@ -525,3 +525,17 @@ def test_GitService_move_head():
             "def456",
         ]
     )
+
+
+# ID: 6dfe8fc5-fb1b-42b4-9875-e20d239cdb45
+def test_GitService_write_blobs(tmp_path):
+    service = GitService(tmp_path)
+    service._run_raw = MagicMock(return_value="aaaa1111 bbbb2222\n")
+
+    result = service.write_blobs(["file1.txt", "file2.txt"])
+
+    assert result == {"file1.txt": "aaaa1111", "file2.txt": "bbbb2222"}
+    service._run_raw.assert_called_once_with(
+        ["hash-object", "-w", "--stdin-paths"],
+        stdin="file1.txt\nfile2.txt\n",
+    )
