@@ -31,3 +31,37 @@ def test_law_digest():
     assert result == expected
     # Order-independent: equal maps give equal digests.
     assert law_digest({"a.py": "blob1", "b.py": "blob2"}) == result
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.law_state import observe_law_state
+
+
+# ID: 4bd1b201-bba9-4e2c-b76d-02f0c3413f6c
+def test_observe_law_state(tmp_path):
+    intent_root = tmp_path / ".intent"
+    intent_root.mkdir()
+    top = tmp_path
+
+    record = {"a.json": "hash1"}
+    evaluated = {"a.json": "hash1"}
+
+    mock_git = patch("shared.infrastructure.intent.law_state.GitService").start()
+    mock_git_cls = mock_git
+    mock_git_cls.toplevel_of.return_value = top
+    git_instance = mock_git_cls.return_value
+    git_instance.has_head.return_value = True
+    git_instance.get_current_commit.return_value = "abc123"
+    git_instance.ls_tree_blobs.return_value = record
+    git_instance.hash_working_paths.return_value = evaluated
+    git_instance.changed_paths.return_value = []
+
+    try:
+        state = observe_law_state(intent_root)
+    finally:
+        patch.stopall()
+
+    assert state.relationship == "MATCH"
+    assert state.head_sha == "abc123"
+    assert state.drift_paths == []
