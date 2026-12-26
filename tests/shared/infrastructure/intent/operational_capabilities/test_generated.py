@@ -59,3 +59,49 @@ def test_OperationalCapability():
     assert set(mapping.keys()) == {"read", "write"}
     assert mapping["read"] == (entry_a,)
     assert mapping["write"] == (entry_b,)
+
+
+from pathlib import Path
+from unittest.mock import patch
+
+from shared.infrastructure.intent.operational_capabilities import (
+    load_operational_capabilities,
+)
+
+
+# ID: 1d692d2e-4b08-4a14-9a44-7f5dcedac15b
+def test_load_operational_capabilities():
+    fake_capability = object()
+    with (
+        patch(
+            "shared.infrastructure.intent.operational_capabilities._load_enums",
+            return_value=(frozenset({"class_a"}), frozenset({"mode_a"})),
+        ),
+        patch(
+            "shared.infrastructure.intent.operational_capabilities._load_action_risk",
+            return_value={"some_action": "high"},
+        ),
+        patch(
+            "shared.infrastructure.intent.operational_capabilities._load_document",
+            return_value={"capabilities": {"cap_1": {"some": "entry"}}},
+        ),
+        patch(
+            "shared.infrastructure.intent.operational_capabilities._build_capability",
+            return_value=fake_capability,
+        ) as mock_build,
+        patch(
+            "shared.infrastructure.intent.operational_capabilities.configured_repo_root",
+            return_value=Path("/tmp/repo"),
+        ),
+    ):
+        result = load_operational_capabilities()
+
+    assert isinstance(result, frozenset)
+    assert result == frozenset({fake_capability})
+    mock_build.assert_called_once_with(
+        cap_id="cap_1",
+        entry={"some": "entry"},
+        fs_op_classes=frozenset({"class_a"}),
+        valid_modes=frozenset({"mode_a"}),
+        action_risk_map={"some_action": "high"},
+    )
