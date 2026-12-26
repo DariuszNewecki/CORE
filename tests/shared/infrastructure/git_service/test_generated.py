@@ -258,3 +258,18 @@ def test_GitService_committed_bytes(tmp_path):
     assert show_cmd[0] == "git"
     assert "show" in show_cmd
     assert "HEAD:example.txt" in show_cmd
+
+
+# ID: 14849d65-68b0-4117-9553-b26ba7d01350
+def test_GitService_status_porcelain(tmp_path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(
+        return_value="?? tests/new_pkg/test_generated.py\n"
+    )
+
+    result = service.status_porcelain()
+
+    service._run_command.assert_called_once_with(
+        ["status", "--porcelain", "--untracked-files=all"]
+    )
+    assert result == "?? tests/new_pkg/test_generated.py\n"
