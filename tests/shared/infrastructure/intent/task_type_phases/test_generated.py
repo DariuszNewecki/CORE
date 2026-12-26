@@ -38,3 +38,31 @@ def test_load_task_type_phases():
     )
     mock_validate.assert_called_once_with(expected_config)
     assert result == expected_config
+
+
+from shared.infrastructure.intent.task_type_phases import resolve_phase
+
+
+# ID: d48cfb64-3c22-4896-a481-80d490591619
+def test_resolve_phase():
+    config = {
+        "mapping": {
+            "bug_fix": "execution",
+            "feature": "design",
+        },
+        "default_phase": "execution",
+    }
+
+    assert resolve_phase("bug_fix", config=config) == "execution"
+    assert resolve_phase("feature", config=config) == "design"
+
+    # Unknown task types fall back to config's default_phase
+    assert resolve_phase("unknown_task", config=config) == "execution"
+
+    # When config is omitted, the loader supplies it
+    with patch(
+        "shared.infrastructure.intent.task_type_phases.load_task_type_phases",
+        return_value=config,
+    ) as mock_loader:
+        assert resolve_phase("feature") == "design"
+        mock_loader.assert_called_once()
