@@ -131,3 +131,35 @@ def test_validate_envelope_file(tmp_path: Path):
         result = validate_envelope_file(tmp_path)
 
     assert result == expected
+
+
+# ID: e96a2cd9-4009-4dc7-b087-ca7b9caec1d4
+def test_load_flow_step_requirements():
+    from shared.infrastructure.intent.action_risk import load_flow_step_requirements
+
+    flow_document = {
+        "flow": {
+            "flow_id": "demo_flow",
+            "steps": [
+                {"ref_id": "step_a", "required": True},
+                {"ref_id": "step_b", "required": False},
+                {"ref_id": "step_c"},
+            ],
+        }
+    }
+
+    mock_repo = MagicMock()
+    mock_repo.iter_flow_documents.return_value = iter([(None, flow_document)])
+
+    with patch(
+        "shared.infrastructure.intent.intent_repository.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        result = load_flow_step_requirements("demo_flow")
+
+    assert result == {
+        "step_a": True,
+        "step_b": False,
+        "step_c": False,
+    }
+    mock_repo.iter_flow_documents.assert_called_once_with()
