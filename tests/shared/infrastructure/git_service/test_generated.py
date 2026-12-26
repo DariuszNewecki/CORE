@@ -139,3 +139,15 @@ def test_GitService_get_current_branch(tmp_path):
         result = git_service.get_current_branch()
     assert result == "main"
     mock_run_command.assert_called_once_with(["rev-parse", "--abbrev-ref", "HEAD"])
+
+
+# ID: af5e11a2-e622-493d-9dd1-41f38ef4e528
+def test_GitService_get_remote_url():
+    with patch.object(
+        GitService, "_run_command", return_value="https://github.com/example/repo.git"
+    ) as mock_run:
+        service = GitService("/tmp/repo")
+        result = service.get_remote_url()
+
+    assert result == "https://github.com/example/repo.git"
+    mock_run.assert_called_once_with(["remote", "get-url", "origin"])
