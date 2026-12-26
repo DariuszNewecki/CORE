@@ -155,3 +155,36 @@ async def test_LLMClient_get_embedding():
     assert result == [0.1, 0.2, 0.3]
     client._request_with_retry.assert_awaited_once()
     client._log_exchange.assert_awaited_once()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 1d7bc046-8db4-4278-8e16-c58dfe05a5ce
+async def test_LLMClient_get_embeddings_batch():
+    from shared.infrastructure.llm.client import LLMClient
+
+    provider = MagicMock()
+    provider.model_name = "test-model"
+    provider.get_embeddings_batch = AsyncMock(return_value=[[0.1, 0.2], [0.3, 0.4]])
+
+    resource_config = MagicMock()
+
+    client = LLMClient(provider=provider, resource_config=resource_config)
+
+    async def _fake_retry(fn, *args, **kwargs):
+        return await fn(*args, **kwargs)
+
+    client._request_with_retry = AsyncMock(side_effect=_fake_retry)
+    client._log_exchange = AsyncMock()
+
+    texts = ["hello", "world"]
+
+    with patch("shared.infrastructure.llm.client.time.monotonic", return_value=1.0):
+        result = await client.get_embeddings_batch(texts)
+
+    assert result == [[0.1, 0.2], [0.3, 0.4]]
+    provider.get_embeddings_batch.assert_awaited_once_with(texts, usage_sink={})
+    client._request_with_retry.assert_awaited_once()
+    client._log_exchange.assert_awaited_once()
