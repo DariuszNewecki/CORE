@@ -17,3 +17,23 @@ def test_TaskBudget():
         daily_spend_usd_max=12.5,
     )
     assert budget_with_cap.daily_spend_usd_max == 12.5
+
+
+from shared.infrastructure.intent.generation_budget import GenerationBudget
+
+
+# ID: acb8ef00-e405-4ce4-9365-729f9f8a6d5b
+def test_GenerationBudget():
+    defaults = {
+        "default": TaskBudget(5, 1200),
+        "code_gen": TaskBudget(8, 900),
+    }
+    budget = GenerationBudget(defaults)
+
+    result = budget.for_task_type("code_gen")
+    assert result.max_iterations == 8
+    assert result.wall_clock_cap_secs == 900
+
+    fallback = budget.for_task_type("unknown_type")
+    assert fallback.max_iterations == 5
+    assert fallback.wall_clock_cap_secs == 1200
