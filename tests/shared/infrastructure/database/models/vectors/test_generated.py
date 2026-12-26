@@ -83,3 +83,32 @@ def test_RetrievalFeedback():
     # Defaults / server-side columns are not set until flush
     assert isinstance(feedback.id, (uuid.UUID, type(None)))
     assert feedback.created_at is None
+
+
+from shared.infrastructure.database.models.vectors import SemanticCache
+
+
+# ID: 19833ac2-9871-4fc1-8281-cd8ff7f2fbe5
+def test_SemanticCache():
+    cache = SemanticCache(
+        query_hash="abc123",
+        query_text="What is the meaning of life?",
+        vector_id="vec-001",
+        response_text="42",
+        cognitive_role="assistant",
+        llm_model="gpt-4",
+        tokens_used=150,
+        confidence=0.95,
+        hit_count=3,
+    )
+
+    assert cache.query_hash == "abc123"
+    assert cache.query_text == "What is the meaning of life?"
+    assert cache.vector_id == "vec-001"
+    assert cache.response_text == "42"
+    assert cache.cognitive_role == "assistant"
+    assert cache.llm_model == "gpt-4"
+    assert cache.tokens_used == 150
+    assert cache.confidence == 0.95
+    assert cache.hit_count == 3
+    assert SemanticCache.__tablename__ == "semantic_cache"
