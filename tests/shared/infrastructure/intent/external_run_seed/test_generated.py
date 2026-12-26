@@ -293,3 +293,29 @@ def test_seed_hash():
 
     # Deterministic and independent of insertion order.
     assert seed_hash({"nested": {"x": "w", "y": "z"}, "a": 1, "b": 2}) == expected
+
+
+from shared.infrastructure.intent.external_run_seed import probe_ollama_digest
+
+
+# ID: e22fbff0-cbc6-4578-8541-67df8626f330
+def test_probe_ollama_digest():
+    mock_response = MagicMock()
+    mock_response.json.return_value = {
+        "models": [
+            {"name": "other-model", "model": "other-model", "digest": "abc123"},
+            {
+                "name": "llama3:latest",
+                "model": "llama3:latest",
+                "digest": "sha256:deadbeef",
+            },
+        ]
+    }
+    mock_response.raise_for_status.return_value = None
+
+    with patch("httpx.get", return_value=mock_response) as mock_get:
+        digest = probe_ollama_digest("http://localhost:11434/", "llama3:latest")
+
+    mock_get.assert_called_once_with("http://localhost:11434/api/tags", timeout=10.0)
+    mock_response.raise_for_status.assert_called_once()
+    assert digest == "sha256:deadbeef"
