@@ -130,3 +130,18 @@ def test_resolve_contained_source_path(tmp_path):
 
     assert result == source.resolve()
     assert result.exists()
+
+
+# ID: 8da42836-17f8-482f-bcd9-3d481ab083cf
+def test_test_file_ancestor_init_paths():
+    from shared.infrastructure.intent.test_coverage_paths import (
+        test_file_ancestor_init_paths,
+    )
+
+    result = test_file_ancestor_init_paths("tests/unit/foo/test_bar.py")
+
+    assert result == [
+        "tests/unit/foo/__init__.py",
+        "tests/unit/__init__.py",
+        "tests/__init__.py",
+    ]
