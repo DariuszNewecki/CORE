@@ -431,3 +431,28 @@ def test_fetch_branch(tmp_path):
         ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]
     )
     assert sha == "deadbeef" * 5
+
+
+# ID: 03b7224b-a215-4ae0-a345-381ea7669f02
+def test_GitService_resolve_ref(tmp_path):
+    service = GitService(tmp_path)
+    fake_result = MagicMock()
+    fake_result.returncode = 0
+    fake_result.stdout = "abc123def456\n"
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run", return_value=fake_result
+    ) as mock_run:
+        resolved = service.resolve_ref("HEAD")
+
+    assert resolved == "abc123def456"
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    cmd = args[0]
+    assert cmd[0] == "git"
+    assert "rev-parse" in cmd
+    assert "--verify" in cmd
+    assert "--quiet" in cmd
+    assert cmd[-1] == "HEAD^{commit}"
+    assert kwargs["cwd"] == service.repo_path
+    assert kwargs["check"] is False
