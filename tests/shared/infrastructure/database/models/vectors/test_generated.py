@@ -50,3 +50,36 @@ def test_VectorSyncLog():
     assert log.batch_size == 2
     assert log.duration_ms == 150
     assert VectorSyncLog.__tablename__ == "vector_sync_log"
+
+
+from shared.infrastructure.database.models.vectors import RetrievalFeedback
+
+
+# ID: f8ba566d-3a3b-4ebd-8552-348091c16f0b
+def test_RetrievalFeedback():
+    task_id = uuid.uuid4()
+    symbol_a = uuid.uuid4()
+    symbol_b = uuid.uuid4()
+
+    feedback = RetrievalFeedback(
+        task_id=task_id,
+        query="how does retrieval work",
+        retrieved_symbols=[symbol_a, symbol_b],
+        actually_used_symbols=[symbol_a],
+        retrieval_quality=4,
+        notes="good results",
+    )
+
+    assert feedback.task_id == task_id
+    assert feedback.query == "how does retrieval work"
+    assert feedback.retrieved_symbols == [symbol_a, symbol_b]
+    assert feedback.actually_used_symbols == [symbol_a]
+    assert feedback.retrieval_quality == 4
+    assert feedback.notes == "good results"
+
+    assert RetrievalFeedback.__tablename__ == "retrieval_feedback"
+    assert RetrievalFeedback.__table_args__ == ({"schema": "core"},)
+
+    # Defaults / server-side columns are not set until flush
+    assert isinstance(feedback.id, (uuid.UUID, type(None)))
+    assert feedback.created_at is None
