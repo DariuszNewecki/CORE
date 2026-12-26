@@ -214,3 +214,20 @@ def test_GitService_is_git_repo(tmp_path):
     service = GitService(repo_path=repo_dir)
 
     assert service.is_git_repo() is True
+
+
+# ID: b3dbc227-d2bd-49dd-b65a-29e75f2be5d0
+def test_GitService_is_committed(tmp_path, monkeypatch):
+    import shared.infrastructure.git_service as git_service_module
+
+    monkeypatch.setattr(git_service_module, "logger", MagicMock())
+
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(return_value="src/app.py\n")
+
+    result = service.is_committed("src/app.py")
+
+    assert result is True
+    service._run_command.assert_called_once_with(
+        ["ls-tree", "--name-only", "HEAD", "--", "src/app.py"]
+    )
