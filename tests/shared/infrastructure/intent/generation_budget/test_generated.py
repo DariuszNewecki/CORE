@@ -37,3 +37,19 @@ def test_GenerationBudget():
     fallback = budget.for_task_type("unknown_type")
     assert fallback.max_iterations == 5
     assert fallback.wall_clock_cap_secs == 1200
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 80d8c0e3-521e-4f25-bdb7-593dfab55dcd
+def test_GenerationBudget_for_task_type():
+    budget = MagicMock(spec=GenerationBudget)
+    specific = TaskBudget(5, 120)
+    default = TaskBudget(2, 60)
+    budget._budgets = {"code": specific, "default": default}
+
+    result = GenerationBudget.for_task_type(budget, "code")
+
+    assert result == specific
+    assert result == budget._budgets["code"]
