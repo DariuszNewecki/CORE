@@ -1,0 +1,615 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock, patch
+
+
+# ID: 2c402d07-3355-4626-ba06-dbae456156e6
+def test_autonomous_identity(monkeypatch):
+    from shared.infrastructure.git_service import autonomous_identity
+
+    fake_cfg = MagicMock()
+    fake_cfg.autonomous_author_name = "CORE Bot"
+    fake_cfg.autonomous_author_email = "core@example.com"
+
+    with patch("shared.infrastructure.git_service._CFG_GIT", fake_cfg):
+        name, email = autonomous_identity()
+
+    assert name == "CORE Bot"
+    assert email == "core@example.com"
+
+
+from shared.infrastructure.git_service import producer_identity
+
+
+# ID: d32bab5d-929b-4b0a-863a-bbe06136dfca
+def test_producer_identity():
+    fake_cfg = type(
+        "GitCfg",
+        (),
+        {"autonomous_author_email": "core@core.invalid"},
+    )()
+
+    with patch("shared.infrastructure.git_service._CFG_GIT", fake_cfg):
+        name, email = producer_identity("Claude Sonnet 4.5")
+
+    assert name == "Claude Sonnet 4.5"
+    assert email == "claude-sonnet-4.5@core.invalid"
+
+
+from shared.infrastructure.git_service import StagingContaminationError
+
+
+# ID: 1cd4e406-859c-4684-bced-73b4a2c9793e
+def test_StagingContaminationError():
+    error = StagingContaminationError("unexpected staged paths")
+
+    assert isinstance(error, RuntimeError)
+    assert str(error) == "unexpected staged paths"
+
+
+from pathlib import Path
+
+from shared.infrastructure.git_service import GitService
+
+
+# ID: d1b20ab7-576c-4095-9d2a-e0af254b4353
+def test_GitService(tmp_path):
+    repo = GitService(tmp_path)
+    assert repo.repo_path == Path(tmp_path).resolve()
+
+    fake_result = MagicMock()
+    fake_result.stdout = "abc123\n"
+    with patch("subprocess.run", return_value=fake_result) as mock_run:
+        branch = repo.get_current_branch()
+
+    assert branch == "abc123"
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    assert args[0][0] == "git"
+    assert args[0][-3:] == ["rev-parse", "--abbrev-ref", "HEAD"]
+    assert kwargs["cwd"] == repo.repo_path
+    assert kwargs["check"] is True
+
+
+# ID: 4e421ca7-7394-4c74-8de5-260251a21fcb
+def test_GitService_init(tmp_path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    service = GitService(repo_path)
+    service._run_command = MagicMock()
+
+    target = Path("/some/new/repo")
+
+    service.init(target)
+
+    service._run_command.assert_called_once_with(["init"], cwd=target)
+
+
+# ID: 45dc8d87-3b01-461d-b656-3d7b505b288c
+def test_GitService_configure_local_identity(tmp_path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    with patch.object(GitService, "_run_command") as mock_run_command:
+        git_service = GitService(repo_path)
+        mock_run_command.reset_mock()
+
+        git_service.configure_local_identity(
+            email="dev@example.com",
+            name="Dev User",
+        )
+
+        assert mock_run_command.call_args_list == [
+            ((["config", "user.email", "dev@example.com"],), {}),
+            ((["config", "user.name", "Dev User"],), {}),
+            ((["config", "commit.gpgsign", "false"],), {}),
+        ]
+
+
+# ID: 00365287-565e-4223-83e5-195e44db9831
+def test_GitService_get_current_commit(tmp_path):
+    service = GitService(tmp_path)
+    with patch.object(
+        GitService, "_run_command", return_value="abc123def456"
+    ) as mock_run:
+        result = service.get_current_commit()
+    assert result == "abc123def456"
+    mock_run.assert_called_once_with(["rev-parse", "HEAD"])
+
+
+# ID: 60fe0e82-3c42-4d9e-98fd-855e013e523d
+def test_GitService_has_head(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    service = GitService(tmp_path)
+
+    with patch("shared.infrastructure.git_service.subprocess.run") as mock_run:
+        mock_run.return_value = None
+        assert service.has_head() is True
+        mock_run.assert_called_once()
+
+
+# ID: 15fc16eb-0481-4d04-80e3-a359eb2f5399
+def test_GitService_get_current_branch(tmp_path):
+    git_service = GitService(tmp_path)
+    with patch.object(
+        GitService, "_run_command", return_value="main"
+    ) as mock_run_command:
+        result = git_service.get_current_branch()
+    assert result == "main"
+    mock_run_command.assert_called_once_with(["rev-parse", "--abbrev-ref", "HEAD"])
+
+
+# ID: af5e11a2-e622-493d-9dd1-41f38ef4e528
+def test_GitService_get_remote_url():
+    with patch.object(
+        GitService, "_run_command", return_value="https://github.com/example/repo.git"
+    ) as mock_run:
+        service = GitService("/tmp/repo")
+        result = service.get_remote_url()
+
+    assert result == "https://github.com/example/repo.git"
+    mock_run.assert_called_once_with(["remote", "get-url", "origin"])
+
+
+# ID: 95c4b8e8-94d5-475f-8a30-9a0bf99c2c59
+def test_GitService_get_staged_files(tmp_path):
+    svc = GitService(tmp_path)
+    svc._run_command = MagicMock(return_value="src/a.py\nsrc/b.py\nsrc/c.py")
+
+    result = svc.get_staged_files()
+
+    assert result == ["src/a.py", "src/b.py", "src/c.py"]
+    svc._run_command.assert_called_once_with(
+        ["diff", "--cached", "--name-only", "--diff-filter=ACMR"]
+    )
+
+
+# ID: 476f8d9f-a19c-488b-9711-98ceb5948324
+def test_GitService_write_tree(tmp_path: Path):
+    service = GitService(tmp_path)
+
+    with patch.object(
+        GitService, "_run_command", return_value="deadbeef1234567890"
+    ) as mock_run:
+        result = service.write_tree()
+
+    mock_run.assert_called_once_with(["write-tree"])
+    assert result == "deadbeef1234567890"
+
+
+# ID: 217791b9-dcb1-41fe-9d8f-89cfeb76e703
+def test_GitService_list_tracked_files():
+    service = GitService.__new__(GitService)
+    service.repo_path = MagicMock()
+    service._run_command = MagicMock(return_value="a.py\nb/c.txt\n")
+
+    result = GitService.list_tracked_files(service)
+
+    assert result == ["a.py", "b/c.txt"]
+    service._run_command.assert_called_once_with(["ls-files"])
+
+
+# ID: 8be776c8-5471-4d2d-be67-69031fb3d22f
+def test_GitService_list_untracked_files(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    svc = GitService(tmp_path)
+    with patch.object(
+        svc, "_run_command", MagicMock(return_value="a.txt\nb.txt\n")
+    ) as mock_run:
+        result = svc.list_untracked_files()
+
+    assert result == ["a.txt", "b.txt"]
+    mock_run.assert_called_once_with(["ls-files", "--others", "--exclude-standard"])
+
+
+# ID: 5588618e-28b2-4541-8037-6b5163487de2
+def test_GitService_is_git_repo(tmp_path):
+    repo_dir = tmp_path / "my_repo"
+    repo_dir.mkdir()
+    (repo_dir / ".git").mkdir()
+
+    service = GitService(repo_path=repo_dir)
+
+    assert service.is_git_repo() is True
+
+
+# ID: b3dbc227-d2bd-49dd-b65a-29e75f2be5d0
+def test_GitService_is_committed(tmp_path, monkeypatch):
+    import shared.infrastructure.git_service as git_service_module
+
+    monkeypatch.setattr(git_service_module, "logger", MagicMock())
+
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(return_value="src/app.py\n")
+
+    result = service.is_committed("src/app.py")
+
+    assert result is True
+    service._run_command.assert_called_once_with(
+        ["ls-tree", "--name-only", "HEAD", "--", "src/app.py"]
+    )
+
+
+# ID: 9c07c413-3083-4899-9968-613ac305e89d
+def test_GitService_committed_bytes(tmp_path):
+    service = GitService(tmp_path)
+
+    listed = MagicMock(returncode=0, stdout=b"example.txt\n", stderr=b"")
+    shown = MagicMock(returncode=0, stdout=b"hello world\n", stderr=b"")
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run",
+        side_effect=[listed, shown],
+    ) as mock_run:
+        result = service.committed_bytes("example.txt", rev="HEAD")
+
+    assert result == b"hello world\n"
+    assert mock_run.call_count == 2
+
+    ls_tree_cmd = mock_run.call_args_list[0].args[0]
+    assert ls_tree_cmd[0] == "git"
+    assert "ls-tree" in ls_tree_cmd
+    assert "example.txt" in ls_tree_cmd
+
+    show_cmd = mock_run.call_args_list[1].args[0]
+    assert show_cmd[0] == "git"
+    assert "show" in show_cmd
+    assert "HEAD:example.txt" in show_cmd
+
+
+# ID: 14849d65-68b0-4117-9553-b26ba7d01350
+def test_GitService_status_porcelain(tmp_path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(
+        return_value="?? tests/new_pkg/test_generated.py\n"
+    )
+
+    result = service.status_porcelain()
+
+    service._run_command.assert_called_once_with(
+        ["status", "--porcelain", "--untracked-files=all"]
+    )
+    assert result == "?? tests/new_pkg/test_generated.py\n"
+
+
+# ID: 0f5f4266-0ff6-479a-b56f-acd08fa2e15f
+def test_GitService_toplevel_of(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    nested = repo / "sub" / "dir"
+    nested.mkdir(parents=True)
+
+    completed = MagicMock()
+    completed.stdout = str(repo) + "\n"
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run",
+        return_value=completed,
+    ) as mock_run:
+        result = GitService.toplevel_of(nested)
+
+    assert result == Path(str(repo))
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    assert args[0] == ["git", "rev-parse", "--show-toplevel"]
+    assert kwargs["cwd"] == Path(nested)
+    assert kwargs["check"] is True
+
+
+# ID: c4d30653-b04a-4457-b469-d7a1c5321ff0
+def test_GitService_ls_tree_blobs(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    svc = GitService(repo)
+
+    out = (
+        "100644 blob aaa111\tREADME.md\0"
+        "100644 blob bbb222\tsrc/app.py\0"
+        "040000 tree ccc333\tsrc/sub\0"
+    )
+    svc._run_raw = MagicMock(return_value=out)
+
+    result = svc.ls_tree_blobs("HEAD", ".")
+
+    svc._run_raw.assert_called_once_with(["ls-tree", "-r", "-z", "HEAD", "--", "."])
+    assert result == {"README.md": "aaa111", "src/app.py": "bbb222"}
+
+
+# ID: 4bfb350f-e899-4a16-8933-121af1b740fb
+def test_GitService_hash_working_paths(tmp_path: Path):
+    (tmp_path / "a.txt").write_text("hello")
+    (tmp_path / "b.txt").write_text("world")
+    (tmp_path / "dir").mkdir()
+    (tmp_path / "dir" / "c.txt").write_text("nested")
+
+    service = GitService(tmp_path)
+    blob_a = "1" * 40
+    blob_b = "2" * 40
+
+    # ID: acb624a6-41f3-4024-bc15-9378a28f773b
+    def fake_run_raw(args, stdin=None):
+        if args[0] == "ls-files":
+            return "a.txt\0b.txt\0missing.txt\0dir\0"
+        if args[0] == "hash-object":
+            assert stdin == "a.txt\nb.txt\n"
+            return f"{blob_a}\n{blob_b}\n"
+        raise AssertionError(f"unexpected args: {args}")
+
+    service._run_raw = MagicMock(side_effect=fake_run_raw)
+
+    result = service.hash_working_paths(".")
+
+    assert result == {"a.txt": blob_a, "b.txt": blob_b}
+    assert service._run_raw.call_count == 2
+
+
+# ID: cf32c1b9-0647-4c07-ad44-e5eea91c53e6
+def test_GitService_commits_between(tmp_path):
+    service = GitService(str(tmp_path))
+
+    fake_output = (
+        "\x00aaa111\x09Alice <alice@example.com>\n"
+        "src/a.py\n"
+        "src/b.py\n"
+        "\x00bbb222\x09Bob <bob@example.com>\n"
+        "docs/readme.md\n"
+    )
+
+    with patch.object(service, "_run_raw", return_value=fake_output) as mock_run:
+        result = service.commits_between("base-sha", "head-sha")
+
+    mock_run.assert_called_once_with(
+        [
+            "-c",
+            "core.quotepath=off",
+            "log",
+            "--reverse",
+            "--format=%x00%H%x09%an <%ae>",
+            "--name-only",
+            "base-sha..head-sha",
+        ]
+    )
+    assert result == [
+        ("aaa111", "Alice <alice@example.com>", ["src/a.py", "src/b.py"]),
+        ("bbb222", "Bob <bob@example.com>", ["docs/readme.md"]),
+    ]
+
+
+# ID: e0f1988f-a075-40cd-907a-109c60940d8e
+def test_GitService_authors_since(tmp_path):
+    service = GitService(repo_path=tmp_path)
+    raw_output = "Alice\tBob <bob@example.com>;Carol <carol@example.com>\nDave\t\n"
+
+    with patch.object(service, "_run_raw", return_value=raw_output) as mock_run:
+        result = service.authors_since("main", "2024-01-01")
+
+    mock_run.assert_called_once_with(
+        [
+            "log",
+            "main",
+            "--no-merges",
+            "--since=2024-01-01",
+            "--format=%an%x09%(trailers:key=Co-Authored-By,valueonly,separator=;)",
+        ]
+    )
+    assert result == [
+        ("Alice", "Bob <bob@example.com>;Carol <carol@example.com>"),
+        ("Dave", ""),
+    ]
+
+
+# ID: ee2eef6f-7d7a-42a2-9106-e5f7812f9be5
+def test_fetch_branch(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+    svc = GitService(str(repo_dir))
+
+    svc._run_raw = MagicMock(return_value=None)
+    svc._run_command = MagicMock(return_value="deadbeef" * 5)
+
+    sha = svc.fetch_branch(
+        url="https://example.com/repo.git",
+        branch="main",
+        into_ref="refs/remotes/origin/main",
+    )
+
+    svc._run_raw.assert_called_once_with(
+        [
+            "fetch",
+            "--no-tags",
+            "--no-recurse-submodules",
+            "https://example.com/repo.git",
+            "refs/heads/main:refs/remotes/origin/main",
+        ]
+    )
+    svc._run_command.assert_called_once_with(
+        ["rev-parse", "--verify", "refs/remotes/origin/main^{commit}"]
+    )
+    assert sha == "deadbeef" * 5
+
+
+# ID: 03b7224b-a215-4ae0-a345-381ea7669f02
+def test_GitService_resolve_ref(tmp_path):
+    service = GitService(tmp_path)
+    fake_result = MagicMock()
+    fake_result.returncode = 0
+    fake_result.stdout = "abc123def456\n"
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run", return_value=fake_result
+    ) as mock_run:
+        resolved = service.resolve_ref("HEAD")
+
+    assert resolved == "abc123def456"
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    cmd = args[0]
+    assert cmd[0] == "git"
+    assert "rev-parse" in cmd
+    assert "--verify" in cmd
+    assert "--quiet" in cmd
+    assert cmd[-1] == "HEAD^{commit}"
+    assert kwargs["cwd"] == service.repo_path
+    assert kwargs["check"] is False
+
+
+from types import SimpleNamespace
+
+
+# ID: 934f7e7b-03e2-4aa7-9695-645be292db34
+def test_GitService_is_ancestor(tmp_path):
+    git_service = GitService(tmp_path)
+
+    completed = SimpleNamespace(returncode=0, stdout="", stderr="")
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run", return_value=completed
+    ) as run_mock:
+        result = git_service.is_ancestor("abc123", "def456")
+
+    assert result is True
+    run_mock.assert_called_once()
+    args, kwargs = run_mock.call_args
+    assert args[0][0] == "git"
+    assert "merge-base" in args[0]
+    assert "abc123" in args[0]
+    assert "def456" in args[0]
+    assert kwargs["cwd"] == git_service.repo_path
+
+
+# ID: 354667b1-b58e-4496-bc62-327ec303876b
+def test_GitService_added_paths():
+    with patch.object(
+        GitService, "_run_raw", return_value="src/new.py\0docs/readme.md\0"
+    ) as mock_run_raw:
+        service = GitService("/tmp/fake-repo")
+        result = service.added_paths("abc123", "def456")
+
+    assert result == ["src/new.py", "docs/readme.md"]
+    mock_run_raw.assert_called_once_with(
+        ["diff", "--name-only", "-z", "--diff-filter=A", "abc123", "def456"]
+    )
+
+
+# ID: 2551710b-e368-4e2a-b7e6-75b4915512bb
+def test_GitService_read_tree_update():
+    with patch.object(GitService, "_run_command") as mock_run_command:
+        service = GitService("/tmp/repo")
+        service._run_command = mock_run_command
+
+        service.read_tree_update("abc123", "def456")
+
+        mock_run_command.assert_called_once_with(
+            ["read-tree", "-m", "-u", "abc123", "def456"]
+        )
+
+
+# ID: 05426fc7-f9eb-4322-9dd3-26762d35f712
+def test_GitService_move_head():
+    svc = GitService("/tmp/repo")
+    svc._run_command = MagicMock()
+
+    svc.move_head("abc123", "def456")
+
+    svc._run_command.assert_called_once_with(
+        [
+            "update-ref",
+            "-m",
+            "core: fast-forward sync",
+            "HEAD",
+            "abc123",
+            "def456",
+        ]
+    )
+
+
+# ID: 6dfe8fc5-fb1b-42b4-9875-e20d239cdb45
+def test_GitService_write_blobs(tmp_path):
+    service = GitService(tmp_path)
+    service._run_raw = MagicMock(return_value="aaaa1111 bbbb2222\n")
+
+    result = service.write_blobs(["file1.txt", "file2.txt"])
+
+    assert result == {"file1.txt": "aaaa1111", "file2.txt": "bbbb2222"}
+    service._run_raw.assert_called_once_with(
+        ["hash-object", "-w", "--stdin-paths"],
+        stdin="file1.txt\nfile2.txt\n",
+    )
+
+
+# ID: 580bfaa3-b2d8-460d-98d6-caf8125f511d
+def test_GitService_tree_with(tmp_path):
+    # Bind the method explicitly to the class if it's a descriptor; call via instance.
+    svc = GitService(tmp_path)
+
+    tmp_dir = tmp_path / "var_tmp_test"
+    resolver_instance = MagicMock()
+    resolver_instance.tmp_dir = tmp_dir
+
+    writes = ["abc123treeid"]
+
+    # ID: 4cb790c9-2e3f-4aa5-8e9c-8eb3f78ab8b2
+    def fake_run_env(args, env):
+        return writes[0]
+
+    with (
+        patch(
+            "shared.infrastructure.git_service.PathResolver",
+            return_value=resolver_instance,
+        ),
+        patch.object(svc, "_run_env", side_effect=fake_run_env) as mock_run_env,
+    ):
+        changes = {"a.txt": "blob111", "b.txt": None}
+        result = svc.tree_with("HEAD", changes)
+
+    assert result == "abc123treeid"
+
+    # read-tree should have been invoked on the base
+    called_args = [call.args[0] for call in mock_run_env.call_args_list]
+    assert called_args[0] == ["read-tree", "HEAD"]
+    assert any(
+        a[:2] == ["update-index", "--force-remove"] and a[-1] == "b.txt"
+        for a in called_args
+    )
+    assert any(
+        a[:2] == ["update-index", "--add"] and "100644,blob111,a.txt" in a
+        for a in called_args
+    )
+    assert called_args[-1] == ["write-tree"]
+
+
+# ID: 38187471-4d3e-4614-80ea-be28a094f4d7
+def test_GitService_commit_tree(tmp_path):
+    service = GitService(tmp_path)
+    service._run_env = MagicMock(return_value="abc123def456")
+
+    result = service.commit_tree(
+        tree="tree_sha",
+        parents=["parent1", "parent2"],
+        message="test commit",
+        identity=("Committer", "committer@example.com"),
+    )
+
+    assert result == "abc123def456"
+    service._run_env.assert_called_once_with(
+        [
+            "commit-tree",
+            "tree_sha",
+            "-p",
+            "parent1",
+            "-p",
+            "parent2",
+            "-m",
+            "test commit",
+        ],
+        {
+            "GIT_AUTHOR_NAME": "Committer",
+            "GIT_AUTHOR_EMAIL": "committer@example.com",
+            "GIT_COMMITTER_NAME": "Committer",
+            "GIT_COMMITTER_EMAIL": "committer@example.com",
+        },
+    )
