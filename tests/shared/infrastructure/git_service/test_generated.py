@@ -189,3 +189,17 @@ def test_GitService_list_tracked_files():
 
     assert result == ["a.py", "b/c.txt"]
     service._run_command.assert_called_once_with(["ls-files"])
+
+
+# ID: 8be776c8-5471-4d2d-be67-69031fb3d22f
+def test_GitService_list_untracked_files(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    svc = GitService(tmp_path)
+    with patch.object(
+        svc, "_run_command", MagicMock(return_value="a.txt\nb.txt\n")
+    ) as mock_run:
+        result = svc.list_untracked_files()
+
+    assert result == ["a.txt", "b.txt"]
+    mock_run.assert_called_once_with(["ls-files", "--others", "--exclude-standard"])
