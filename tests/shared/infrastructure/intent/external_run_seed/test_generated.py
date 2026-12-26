@@ -188,3 +188,85 @@ def test_check_seed_serves_roles(tmp_path: Path):
     )
 
     assert result is None
+
+
+from unittest.mock import MagicMock
+
+from shared.infrastructure.intent.external_run_seed import seed_manifest
+
+
+# ID: a539755f-fb54-470d-80bb-5a23a488a62c
+def test_seed_manifest():
+    seed = MagicMock()
+    seed.resources = [
+        {
+            "name": "gpt4",
+            "model_name": "gpt-4",
+            "api_url": "https://api.example.com/v1",
+            "model_digest": "sha256:abc",
+        },
+        {
+            "name": "llama",
+            "model_name": "llama-3",
+            "locality": "remote",
+            "api_url": "https://llama.example.org:8080",
+            "model_digest": "sha256:def",
+        },
+    ]
+    seed.assignments = [
+        {"role": "planner", "priority": 2, "resource": "llama", "extra": 1},
+        {"role": "planner", "priority": 1, "resource": "gpt4"},
+        {"role": "coder", "priority": 1, "resource": "gpt4"},
+    ]
+    seed.system_config = {"max_retries": 3, "temperature": 0.2}
+    seed.file_hashes = {
+        "llm_resources/gpt4.yaml": "aaa111",
+        "llm_resources/llama.yaml": "bbb222",
+        "other/file.yaml": "ccc333",
+    }
+
+    verified_digests = {"gpt4": "verified-gpt4"}
+    prompts = [{"id": "b"}, {"id": "a"}]
+    roles = [{"role": "planner"}, {"role": "coder"}]
+
+    result = seed_manifest(
+        seed,
+        verified_digests=verified_digests,
+        prompts=prompts,
+        roles=roles,
+    )
+
+    assert result["resources"] == [
+        {
+            "name": "gpt4",
+            "model_name": "gpt-4",
+            "locality": "local",
+            "api_url_host": "api.example.com",
+            "pinned_digest": "sha256:abc",
+            "verified_digest": "verified-gpt4",
+            "definition_sha256": "aaa111",
+        },
+        {
+            "name": "llama",
+            "model_name": "llama-3",
+            "locality": "remote",
+            "api_url_host": "llama.example.org",
+            "pinned_digest": "sha256:def",
+            "verified_digest": None,
+            "definition_sha256": "bbb222",
+        },
+    ]
+    assert result["assignments"] == [
+        {"role": "coder", "priority": 1, "resource": "gpt4"},
+        {"role": "planner", "priority": 1, "resource": "gpt4"},
+        {"role": "planner", "priority": 2, "resource": "llama", "extra": 1},
+    ]
+    assert result["system_config"] == {"max_retries": 3, "temperature": 0.2}
+    assert result["prompts"] == [{"id": "a"}, {"id": "b"}]
+    assert result["roles"] == [{"role": "coder"}, {"role": "planner"}]
+    assert list(result["seed_files"].keys()) == [
+        "llm_resources/gpt4.yaml",
+        "llm_resources/llama.yaml",
+        "other/file.yaml",
+    ]
+    assert result["seed_files"]["llm_resources/llama.yaml"] == "bbb222"
