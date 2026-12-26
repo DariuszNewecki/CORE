@@ -297,3 +297,22 @@ def test_GitService_toplevel_of(tmp_path):
     assert args[0] == ["git", "rev-parse", "--show-toplevel"]
     assert kwargs["cwd"] == Path(nested)
     assert kwargs["check"] is True
+
+
+# ID: c4d30653-b04a-4457-b469-d7a1c5321ff0
+def test_GitService_ls_tree_blobs(tmp_path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    svc = GitService(repo)
+
+    out = (
+        "100644 blob aaa111\tREADME.md\0"
+        "100644 blob bbb222\tsrc/app.py\0"
+        "040000 tree ccc333\tsrc/sub\0"
+    )
+    svc._run_raw = MagicMock(return_value=out)
+
+    result = svc.ls_tree_blobs("HEAD", ".")
+
+    svc._run_raw.assert_called_once_with(["ls-tree", "-r", "-z", "HEAD", "--", "."])
+    assert result == {"README.md": "aaa111", "src/app.py": "bbb222"}
