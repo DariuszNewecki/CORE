@@ -116,3 +116,15 @@ def test_GitService_get_current_commit(tmp_path):
         result = service.get_current_commit()
     assert result == "abc123def456"
     mock_run.assert_called_once_with(["rev-parse", "HEAD"])
+
+
+# ID: 60fe0e82-3c42-4d9e-98fd-855e013e523d
+def test_GitService_has_head(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    service = GitService(tmp_path)
+
+    with patch("shared.infrastructure.git_service.subprocess.run") as mock_run:
+        mock_run.return_value = None
+        assert service.has_head() is True
+        mock_run.assert_called_once()
