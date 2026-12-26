@@ -77,3 +77,22 @@ def test_installed_plugins():
     mock_entry_points.assert_called_once_with(group="core.plugins")
     assert mock_load.call_count == 2
     assert mock_log_loaded.call_count == 2
+
+
+from shared.infrastructure.plugins import PluginInspection
+
+
+# ID: b085f92f-c122-49f4-b324-0236b6eddb59
+def test_PluginInspection():
+    plugin = MagicMock()
+    inspection = PluginInspection(
+        name="example-plugin",
+        version="1.2.3",
+        plugin=plugin,
+        problems=(),
+    )
+
+    assert inspection.name == "example-plugin"
+    assert inspection.version == "1.2.3"
+    assert inspection.plugin is plugin
+    assert inspection.problems == ()
