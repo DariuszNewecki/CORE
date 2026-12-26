@@ -25,3 +25,16 @@ async def test_CachedConfigService():
     # get_secret raises NotImplementedError
     with pytest.raises(NotImplementedError):
         await service.get_secret("api_key")
+
+
+import asyncio
+
+
+# ID: d00711c5-1505-4a03-94f0-0f827bd0de2b
+def test_CachedConfigService_get():
+    cache = {"api_key": "secret-123"}
+    service = CachedConfigService(cache)
+
+    result = asyncio.run(service.get("api_key"))
+
+    assert result == "secret-123"
