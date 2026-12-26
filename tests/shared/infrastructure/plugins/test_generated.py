@@ -148,3 +148,44 @@ def test_load_meta_schema(tmp_path, monkeypatch):
         result = load_meta_schema("format.json")
 
     assert result == {"type": "object"}
+
+
+import hashlib
+
+from shared.infrastructure.plugins import fingerprint
+
+
+# ID: c1e4e01d-3e41-4055-9d6e-06b958ba22cb
+def test_fingerprint():
+    contents = {
+        "/tmp/fake/pkg/a.py": b"print('a')",
+        "/tmp/fake/pkg/b.py": b"print('b')",
+    }
+
+    # ID: fc6ad179-3e33-4119-bf89-8e3af54ae61f
+    def make_file(name: str) -> MagicMock:
+        mock_file = MagicMock()
+        mock_file.__str__.return_value = name
+        mock_file.locate.return_value = f"/tmp/fake/{name}"
+        return mock_file
+
+    dist = MagicMock()
+    dist.files = [make_file("pkg/a.py"), make_file("pkg/b.py")]
+
+    # ID: 9c940e14-f5dd-41c5-85ea-268794f702db
+    def fake_read_bytes(self):
+        return contents[str(self)]
+
+    with (
+        patch("shared.infrastructure.plugins.Path.is_file", return_value=True),
+        patch("shared.infrastructure.plugins.Path.read_bytes", new=fake_read_bytes),
+    ):
+        digest = fingerprint(dist)
+
+    expected = hashlib.sha256()
+    a_hash = hashlib.sha256(b"print('a')").hexdigest()
+    b_hash = hashlib.sha256(b"print('b')").hexdigest()
+    expected.update(f"pkg/a.py\0{a_hash}\n".encode())
+    expected.update(f"pkg/b.py\0{b_hash}\n".encode())
+
+    assert digest == "sha256:" + expected.hexdigest()
