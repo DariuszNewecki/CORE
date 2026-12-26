@@ -164,3 +164,16 @@ def test_GitService_get_staged_files(tmp_path):
     svc._run_command.assert_called_once_with(
         ["diff", "--cached", "--name-only", "--diff-filter=ACMR"]
     )
+
+
+# ID: 476f8d9f-a19c-488b-9711-98ceb5948324
+def test_GitService_write_tree(tmp_path: Path):
+    service = GitService(tmp_path)
+
+    with patch.object(
+        GitService, "_run_command", return_value="deadbeef1234567890"
+    ) as mock_run:
+        result = service.write_tree()
+
+    mock_run.assert_called_once_with(["write-tree"])
+    assert result == "deadbeef1234567890"
