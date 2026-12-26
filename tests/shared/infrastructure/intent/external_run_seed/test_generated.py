@@ -270,3 +270,26 @@ def test_seed_manifest():
         "other/file.yaml",
     ]
     assert result["seed_files"]["llm_resources/llama.yaml"] == "bbb222"
+
+
+import hashlib
+import json
+
+from shared.infrastructure.intent.external_run_seed import seed_hash
+
+
+# ID: c05b332b-de7e-411c-a5bb-04e3d7bfcb5f
+def test_seed_hash():
+    manifest = {"b": 2, "a": 1, "nested": {"y": "z", "x": "w"}}
+
+    result = seed_hash(manifest)
+
+    expected_text = json.dumps(
+        manifest, sort_keys=True, separators=(",", ":"), ensure_ascii=True
+    )
+    expected = hashlib.sha256(expected_text.encode("utf-8")).hexdigest()
+
+    assert result == expected
+
+    # Deterministic and independent of insertion order.
+    assert seed_hash({"nested": {"x": "w", "y": "z"}, "a": 1, "b": 2}) == expected
