@@ -98,3 +98,31 @@ def test_PackLoader(tmp_path: Path) -> None:
         all_packs = loader.load_all()
         assert len(all_packs) == 1
         assert all_packs[0].pack_id == "core_baseline"
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 5402702d-74c4-4d2c-82bf-98621a28bd2e
+def test_PackLoader_list_pack_ids(tmp_path: Path):
+    pack_a = tmp_path / "alpha.yaml"
+    pack_b = tmp_path / "beta.yaml"
+    pack_a.write_text("id: alpha\n")
+    pack_b.write_text("id: beta\n")
+
+    fake_processor = MagicMock()
+    fake_processor.load_strict.side_effect = [
+        {"id": "alpha"},
+        {"id": "beta"},
+    ]
+
+    loader = PackLoader(tmp_path)
+
+    with patch(
+        "shared.infrastructure.intent.pack_loader.strict_yaml_processor",
+        fake_processor,
+    ):
+        result = loader.list_pack_ids()
+
+    assert result == ["alpha", "beta"]
+    assert fake_processor.load_strict.call_count == 2
