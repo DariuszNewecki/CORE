@@ -71,3 +71,28 @@ async def test_LLMClient_create():
     assert client.model_name == "claude-3-opus"
     assert client._semaphore is not None
     resource_config.get_max_concurrent.assert_awaited_once()
+
+
+# ID: e9a8e371-ca50-4658-a596-c5bb2d1c8b32
+async def test_LLMClient_make_request_async():
+    provider = MagicMock()
+    provider.model_name = "test-model"
+    provider.chat_completion = AsyncMock(return_value="completion result")
+
+    resource_config = MagicMock()
+
+    client = LLMClient(provider=provider, resource_config=resource_config)
+
+    client._request_with_retry = AsyncMock(return_value="completion result")
+    client._log_exchange = AsyncMock()
+
+    result = await client.make_request_async(
+        prompt="test prompt",
+        user_id="user-1",
+        cognitive_role="assistant",
+        privacy_level="standard",
+    )
+
+    assert result == "completion result"
+    client._request_with_retry.assert_awaited_once()
+    client._log_exchange.assert_awaited_once()
