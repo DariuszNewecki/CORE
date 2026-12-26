@@ -316,3 +316,31 @@ def test_GitService_ls_tree_blobs(tmp_path):
 
     svc._run_raw.assert_called_once_with(["ls-tree", "-r", "-z", "HEAD", "--", "."])
     assert result == {"README.md": "aaa111", "src/app.py": "bbb222"}
+
+
+# ID: 4bfb350f-e899-4a16-8933-121af1b740fb
+def test_GitService_hash_working_paths(tmp_path: Path):
+    (tmp_path / "a.txt").write_text("hello")
+    (tmp_path / "b.txt").write_text("world")
+    (tmp_path / "dir").mkdir()
+    (tmp_path / "dir" / "c.txt").write_text("nested")
+
+    service = GitService(tmp_path)
+    blob_a = "1" * 40
+    blob_b = "2" * 40
+
+    # ID: acb624a6-41f3-4024-bc15-9378a28f773b
+    def fake_run_raw(args, stdin=None):
+        if args[0] == "ls-files":
+            return "a.txt\0b.txt\0missing.txt\0dir\0"
+        if args[0] == "hash-object":
+            assert stdin == "a.txt\nb.txt\n"
+            return f"{blob_a}\n{blob_b}\n"
+        raise AssertionError(f"unexpected args: {args}")
+
+    service._run_raw = MagicMock(side_effect=fake_run_raw)
+
+    result = service.hash_working_paths(".")
+
+    assert result == {"a.txt": blob_a, "b.txt": blob_b}
+    assert service._run_raw.call_count == 2
