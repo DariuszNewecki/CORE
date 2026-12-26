@@ -178,3 +178,42 @@ def test_PackIdCollisionError():
 
     assert isinstance(exc_info.value, RuntimeError)
     assert "duplicate pack id" in str(exc_info.value)
+
+
+from contextlib import contextmanager
+
+from shared.infrastructure.intent.pack_loader import pack_sources
+
+
+# ID: ce86f67e-fbf8-4bda-b441-318098d44de4
+def test_pack_sources(tmp_path):
+    core_dir = tmp_path / "core_packs"
+    core_dir.mkdir()
+    plugin_packs = tmp_path / "plugin_packs"
+    plugin_packs.mkdir()
+
+    @contextmanager
+    # ID: 684004cc-68d5-4a55-a641-bc2c13b62362
+    def fake_pack_registry_dir(repo_root):
+        yield core_dir
+
+    plugins = [
+        SimpleNamespace(label="alpha", packs=plugin_packs),
+        SimpleNamespace(label="beta", packs=None),
+    ]
+
+    with (
+        patch(
+            "shared.infrastructure.bundled_packs.pack_registry_dir",
+            side_effect=fake_pack_registry_dir,
+        ),
+        patch(
+            "shared.infrastructure.plugins.installed_plugins",
+            return_value=plugins,
+        ),
+    ):
+        with pack_sources(tmp_path) as sources:
+            assert sources == [
+                (f"pack registry {core_dir}", core_dir),
+                ("plug-in alpha", plugin_packs),
+            ]
