@@ -77,3 +77,30 @@ def test_load_target_class_boundaries(tmp_path):
     assert result.boundaries[0].target_class == "APPLICATION"
     assert result.boundaries[1].prefix == "src/domain/"
     assert result.boundaries[1].target_class == "DOMAIN"
+
+
+from shared.infrastructure.intent.target_class import resolve_target_class
+
+
+# ID: ac16ce46-d272-4e3c-b2e3-7f3b149d8fa4
+def test_resolve_target_class():
+    entry_var_tmp = MagicMock(prefix="var/tmp/", target_class="sandbox")
+    entry_src = MagicMock(prefix="src/", target_class="production")
+    boundaries = MagicMock(
+        boundaries=[entry_var_tmp, entry_src], default="default_class"
+    )
+
+    with (
+        patch(
+            "shared.infrastructure.intent.target_class.load_target_class_boundaries",
+            return_value=boundaries,
+        ) as mock_load,
+        patch(
+            "shared.infrastructure.intent.target_class._CACHED_BOUNDARIES",
+            None,
+        ),
+    ):
+        result = resolve_target_class("src/bar.py")
+
+    assert result == "production"
+    mock_load.assert_called_once()
