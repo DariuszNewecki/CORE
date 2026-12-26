@@ -34,3 +34,14 @@ def test_producer_identity():
 
     assert name == "Claude Sonnet 4.5"
     assert email == "claude-sonnet-4.5@core.invalid"
+
+
+from shared.infrastructure.git_service import StagingContaminationError
+
+
+# ID: 1cd4e406-859c-4684-bced-73b4a2c9793e
+def test_StagingContaminationError():
+    error = StagingContaminationError("unexpected staged paths")
+
+    assert isinstance(error, RuntimeError)
+    assert str(error) == "unexpected staged paths"
