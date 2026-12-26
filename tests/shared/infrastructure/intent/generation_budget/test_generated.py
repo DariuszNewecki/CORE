@@ -53,3 +53,35 @@ def test_GenerationBudget_for_task_type():
 
     assert result == specific
     assert result == budget._budgets["code"]
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.intent.generation_budget import load_generation_budget
+
+
+# ID: bed6d090-5171-43b8-8710-43d491805c58
+def test_load_generation_budget():
+    yaml_content = (
+        "budgets:\n"
+        "  planning:\n"
+        "    max_tokens: 1000\n"
+        "    max_calls: 10\n"
+        "  execution:\n"
+        "    max_tokens: 2000\n"
+        "    max_calls: 20\n"
+    )
+
+    mock_repo = MagicMock()
+    mock_repo.load_text.return_value = yaml_content
+
+    with patch(
+        "shared.infrastructure.intent.generation_budget.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        budget = load_generation_budget()
+
+    mock_repo.load_text.assert_called_once_with(
+        "enforcement/config/generation_budget.yaml"
+    )
+    assert budget is not None
