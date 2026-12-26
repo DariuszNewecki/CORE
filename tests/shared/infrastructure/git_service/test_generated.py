@@ -506,3 +506,22 @@ def test_GitService_read_tree_update():
         mock_run_command.assert_called_once_with(
             ["read-tree", "-m", "-u", "abc123", "def456"]
         )
+
+
+# ID: 05426fc7-f9eb-4322-9dd3-26762d35f712
+def test_GitService_move_head():
+    svc = GitService("/tmp/repo")
+    svc._run_command = MagicMock()
+
+    svc.move_head("abc123", "def456")
+
+    svc._run_command.assert_called_once_with(
+        [
+            "update-ref",
+            "-m",
+            "core: fast-forward sync",
+            "HEAD",
+            "abc123",
+            "def456",
+        ]
+    )
