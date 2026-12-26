@@ -128,3 +128,14 @@ def test_GitService_has_head(tmp_path):
         mock_run.return_value = None
         assert service.has_head() is True
         mock_run.assert_called_once()
+
+
+# ID: 15fc16eb-0481-4d04-80e3-a359eb2f5399
+def test_GitService_get_current_branch(tmp_path):
+    git_service = GitService(tmp_path)
+    with patch.object(
+        GitService, "_run_command", return_value="main"
+    ) as mock_run_command:
+        result = git_service.get_current_branch()
+    assert result == "main"
+    mock_run_command.assert_called_once_with(["rev-parse", "--abbrev-ref", "HEAD"])
