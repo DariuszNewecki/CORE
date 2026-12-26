@@ -231,3 +231,44 @@ def test_list_pack_ids_from_sources():
         result = list_pack_ids_from_sources(Path("/tmp/repo"))
 
     assert result == ["alpha", "mid", "zeta"]
+
+
+from shared.infrastructure.intent.pack_loader import load_pack_from_sources
+
+
+# ID: 09b7cea8-4f6d-4981-bdba-e2fd91baceb8
+def test_load_pack_from_sources(tmp_path):
+    repo_root = tmp_path
+    fake_pack = MagicMock()
+    fake_pack.pack_id = "my-pack"
+
+    @contextmanager
+    # ID: d9e5d16c-6da6-4ca1-bdf4-e0a95c188ee8
+    def fake_pack_sources(root):
+        yield [("builtin", Path(root) / "builtin"), ("user", Path(root) / "user")]
+
+    with (
+        patch(
+            "shared.infrastructure.intent.pack_loader.pack_sources",
+            side_effect=fake_pack_sources,
+        ),
+        patch("shared.infrastructure.intent.pack_loader.PackLoader") as mock_loader_cls,
+    ):
+        builtin_loader = MagicMock()
+        builtin_loader.list_pack_ids.return_value = ["other-pack"]
+        user_loader = MagicMock()
+        user_loader.list_pack_ids.return_value = ["my-pack", "another-pack"]
+        user_loader.load_pack.return_value = fake_pack
+
+        # ID: 50b9ceab-a05c-402f-ac3f-907c82a6d21e
+        def loader_factory(directory):
+            if directory.name == "builtin":
+                return builtin_loader
+            return user_loader
+
+        mock_loader_cls.side_effect = loader_factory
+
+        result = load_pack_from_sources("my-pack", repo_root)
+
+    assert result is fake_pack
+    user_loader.load_pack.assert_called_once_with("my-pack")
