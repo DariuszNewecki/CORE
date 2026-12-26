@@ -60,3 +60,36 @@ def test_load_action_risk_raw():
     mock_repo.load_document.assert_called_once_with(
         "/repo/.intent/enforcement/config/action_risk.yaml"
     )
+
+
+# ID: c8f449df-f9ec-43b0-83a0-0cf72408e671
+def test_load_safe_auto_approval_envelope():
+    from shared.infrastructure.intent.action_risk import (
+        load_safe_auto_approval_envelope,
+    )
+
+    mock_repo = MagicMock()
+    mock_repo.resolve_rel.return_value = (
+        "/repo/enforcement/config/safe_auto_approval_envelope.yaml"
+    )
+    mock_repo.load_document.return_value = {
+        "safe_auto_approval_envelope": {
+            "authorization_mode": "deny_all",
+            "authorized_actions": [],
+            "authorized_path_prefixes": [],
+            "authorized_extensions": [],
+        }
+    }
+
+    with patch(
+        "shared.infrastructure.intent.intent_repository.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        result = load_safe_auto_approval_envelope()
+
+    assert "_error" not in result
+    assert result["authorization_mode"] == "deny_all"
+    assert result["authorized_actions"] == frozenset()
+    assert result["authorized_path_prefixes"] == ()
+    assert result["authorized_extensions"] == ()
+    mock_repo.load_document.assert_called_once()
