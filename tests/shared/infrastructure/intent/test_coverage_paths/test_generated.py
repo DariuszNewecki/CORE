@@ -145,3 +145,18 @@ def test_test_file_ancestor_init_paths():
         "tests/unit/__init__.py",
         "tests/__init__.py",
     ]
+
+
+from shared.infrastructure.intent.test_coverage_paths import in_test_scope
+
+
+# ID: c177c11c-7d2d-455c-85a3-96f8660b8e66
+def test_in_test_scope():
+    config = {
+        "include_paths": ["src/", "lib/"],
+        "exclude_paths": ["src/generated/"],
+    }
+    assert in_test_scope("src/app.py", config) is True
+    assert in_test_scope("lib/util.py", config) is True
+    assert in_test_scope("src/generated/schema.py", config) is False
+    assert in_test_scope("tests/test_app.py", config) is False
