@@ -164,3 +164,17 @@ def test_PackLoader_load_all(tmp_path):
     assert packs == [expected_pack]
     mock_load_strict.assert_called_once_with(pack_file)
     loader._build.assert_called_once()
+
+
+import pytest
+
+from shared.infrastructure.intent.pack_loader import PackIdCollisionError
+
+
+# ID: 1a87301c-2b74-4970-9369-72585e1e99a3
+def test_PackIdCollisionError():
+    with pytest.raises(PackIdCollisionError) as exc_info:
+        raise PackIdCollisionError("duplicate pack id 'core.pack' across registries")
+
+    assert isinstance(exc_info.value, RuntimeError)
+    assert "duplicate pack id" in str(exc_info.value)
