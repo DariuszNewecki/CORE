@@ -1,0 +1,27 @@
+from __future__ import annotations
+
+import pytest
+
+from shared.infrastructure.llm.client_registry import CachedConfigService
+
+
+# ID: 4df2ac8b-18ab-4e36-accd-dad0e3c49c2b
+async def test_CachedConfigService():
+    cache = {"api_key": "secret-value", "model": "gpt-4"}
+    service = CachedConfigService(cache)
+
+    # Happy path: key present in cache
+    assert await service.get("api_key") == "secret-value"
+    assert await service.get("model") == "gpt-4"
+
+    # Key missing with default
+    assert await service.get("missing") is None
+    assert await service.get("missing", default="fallback") == "fallback"
+
+    # Required missing key raises KeyError
+    with pytest.raises(KeyError):
+        await service.get("missing", required=True)
+
+    # get_secret raises NotImplementedError
+    with pytest.raises(NotImplementedError):
+        await service.get_secret("api_key")
