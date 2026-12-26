@@ -107,3 +107,42 @@ def test_AIProvider_chat_completion():
     )
 
     assert result == "ok"
+
+
+import pytest
+
+from shared.infrastructure.llm.providers.base import AIProvider
+
+
+@pytest.mark.asyncio
+# ID: cb74c763-4311-4f15-be7c-24ed730c0b68
+async def test_AIProvider_get_embedding():
+    class _ConcreteProvider(AIProvider):
+        def _prepare_headers(self):
+            return {"Authorization": "Bearer test-key"}
+
+        # ID: 962ee39e-b674-4f9f-9e8f-3134ce9383a2
+        async def chat_completion(self, *args, **kwargs):
+            raise NotImplementedError
+
+        # ID: 80c0dec0-c975-45da-8fa1-8d27db1c217c
+        async def get_embedding(self, text, usage_sink=None):
+            if usage_sink is not None:
+                usage_sink["prompt_tokens"] = len(text.split())
+            return [0.1, 0.2, 0.3]
+
+    with patch(
+        "shared.infrastructure.llm.providers.base.load_operational_config"
+    ) as mock_config:
+        mock_config.return_value.llm.provider_timeout_sec = 30
+        provider = _ConcreteProvider(
+            api_url="https://api.example.com/",
+            model_name="embedding-model",
+            api_key="test-key",
+        )
+
+        usage_sink: dict[str, int] = {}
+        result = await provider.get_embedding("hello world", usage_sink=usage_sink)
+
+        assert result == [0.1, 0.2, 0.3]
+        assert usage_sink["prompt_tokens"] == 2
