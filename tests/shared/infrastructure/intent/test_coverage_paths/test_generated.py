@@ -48,3 +48,19 @@ def test_load_test_coverage_config() -> None:
     mock_repo.load_document.assert_called_once_with(
         "/abs/path/enforcement/config/test_coverage.yaml"
     )
+
+
+from shared.infrastructure.intent.test_coverage_paths import source_to_test_path
+
+
+# ID: 0d5e8b6a-47b2-491d-9550-fcb7a79252a7
+def test_source_to_test_path():
+    config = {
+        "source_root": "src",
+        "test_root": "tests",
+        "test_file_suffix": "/test_generated.py",
+    }
+
+    result = source_to_test_path("src/foo/bar.py", config=config)
+
+    assert result == "tests/foo/bar/test_generated.py"
