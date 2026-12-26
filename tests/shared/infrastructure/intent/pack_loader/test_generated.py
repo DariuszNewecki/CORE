@@ -217,3 +217,17 @@ def test_pack_sources(tmp_path):
                 (f"pack registry {core_dir}", core_dir),
                 ("plug-in alpha", plugin_packs),
             ]
+
+
+from shared.infrastructure.intent.pack_loader import list_pack_ids_from_sources
+
+
+# ID: 1cb40bed-63a9-468d-9616-9f8d2afeeb2f
+def test_list_pack_ids_from_sources():
+    with patch(
+        "shared.infrastructure.intent.pack_loader._pack_owners",
+        return_value={"zeta": ["a"], "alpha": ["b"], "mid": ["c"]},
+    ):
+        result = list_pack_ids_from_sources(Path("/tmp/repo"))
+
+    assert result == ["alpha", "mid", "zeta"]
