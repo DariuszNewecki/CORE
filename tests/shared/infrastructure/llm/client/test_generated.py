@@ -37,3 +37,37 @@ async def test_LLMClient():
     mock_log.assert_awaited_once()
     _, log_kwargs = mock_log.call_args
     assert log_kwargs["privacy_level"] == "standard"
+
+
+# ID: 248d93ed-8211-4412-85cf-d235393268b2
+async def test_LLMClient_create():
+    db = AsyncMock()
+    provider = MagicMock()
+    provider.model_name = "claude-3-opus"
+
+    resource_config = MagicMock()
+    resource_config.get_max_concurrent = AsyncMock(return_value=5)
+
+    config = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.llm.client.ConfigService.create",
+            new=AsyncMock(return_value=config),
+        ) as mock_create,
+        patch(
+            "shared.infrastructure.llm.client.LLMResourceConfig.for_resource",
+            new=AsyncMock(return_value=resource_config),
+        ) as mock_for_resource,
+    ):
+        client = await LLMClient.create(db, provider, "anthropic")
+
+    mock_create.assert_awaited_once_with(db)
+    mock_for_resource.assert_awaited_once_with(config, "anthropic")
+
+    assert isinstance(client, LLMClient)
+    assert client.provider is provider
+    assert client.resource_config is resource_config
+    assert client.model_name == "claude-3-opus"
+    assert client._semaphore is not None
+    resource_config.get_max_concurrent.assert_awaited_once()
