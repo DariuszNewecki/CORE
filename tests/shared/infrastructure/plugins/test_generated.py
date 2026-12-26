@@ -96,3 +96,32 @@ def test_PluginInspection():
     assert inspection.version == "1.2.3"
     assert inspection.plugin is plugin
     assert inspection.problems == ()
+
+
+from shared.infrastructure.plugins import inspect_plugin
+
+
+# ID: ad8ef04e-427b-4324-9989-b2bedbc0d3d8
+def test_inspect_plugin():
+    entry_point = MagicMock()
+    entry_point.name = "example"
+    entry_point.dist = MagicMock()
+    entry_point.dist.version = "1.2.3"
+
+    with (
+        patch(
+            "shared.infrastructure.plugins.importlib.metadata.entry_points",
+            return_value=[entry_point],
+        ),
+        patch("shared.infrastructure.plugins._dist_name", return_value="example"),
+        patch(
+            "shared.infrastructure.plugins._load", return_value=object()
+        ) as mock_load,
+    ):
+        result = inspect_plugin("example")
+
+    assert result is not None
+    assert result.name == "example"
+    assert result.version == "1.2.3"
+    assert result.problems == ()
+    mock_load.assert_called_once()
