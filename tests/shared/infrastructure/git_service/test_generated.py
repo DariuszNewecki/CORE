@@ -376,3 +376,26 @@ def test_GitService_commits_between(tmp_path):
         ("aaa111", "Alice <alice@example.com>", ["src/a.py", "src/b.py"]),
         ("bbb222", "Bob <bob@example.com>", ["docs/readme.md"]),
     ]
+
+
+# ID: e0f1988f-a075-40cd-907a-109c60940d8e
+def test_GitService_authors_since(tmp_path):
+    service = GitService(repo_path=tmp_path)
+    raw_output = "Alice\tBob <bob@example.com>;Carol <carol@example.com>\nDave\t\n"
+
+    with patch.object(service, "_run_raw", return_value=raw_output) as mock_run:
+        result = service.authors_since("main", "2024-01-01")
+
+    mock_run.assert_called_once_with(
+        [
+            "log",
+            "main",
+            "--no-merges",
+            "--since=2024-01-01",
+            "--format=%an%x09%(trailers:key=Co-Authored-By,valueonly,separator=;)",
+        ]
+    )
+    assert result == [
+        ("Alice", "Bob <bob@example.com>;Carol <carol@example.com>"),
+        ("Dave", ""),
+    ]
