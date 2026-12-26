@@ -128,3 +128,30 @@ async def test_LLMClient_make_request_with_system_async():
 
     client._request_with_retry.assert_awaited_once()
     client._log_exchange.assert_awaited_once()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 0e07bc01-32b2-4976-a9d9-2d2952d38445
+async def test_LLMClient_get_embedding():
+    provider = MagicMock()
+    provider.model_name = "text-embedding-3-small"
+    provider.get_embedding = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    resource_config = MagicMock()
+    client = LLMClient(provider=provider, resource_config=resource_config)
+
+    client._request_with_retry = AsyncMock(return_value=[0.1, 0.2, 0.3])
+    client._log_exchange = AsyncMock()
+
+    result = await client.get_embedding(
+        text="hello world",
+        cognitive_role="Vectorizer",
+        privacy_level="standard",
+    )
+
+    assert result == [0.1, 0.2, 0.3]
+    client._request_with_retry.assert_awaited_once()
+    client._log_exchange.assert_awaited_once()
