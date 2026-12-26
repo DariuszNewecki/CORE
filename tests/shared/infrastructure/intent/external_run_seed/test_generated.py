@@ -149,3 +149,42 @@ def test_load_seed_document(tmp_path: Path) -> None:
         "assignments.yaml",
         "system_config.yaml",
     }
+
+
+from shared.infrastructure.intent.external_run_seed import check_seed_serves_roles
+
+
+# ID: 8c04025e-6d95-4599-bb91-aef1d7dde5b7
+def test_check_seed_serves_roles(tmp_path: Path):
+    seed = SeedDocument(
+        source_dir=tmp_path,
+        system_config={"operating_mode": "hybrid"},
+        resources=[
+            {
+                "name": "planner_llm",
+                "locality": "local",
+                "is_available": True,
+                "provided_capabilities": ["planning", "reasoning"],
+            },
+            {
+                "name": "review_llm",
+                "locality": "remote",
+                "is_available": True,
+                "provided_capabilities": ["reviewing"],
+            },
+        ],
+        assignments=[],
+    )
+
+    required_capabilities_by_role = {
+        "Planner": frozenset({"planning"}),
+        "Reviewer": frozenset({"reviewing"}),
+    }
+
+    result = check_seed_serves_roles(
+        seed,
+        required_capabilities_by_role,
+        secret_present=frozenset({"review_llm"}),
+    )
+
+    assert result is None
