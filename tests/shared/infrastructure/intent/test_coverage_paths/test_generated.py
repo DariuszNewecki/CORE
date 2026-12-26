@@ -64,3 +64,50 @@ def test_source_to_test_path():
     result = source_to_test_path("src/foo/bar.py", config=config)
 
     assert result == "tests/foo/bar/test_generated.py"
+
+
+from pathlib import Path
+
+from shared.infrastructure.intent.test_coverage_paths import sibling_test_paths
+
+
+# ID: 0b9b09eb-fd9f-4066-bd25-4e420790e97e
+def test_sibling_test_paths(tmp_path: Path):
+    tests_foo = tmp_path / "tests" / "foo"
+    tests_foo_bar = tests_foo / "bar"
+    tests_foo_bar.mkdir(parents=True)
+
+    # hand-written convention one dir up
+    (tests_foo / "test_bar.py").write_text("# test")
+    (tests_foo / "test_bar__Symbol.py").write_text("# test")
+
+    # other test files in tests/foo/bar/
+    (tests_foo_bar / "test_generated.py").write_text("# governed file itself")
+    (tests_foo_bar / "test_other.py").write_text("# other test")
+
+    # unrelated file that shouldn't be picked up
+    (tests_foo / "not_a_test.py").write_text("# nope")
+
+    fake_config = {"some": "config"}
+
+    with (
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths.source_to_test_path",
+            return_value="tests/foo/bar/test_generated.py",
+        ),
+        patch(
+            "shared.infrastructure.intent.test_coverage_paths._importing_tests",
+            return_value=["tests/foo/test_extra.py"],
+        ),
+    ):
+        result = sibling_test_paths(tmp_path, "src/foo/bar.py", config=fake_config)
+
+    expected = sorted(
+        [
+            "tests/foo/test_bar.py",
+            "tests/foo/test_bar__Symbol.py",
+            "tests/foo/bar/test_other.py",
+            "tests/foo/test_extra.py",
+        ]
+    )
+    assert result == expected
