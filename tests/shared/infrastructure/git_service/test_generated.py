@@ -203,3 +203,14 @@ def test_GitService_list_untracked_files(tmp_path):
 
     assert result == ["a.txt", "b.txt"]
     mock_run.assert_called_once_with(["ls-files", "--others", "--exclude-standard"])
+
+
+# ID: 5588618e-28b2-4541-8037-6b5163487de2
+def test_GitService_is_git_repo(tmp_path):
+    repo_dir = tmp_path / "my_repo"
+    repo_dir.mkdir()
+    (repo_dir / ".git").mkdir()
+
+    service = GitService(repo_path=repo_dir)
+
+    assert service.is_git_repo() is True
