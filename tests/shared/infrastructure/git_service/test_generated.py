@@ -231,3 +231,30 @@ def test_GitService_is_committed(tmp_path, monkeypatch):
     service._run_command.assert_called_once_with(
         ["ls-tree", "--name-only", "HEAD", "--", "src/app.py"]
     )
+
+
+# ID: 9c07c413-3083-4899-9968-613ac305e89d
+def test_GitService_committed_bytes(tmp_path):
+    service = GitService(tmp_path)
+
+    listed = MagicMock(returncode=0, stdout=b"example.txt\n", stderr=b"")
+    shown = MagicMock(returncode=0, stdout=b"hello world\n", stderr=b"")
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run",
+        side_effect=[listed, shown],
+    ) as mock_run:
+        result = service.committed_bytes("example.txt", rev="HEAD")
+
+    assert result == b"hello world\n"
+    assert mock_run.call_count == 2
+
+    ls_tree_cmd = mock_run.call_args_list[0].args[0]
+    assert ls_tree_cmd[0] == "git"
+    assert "ls-tree" in ls_tree_cmd
+    assert "example.txt" in ls_tree_cmd
+
+    show_cmd = mock_run.call_args_list[1].args[0]
+    assert show_cmd[0] == "git"
+    assert "show" in show_cmd
+    assert "HEAD:example.txt" in show_cmd
