@@ -125,3 +125,26 @@ def test_inspect_plugin():
     assert result.version == "1.2.3"
     assert result.problems == ()
     mock_load.assert_called_once()
+
+
+# ID: c611c4f0-ef00-4f41-aaf6-58d1e5f47f27
+def test_load_meta_schema(tmp_path, monkeypatch):
+    from unittest.mock import MagicMock, patch
+
+    from shared.infrastructure.plugins import load_meta_schema
+
+    meta_dir = tmp_path / "META"
+    meta_dir.mkdir()
+    schema_file = meta_dir / "format.json"
+    schema_file.write_text('{"type": "object"}', encoding="utf-8")
+
+    mock_repo = MagicMock()
+    mock_repo.root = tmp_path
+
+    with patch(
+        "shared.infrastructure.intent.intent_repository.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        result = load_meta_schema("format.json")
+
+    assert result == {"type": "object"}
