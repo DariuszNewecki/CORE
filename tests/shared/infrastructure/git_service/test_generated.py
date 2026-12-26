@@ -45,3 +45,27 @@ def test_StagingContaminationError():
 
     assert isinstance(error, RuntimeError)
     assert str(error) == "unexpected staged paths"
+
+
+from pathlib import Path
+
+from shared.infrastructure.git_service import GitService
+
+
+# ID: d1b20ab7-576c-4095-9d2a-e0af254b4353
+def test_GitService(tmp_path):
+    repo = GitService(tmp_path)
+    assert repo.repo_path == Path(tmp_path).resolve()
+
+    fake_result = MagicMock()
+    fake_result.stdout = "abc123\n"
+    with patch("subprocess.run", return_value=fake_result) as mock_run:
+        branch = repo.get_current_branch()
+
+    assert branch == "abc123"
+    mock_run.assert_called_once()
+    args, kwargs = mock_run.call_args
+    assert args[0][0] == "git"
+    assert args[0][-3:] == ["rev-parse", "--abbrev-ref", "HEAD"]
+    assert kwargs["cwd"] == repo.repo_path
+    assert kwargs["check"] is True
