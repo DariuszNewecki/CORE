@@ -119,3 +119,38 @@ def test_validate_binding_payload():
     }
 
     assert validate_binding_payload(valid_payload) is None
+
+
+from pathlib import Path
+from types import SimpleNamespace
+
+from shared.models.target_binding import evaluation_view
+
+
+# ID: aa999854-5e2b-4789-b8c7-c066edb44ea5
+def test_evaluation_view():
+    displaced = SimpleNamespace(path="src/apparatus/floor.txt")
+    binding = SimpleNamespace(
+        subject_path="/tmp/subject_snapshot",
+        subject_sha="abc123",
+        bound_repo_path="/tmp/execution_copy",
+        floor_hash="floor-hash",
+        overlay_hash="overlay-hash",
+        displaced=[displaced],
+    )
+    core_context = SimpleNamespace(target_binding=binding)
+
+    root, scope = evaluation_view(core_context)
+
+    assert root == Path("/tmp/subject_snapshot")
+    assert scope == {
+        "scope": "subject",
+        "root": "/tmp/subject_snapshot",
+        "subject_sha": "abc123",
+        "apparatus_excluded": {
+            "execution_copy": "/tmp/execution_copy",
+            "floor_hash": "floor-hash",
+            "overlay_hash": "overlay-hash",
+            "displaced_paths": ["src/apparatus/floor.txt"],
+        },
+    }
