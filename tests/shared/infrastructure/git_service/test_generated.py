@@ -664,3 +664,16 @@ def test_GitService_diff_names(tmp_path):
         ["diff", "--name-only", "-z", "base123", "head456"]
     )
     assert result == ["a.py", "b.py", "sub/c.py"]
+
+
+# ID: 5cdd55e6-fe4b-4a12-9eed-80fff9414e38
+def test_GitService_count_commits(tmp_path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(return_value="7")
+
+    result = service.count_commits("main", "feature")
+
+    assert result == 7
+    service._run_command.assert_called_once_with(
+        ["rev-list", "--count", "--no-merges", "main..feature"]
+    )
