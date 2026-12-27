@@ -567,3 +567,12 @@ def test_ActionConfig():
 
     custom = ActionConfig(max_data_size_bytes=1024)
     assert custom.max_data_size_bytes == 1024
+
+
+from shared.infrastructure.intent.operational_config import PromptPipelineConfig
+
+
+# ID: 2b0a3e30-efe4-47ca-8270-33befcd14f75
+def test_PromptPipelineConfig():
+    config = PromptPipelineConfig()
+    assert config.max_file_size_bytes == 1_048_576
