@@ -33,3 +33,23 @@ def test_NonTransactionalStatementError():
     assert isinstance(exc, NonTransactionalStatementError)
     assert isinstance(exc, Exception)
     assert "CONCURRENTLY" in str(exc)
+
+
+from shared.infrastructure.repositories.db.migration_sql import PreparedMigration
+
+
+# ID: 6cf21823-b45d-4992-a957-891288370bbb
+def test_PreparedMigration():
+    migration = PreparedMigration(
+        statements=("CREATE TABLE foo (id INT)", "INSERT INTO foo VALUES (1)"),
+        stripped_leading_begin=True,
+        stripped_trailing_commit=True,
+    )
+
+    assert migration.statements == (
+        "CREATE TABLE foo (id INT)",
+        "INSERT INTO foo VALUES (1)",
+    )
+    assert isinstance(migration.statements, tuple)
+    assert migration.stripped_leading_begin is True
+    assert migration.stripped_trailing_commit is True
