@@ -814,3 +814,19 @@ def test_WorkerViolationExecutorConfig():
 
     custom = WorkerViolationExecutorConfig(claim_limit=10)
     assert custom.claim_limit == 10
+
+
+from shared.infrastructure.intent.operational_config import (
+    WorkerViolationRemediatorConfig,
+)
+
+
+# ID: 6b330028-ff80-43e4-8771-726778ca58aa
+def test_WorkerViolationRemediatorConfig():
+    config = WorkerViolationRemediatorConfig()
+
+    assert config.claim_limit == 50
+    assert config.scan_limit == 200
+    assert config.ceremony_timeout_sec == 30
+    assert config.semantic_examples_limit == 3
+    assert config.min_role_confidence == 0.55
