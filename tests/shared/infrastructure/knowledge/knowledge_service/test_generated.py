@@ -77,3 +77,35 @@ async def test_KnowledgeService():
     assert symbol["uuid"] == "123e4567-e89b-12d3-a456-426614174000"
     assert symbol["vector_id"] == "42"
     assert symbol["capabilities"] == ["read", "write"]
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: a78da156-36b6-440a-a27c-0790624370fa
+async def test_KnowledgeService_get_graph():
+    mock_result = MagicMock()
+    mock_result.mappings.return_value.all.return_value = [
+        {
+            "symbol_path": "pkg.mod.func",
+            "uuid": "123",
+            "vector_id": "456",
+            "capabilities_array": ["read"],
+        }
+    ]
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    service = KnowledgeService(repo_path=".", session=mock_session)
+
+    result = await service.get_graph()
+
+    assert "symbols" in result
+    assert "pkg.mod.func" in result["symbols"]
+    symbol = result["symbols"]["pkg.mod.func"]
+    assert symbol["uuid"] == "123"
+    assert symbol["vector_id"] == "456"
+    assert symbol["capabilities"] == ["read"]
+    mock_session.execute.assert_awaited_once()
