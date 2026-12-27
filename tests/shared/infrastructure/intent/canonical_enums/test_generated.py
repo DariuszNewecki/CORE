@@ -15,3 +15,18 @@ def test_get_enum_members():
         members = get_enum_members("status")
 
     assert members == frozenset({"active", "inactive"})
+
+
+from shared.infrastructure.intent.canonical_enums import reload_enums_cache
+
+
+# ID: 89812253-34d9-42ba-ba47-70548200b09f
+def test_reload_enums_cache():
+    import shared.infrastructure.intent.canonical_enums as ce
+
+    # Seed the cache with a sentinel value
+    ce._CACHE = {"sentinel": ["A", "B"]}
+
+    reload_enums_cache()
+
+    assert ce._CACHE is None
