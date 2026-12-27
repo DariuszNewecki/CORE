@@ -165,3 +165,17 @@ def test_LLMConfig():
     assert config.http_timeout_sec == 60
     assert config.request_timeout_sec == 300
     assert config.provider_timeout_sec == 180
+
+
+# ID: 059beffa-f87f-4243-8062-6dd4fe2ce522
+def test_EmbeddingConfig():
+    from shared.infrastructure.intent.operational_config import EmbeddingConfig
+
+    cfg = EmbeddingConfig()
+
+    assert cfg.chunk_size == 512
+    assert cfg.chunk_overlap == 50
+    assert cfg.max_chars == 20000
+    assert cfg.provider_request_timeout_sec == 120.0
+    assert cfg.provider_connect_timeout_sec == 10.0
+    assert cfg.utils_request_timeout_sec == 30.0
