@@ -745,3 +745,12 @@ from shared.infrastructure.intent.operational_config import WorkerDocWriterConfi
 def test_WorkerDocWriterConfig():
     config = WorkerDocWriterConfig()
     assert config.batch_size == 25
+
+
+from shared.infrastructure.intent.operational_config import WorkerDocWorkerConfig
+
+
+# ID: 487a2220-9f99-4677-bb4c-ebfb3e238ba2
+def test_WorkerDocWorkerConfig():
+    config = WorkerDocWorkerConfig()
+    assert config.batch_size == 50
