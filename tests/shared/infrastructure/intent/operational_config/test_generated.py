@@ -179,3 +179,11 @@ def test_EmbeddingConfig():
     assert cfg.provider_request_timeout_sec == 120.0
     assert cfg.provider_connect_timeout_sec == 10.0
     assert cfg.utils_request_timeout_sec == 30.0
+
+
+# ID: 112193bd-26c7-4156-9480-10d0c5054458
+def test_ChunkingConfig():
+    from shared.infrastructure.intent.operational_config import ChunkingConfig
+
+    config = ChunkingConfig()
+    assert config.max_chunk_chars == 1500
