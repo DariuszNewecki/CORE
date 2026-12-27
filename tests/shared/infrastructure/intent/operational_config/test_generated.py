@@ -676,3 +676,15 @@ def test_AuthorityPackageConfig():
 
     custom = AuthorityPackageConfig(search_limit=25)
     assert custom.search_limit == 25
+
+
+from shared.infrastructure.intent.operational_config import StrategicAuditorConfig
+
+
+# ID: b98b83d4-ba96-43e8-affe-b52ab1b450b0
+def test_StrategicAuditorConfig():
+    config = StrategicAuditorConfig()
+
+    assert config.sample_limit == 100
+    assert config.commit_lookback == 15
+    assert config.compact_max_chars == 1500
