@@ -736,3 +736,12 @@ def test_WorkerCallSiteRewriterConfig():
 
     custom = WorkerCallSiteRewriterConfig(claim_limit=100)
     assert custom.claim_limit == 100
+
+
+from shared.infrastructure.intent.operational_config import WorkerDocWriterConfig
+
+
+# ID: 9e8ee96b-8e01-4b16-a9b7-a9c1859f3f9b
+def test_WorkerDocWriterConfig():
+    config = WorkerDocWriterConfig()
+    assert config.batch_size == 25
