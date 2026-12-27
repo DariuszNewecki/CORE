@@ -43,3 +43,27 @@ def test_FsOperationEntry():
         predicate="is_write_mode",
     )
     assert watched_entry.predicate == "is_write_mode"
+
+
+from unittest.mock import MagicMock
+
+from shared.infrastructure.intent.filesystem_operations import FsOperationTaxonomy
+
+
+# ID: 188703fc-3515-4890-8b96-b031f2d80709
+def test_FsOperationTaxonomy():
+    entry_a = MagicMock(name="entry_a")
+    entry_b = MagicMock(name="entry_b")
+    entry_c = MagicMock(name="entry_c")
+
+    taxonomy = FsOperationTaxonomy(
+        pathlib_path=frozenset({entry_a, entry_b}),
+        watched=frozenset({entry_b, entry_c}),
+        python_version="3.11",
+    )
+
+    result = taxonomy.all_entries
+
+    assert isinstance(result, frozenset)
+    assert result == frozenset({entry_a, entry_b, entry_c})
+    assert taxonomy.python_version == "3.11"
