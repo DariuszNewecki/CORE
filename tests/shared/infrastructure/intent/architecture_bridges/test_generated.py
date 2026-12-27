@@ -92,3 +92,41 @@ def test_BridgeDeclaration_from_dict():
     assert result.attribution_field == "attribution_id"
     assert result.attribution_note == "attributed via decorator"
     assert result.authority_adrs == ["ADR-001", "ADR-002"]
+
+
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.intent.architecture_bridges import load_bridges
+
+
+# ID: aac484d3-0868-4111-bb30-fc175581f9d6
+def test_load_bridges():
+    bridge_doc = {
+        "kind": "architecture_bridge",
+        "from": "src/a",
+        "to": "src/b",
+    }
+    parsed_bridge = MagicMock(name="BridgeDeclaration")
+
+    mock_repo = MagicMock()
+    mock_repo.iter_documents.return_value = [
+        (None, bridge_doc),
+        (None, {"kind": "other"}),
+        (None, "not-a-dict"),
+    ]
+
+    with (
+        patch(
+            "shared.infrastructure.intent.intent_repository.get_intent_repository",
+            return_value=mock_repo,
+        ),
+        patch(
+            "shared.infrastructure.intent.architecture_bridges.BridgeDeclaration.from_dict",
+            return_value=parsed_bridge,
+        ) as mock_from_dict,
+    ):
+        result = load_bridges()
+
+    mock_repo.iter_documents.assert_called_once_with(skip_components={"META"})
+    mock_from_dict.assert_called_once_with(bridge_doc)
+    assert result == [parsed_bridge]
