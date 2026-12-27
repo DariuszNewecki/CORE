@@ -187,3 +187,27 @@ def test_ChunkingConfig():
 
     config = ChunkingConfig()
     assert config.max_chunk_chars == 1500
+
+
+from shared.infrastructure.intent.operational_config import BlackboardConfig
+
+
+# ID: a3d78f8f-97c2-421f-83b9-78ea5e1ca1f9
+def test_BlackboardConfig():
+    config = BlackboardConfig()
+    assert config.sla_default_seconds == 3600
+    assert config.telemetry_ttl_days == 7
+    assert config.telemetry_subject_prefixes == ("loop_hold.sample::",)
+    assert config.delegate_finding_ttl_days == 7
+    assert config.delegate_finding_subjects == (
+        "coherence.violation_executor.blast_bound",
+        "coherence.repo_artifacts.drift",
+    )
+    assert config.sweep_batch_max == 500
+    assert config.reclaim_cap_n == 3
+    assert config.remediation_cap_n == 3
+    assert config.telemetry_keep_last_per_worker == 100
+    assert config.history_ttl_days == 30
+    assert config.history_entry_types == ("heartbeat", "report")
+    assert config.history_keep_prefixes == ("thesis.measures::",)
+    assert config.history_batch_max == 20000
