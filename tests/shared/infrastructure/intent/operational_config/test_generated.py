@@ -663,3 +663,16 @@ def test_SyncConfig():
     assert config.policy_index_batch_size == 10
     assert config.pattern_index_batch_size == 10
     assert config.specs_index_batch_size == 10
+
+
+from shared.infrastructure.intent.operational_config import AuthorityPackageConfig
+
+
+# ID: e0c45496-8d63-4500-9a21-2649ecd3ec3e
+def test_AuthorityPackageConfig():
+    config = AuthorityPackageConfig()
+    assert config.search_limit == 10
+    assert AuthorityPackageConfig.search_limit == 10
+
+    custom = AuthorityPackageConfig(search_limit=25)
+    assert custom.search_limit == 25
