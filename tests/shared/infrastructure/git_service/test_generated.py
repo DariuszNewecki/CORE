@@ -677,3 +677,29 @@ def test_GitService_count_commits(tmp_path):
     service._run_command.assert_called_once_with(
         ["rev-list", "--count", "--no-merges", "main..feature"]
     )
+
+
+# ID: 69cbd606-2b30-4b9c-9a22-613aee13e839
+def test_GitService_push_ref():
+    service = GitService(repo_path=".")
+    service._run_env = MagicMock()
+
+    service.push_ref(
+        url="https://example.com/repo.git",
+        ref="refs/heads/feature",
+        branch="main",
+        token="secret-token",
+    )
+
+    service._run_env.assert_called_once()
+    args, _kwargs = service._run_env.call_args
+    command, env = args[0], args[1]
+    assert command == [
+        "push",
+        "--quiet",
+        "https://example.com/repo.git",
+        "refs/heads/feature:refs/heads/main",
+    ]
+    assert env["GIT_TERMINAL_PROMPT"] == "0"
+    assert env["GIT_CONFIG_KEY_0"] == "http.extraHeader"
+    assert env["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")
