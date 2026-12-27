@@ -217,3 +217,40 @@ def test_verify_manifest_matches_disk(tmp_path: Path) -> None:
     (migrations / "0003_unledgered.sql").write_text("CREATE TABLE u (id INT);")
     with pytest.raises(ManifestError):
         verify_manifest_matches_disk(manifest, tmp_path)
+
+
+from unittest.mock import patch
+
+from shared.infrastructure.repositories.db.manifest import load_manifest
+
+
+# ID: 809aad1e-67dd-41cc-b280-71275c66493c
+def test_load_manifest():
+    fake_assets = MagicMock()
+    fake_assets.root = "/fake/root"
+    fake_manifest = MagicMock()
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.manifest.resolve_migration_assets",
+            return_value=fake_assets,
+        ) as mock_resolve,
+        patch(
+            "shared.infrastructure.repositories.db.manifest.load_policy",
+            return_value="policy-yaml",
+        ) as mock_load_policy,
+        patch(
+            "shared.infrastructure.repositories.db.manifest.parse_manifest",
+            return_value=fake_manifest,
+        ) as mock_parse,
+        patch(
+            "shared.infrastructure.repositories.db.manifest.verify_manifest_matches_disk"
+        ) as mock_verify,
+    ):
+        result = load_manifest()
+
+    assert result is fake_manifest
+    mock_resolve.assert_called_once_with()
+    mock_load_policy.assert_called_once_with(fake_assets)
+    mock_parse.assert_called_once_with("policy-yaml")
+    mock_verify.assert_called_once_with(fake_manifest, fake_assets.root)
