@@ -343,3 +343,20 @@ def test_ContextConfig():
     assert cfg.token_estimate_overhead == 300
     assert cfg.cache_ttl_hours == 24
     assert cfg.db_recent_packets_limit == 10
+
+
+from shared.infrastructure.intent.operational_config import HealthConfig
+
+
+# ID: 12208faf-45c7-4f0a-b13d-e1328fca1fd8
+def test_HealthConfig():
+    config = HealthConfig()
+
+    assert config.worker_alive_threshold_sec == 600
+    assert config.worker_warn_threshold_sec == 3600
+    assert config.long_lookback_hours == 24
+    assert config.medium_lookback_minutes == 60
+    assert config.short_lookback_minutes == 30
+    assert config.recent_lookback_minutes == 10
+    assert config.worker_lease_renew_interval_sec == 240
+    assert config.worker_lease_renew_interval_sec < config.worker_alive_threshold_sec
