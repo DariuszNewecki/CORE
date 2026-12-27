@@ -148,3 +148,45 @@ def test_Manifest_sql_path():
 
     assert result == repo_root / Path("migrations") / mig_id
     assert result == Path("/tmp/repo/migrations/0001_init.sql")
+
+
+from shared.infrastructure.repositories.db.manifest import parse_manifest
+
+
+# ID: b5685cbe-7a0e-47f2-bc3d-68528650092e
+def test_parse_manifest():
+    policy = {
+        "migrations": {
+            "directory": "db/migrations",
+            "order": ["001_init.sql", "002_add_table.sql"],
+            "probes": {
+                "001_init.sql": {
+                    "verify": "SELECT 1",
+                    "reconcilable": False,
+                    "transactional": True,
+                }
+            },
+            "baselines": {
+                "v1": {"through": "001_init.sql", "probes": ["SELECT 1"]},
+                "v2": {"through": "002_add_table.sql", "probes": ["SELECT 2"]},
+            },
+        }
+    }
+
+    manifest = parse_manifest(policy)
+
+    assert manifest.directory == Path("db/migrations")
+    assert len(manifest.entries) == 2
+    assert manifest.entries[0].id == "001_init.sql"
+    assert manifest.entries[0].verify == "SELECT 1"
+    assert manifest.entries[0].reconcilable is False
+    assert manifest.entries[0].transactional is True
+    assert manifest.entries[1].id == "002_add_table.sql"
+    assert manifest.entries[1].verify is None
+    assert len(manifest.baselines) == 2
+    assert manifest.baselines[0].tag == "v1"
+    assert manifest.baselines[0].through == "001_init.sql"
+    assert manifest.baselines[0].probes == ("SELECT 1",)
+    assert manifest.baselines[1].tag == "v2"
+    assert manifest.baselines[1].through == "002_add_table.sql"
+    assert manifest.baselines[1].probes == ("SELECT 2",)
