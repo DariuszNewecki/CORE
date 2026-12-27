@@ -613,3 +613,22 @@ def test_GitService_commit_tree(tmp_path):
             "GIT_COMMITTER_EMAIL": "committer@example.com",
         },
     )
+
+
+# ID: df4a44ff-7074-40e1-a07b-3927a1495b82
+def test_update_ref():
+    from shared.infrastructure.git_service import GitService
+
+    with patch.object(GitService, "_run_command", MagicMock()):
+        service = GitService("/tmp/fake-repo")
+        service._run_command.assert_not_called()
+
+        service.update_ref("refs/heads/main", "abc123", "def456")
+        service._run_command.assert_called_once_with(
+            ["update-ref", "refs/heads/main", "abc123", "def456"]
+        )
+
+        service.update_ref("refs/heads/new", "abc123", None)
+        service._run_command.assert_called_with(
+            ["update-ref", "refs/heads/new", "abc123", ""]
+        )
