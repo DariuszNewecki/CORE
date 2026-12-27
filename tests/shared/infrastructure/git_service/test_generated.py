@@ -827,3 +827,19 @@ def test_GitService_get_recent_commits(tmp_path):
         ["log", "-2", "--oneline", "--no-merges"]
     )
     assert result == ["abc123 first commit", "def456 second commit"]
+
+
+# ID: da7a8fef-e18b-495b-8933-b69242915975
+def test_GitService_get_diff_stat(tmp_path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    service = GitService(repo_path)
+    service._run_command = MagicMock(
+        return_value=" file.py | 2 +-\n 1 file changed, 1 insertion(+), 1 deletion(-)"
+    )
+
+    result = service.get_diff_stat(base="main", target="feature")
+
+    service._run_command.assert_called_once_with(["diff", "--stat", "main", "feature"])
+    assert "file.py" in result
