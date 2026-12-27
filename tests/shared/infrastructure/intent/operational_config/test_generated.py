@@ -688,3 +688,39 @@ def test_StrategicAuditorConfig():
     assert config.sample_limit == 100
     assert config.commit_lookback == 15
     assert config.compact_max_chars == 1500
+
+
+from shared.infrastructure.intent.operational_config import MiscConfig
+
+
+# ID: 2b66d73b-15cb-4cb5-852e-b4add1682a41
+def test_MiscConfig():
+    config = MiscConfig()
+
+    assert config.linelength_max_line_chars == 100
+    assert config.enrichment_description_max_chars == 500
+    assert config.enrichment_symbols_batch_limit == 200
+    assert config.conversation_max_content_chars == 2000
+    assert config.code_snippet_context_lines == 20
+    assert config.embedding_search_default_limit == 10
+    assert config.retriever_search_limit == 10
+    assert config.retriever_context_lines == 20
+    assert config.file_navigator_read_max_lines == 200
+    assert config.file_navigator_max_read_bytes == 1_048_576
+    assert config.knowledge_consolidation_max_lines == 10
+    assert config.context_export_http_timeout_sec == 10
+    assert config.metadata_max_comment_length == 120
+    assert config.census_hotspot_limit == 10
+    assert config.clustering_default_n_clusters == 15
+    assert config.legacy_scan_display_limit == 10
+    assert config.limb_status_recent_limit == 15
+    assert config.refusal_inspect_default_limit == 20
+    assert config.refusal_inspect_by_type_limit == 20
+    assert config.capability_tagging_default_llm_confidence == 0.70
+    assert config.knowledge_min_occurrences == 3
+    assert config.knowledge_max_lines == 10
+    assert config.context_aware_test_context_lines == 40
+    assert config.perf_overhead_warning_pct == 50
+    assert config.perf_overhead_error_pct == 100
+    assert config.context_search_display_limit == 20
+    assert config.proposals_display_limit == 20
