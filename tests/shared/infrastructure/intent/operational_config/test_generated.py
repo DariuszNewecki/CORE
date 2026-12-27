@@ -411,3 +411,19 @@ def test_StrategySelectorConfig():
     assert config.large_file_lines == 400
     assert config.small_file_lines == 200
     assert config.strong_split_lines == 450
+
+
+from shared.infrastructure.intent.operational_config import AnalyzersConfig
+
+
+# ID: e7807403-25e1-4d80-8994-f942713de44e
+def test_AnalyzersConfig():
+    cfg = AnalyzersConfig()
+
+    assert cfg.file_complexity_high_threshold == 15
+    assert cfg.class_methods_high_threshold == 10
+    assert cfg.function_body_high_threshold == 25
+    assert cfg.function_body_low_threshold == 10
+    assert cfg.max_file_lines == 400
+    assert cfg.max_function_lines == 50
+    assert cfg.max_module_lines == 400
