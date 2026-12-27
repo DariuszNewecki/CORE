@@ -608,3 +608,20 @@ def test_MemoryConfig():
     assert custom.recency_days == 7
     assert custom.episode_retention_days == 14
     assert custom.reflection_retention_days == 60
+
+
+from shared.infrastructure.intent.operational_config import RepositoriesConfig
+
+
+# ID: c7a9c286-bc68-466e-946b-6c6092e8b3ec
+def test_RepositoriesConfig():
+    config = RepositoriesConfig()
+
+    assert config.decision_trace_default_limit == 10
+    assert config.decision_trace_max_limit == 100
+    assert config.decision_trace_retention_days == 30
+    assert config.refusal_default_limit == 20
+    assert config.refusal_by_type_limit == 50
+    assert config.symbol_definition_default_limit == 500
+    assert config.project_def_max_limit == 500
+    assert config.project_def_default_limit == 100
