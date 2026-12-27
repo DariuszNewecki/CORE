@@ -44,3 +44,36 @@ def test_KnowledgeGraphBuilder_build():
 
     assert result == expected
     mock_canonical.build.assert_called_once_with()
+
+
+from unittest.mock import AsyncMock
+
+from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
+
+
+# ID: 7bff9bd8-7200-4652-a211-8d18bc29be69
+async def test_KnowledgeService():
+    service = KnowledgeService(repo_path=".", workspace=None)
+
+    mock_result = MagicMock()
+    mock_result.mappings.return_value.all.return_value = [
+        {
+            "symbol_path": "pkg.mod.func",
+            "uuid": "123e4567-e89b-12d3-a456-426614174000",
+            "vector_id": 42,
+            "capabilities_array": ["read", "write"],
+        }
+    ]
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=mock_result)
+    service._session = session
+
+    graph = await service.get_graph()
+
+    session.execute.assert_awaited_once()
+    assert "symbols" in graph
+    assert "pkg.mod.func" in graph["symbols"]
+    symbol = graph["symbols"]["pkg.mod.func"]
+    assert symbol["uuid"] == "123e4567-e89b-12d3-a456-426614174000"
+    assert symbol["vector_id"] == "42"
+    assert symbol["capabilities"] == ["read", "write"]
