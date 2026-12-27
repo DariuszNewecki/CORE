@@ -718,3 +718,13 @@ def test_GitService_tracked_changes(tmp_path):
         ["status", "--porcelain", "-z", "--untracked-files=no"]
     )
     assert result == ["src/app.py", "tests/test_app.py", "untracked.txt"]
+
+
+# ID: afaa47d1-d5ba-47c1-ac3c-0526159d692c
+def test_GitService_reset_hard_to_head(tmp_path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock()
+
+    service.reset_hard_to_head()
+
+    service._run_command.assert_called_once_with(["reset", "--hard", "-q", "HEAD"])
