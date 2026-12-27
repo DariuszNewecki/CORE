@@ -130,3 +130,26 @@ def test_load_bridges():
     mock_repo.iter_documents.assert_called_once_with(skip_components={"META"})
     mock_from_dict.assert_called_once_with(bridge_doc)
     assert result == [parsed_bridge]
+
+
+from shared.infrastructure.intent.architecture_bridges import bridges_consuming
+
+
+# ID: f05ba6af-b236-46a7-a89e-d9b0ab75c96a
+def test_bridges_consuming():
+    class _Bridge:
+        def __init__(self, name, consuming_types):
+            self.name = name
+            self.consuming_types = consuming_types
+
+    b1 = _Bridge("bridge_a", ["Order", "Invoice"])
+    b2 = _Bridge("bridge_b", ["Invoice"])
+    b3 = _Bridge("bridge_c", ["Customer"])
+
+    with patch(
+        "shared.infrastructure.intent.architecture_bridges.load_bridges",
+        return_value=[b1, b2, b3],
+    ):
+        result = bridges_consuming("Invoice")
+
+    assert result == [b1, b2]
