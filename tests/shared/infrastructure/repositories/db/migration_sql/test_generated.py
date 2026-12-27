@@ -53,3 +53,17 @@ def test_PreparedMigration():
     assert isinstance(migration.statements, tuple)
     assert migration.stripped_leading_begin is True
     assert migration.stripped_trailing_commit is True
+
+
+from shared.infrastructure.repositories.db.migration_sql import prepare_migration_sql
+
+
+# ID: b77972ee-d669-44b6-bc45-efa7bab79309
+def test_prepare_migration_sql():
+    sql = "BEGIN;\nCREATE TABLE foo (id INT);\nCOMMIT;\n"
+    result = prepare_migration_sql(sql, source="test.sql")
+
+    assert len(result.statements) == 1
+    assert "CREATE TABLE foo" in result.statements[0]
+    assert result.stripped_leading_begin is True
+    assert result.stripped_trailing_commit is True
