@@ -270,3 +270,14 @@ def test_LogMaintenanceConfig():
 
     custom = LogMaintenanceConfig(advance_months=6)
     assert custom.advance_months == 6
+
+
+from shared.infrastructure.intent.operational_config import AuditConfig
+
+
+# ID: 94830a4e-8132-418d-954d-1d5a432ff54a
+def test_AuditConfig():
+    config = AuditConfig()
+
+    assert config.llm_gate_verdict_cache_ttl_days == 30
+    assert config.llm_gate_cache_staleness_threshold_seconds == 3600
