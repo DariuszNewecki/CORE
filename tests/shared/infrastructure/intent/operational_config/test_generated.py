@@ -587,3 +587,24 @@ def test_ValidatorConfig():
 
     assert config.lru_cache_size == 1024
     assert config.lru_cache_size_small == 512
+
+
+from shared.infrastructure.intent.operational_config import MemoryConfig
+
+
+# ID: a88883cc-856c-4b64-b13b-4dfeb690564c
+def test_MemoryConfig():
+    config = MemoryConfig()
+
+    assert config.recency_days == 30
+    assert config.episode_retention_days == 30
+    assert config.reflection_retention_days == 90
+
+    custom = MemoryConfig(
+        recency_days=7,
+        episode_retention_days=14,
+        reflection_retention_days=60,
+    )
+    assert custom.recency_days == 7
+    assert custom.episode_retention_days == 14
+    assert custom.reflection_retention_days == 60
