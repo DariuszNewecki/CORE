@@ -47,3 +47,48 @@ def test_BridgeDeclaration():
     assert decl.attribution_field == "x-correlation-id"
     assert decl.attribution_note == "Propagated via message headers."
     assert decl.authority_adrs == ["ADR-001", "ADR-133"]
+
+
+# ID: c4781baf-a93d-4d9c-8b63-e225d21cfe8d
+def test_BridgeDeclaration_from_dict():
+    raw = {
+        "id": "bridge-001",
+        "title": "Billing to Ledger",
+        "description": "  Syncs billing records into ledger  ",
+        "bridge_class": "consumption",
+        "bridge_layer": "service",
+        "source": {
+            "layer": "domain",
+            "context": "  billing  ",
+            "consuming_types": ["Invoice", "Payment"],
+        },
+        "sink": {
+            "target": "ledger_service",
+            "layer": "infrastructure",
+            "via": "event_bus",
+        },
+        "attribution": {
+            "mechanism": "decorator",
+            "field": "attribution_id",
+            "note": "  attributed via decorator  ",
+        },
+        "authority_adrs": ["ADR-001", "ADR-002"],
+    }
+
+    result = BridgeDeclaration.from_dict(raw)
+
+    assert result.id == "bridge-001"
+    assert result.title == "Billing to Ledger"
+    assert result.description == "Syncs billing records into ledger"
+    assert result.bridge_class == "consumption"
+    assert result.bridge_layer == "service"
+    assert result.source_layer == "domain"
+    assert result.source_context == "billing"
+    assert result.consuming_types == ["Invoice", "Payment"]
+    assert result.sink_target == "ledger_service"
+    assert result.sink_layer == "infrastructure"
+    assert result.sink_via == "event_bus"
+    assert result.attribution_mechanism == "decorator"
+    assert result.attribution_field == "attribution_id"
+    assert result.attribution_note == "attributed via decorator"
+    assert result.authority_adrs == ["ADR-001", "ADR-002"]
