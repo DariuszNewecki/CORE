@@ -123,3 +123,30 @@ def test_law_relpath(tmp_path):
             == ".specs/spec/file.md"
         )
         assert law_relpath(repo_root, other_file) == "src/app.py"
+
+
+from shared.infrastructure.intent.law_roots import law_glob
+
+
+# ID: 50711276-8be4-406b-b57f-d96d14efa2c3
+def test_law_glob(tmp_path):
+    law_dir = tmp_path / ".intent"
+    law_dir.mkdir()
+    target = law_dir / "some_law.md"
+    target.write_text("content")
+    nested_dir = law_dir / "sub"
+    nested_dir.mkdir()
+    nested_target = nested_dir / "nested.md"
+    nested_target.write_text("nested")
+
+    with patch("shared.infrastructure.intent.law_roots.law_path", return_value=law_dir):
+        result = law_glob(tmp_path, ".intent/**/*.md")
+
+    result_paths = {p.resolve() for p in result}
+    assert target.resolve() in result_paths
+    assert nested_target.resolve() in result_paths
+
+    direct = tmp_path / "direct.md"
+    direct.write_text("direct")
+    direct_results = law_glob(tmp_path, "*.md")
+    assert {p.resolve() for p in direct_results} == {direct.resolve()}
