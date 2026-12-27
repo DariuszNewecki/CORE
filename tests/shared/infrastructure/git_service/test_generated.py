@@ -1153,3 +1153,22 @@ def test_GitService_clone_has_no_remote(tmp_path):
 
     assert result is True
     mock_run.assert_called_once_with(["remote"])
+
+
+from shared.infrastructure.git_service import DEMO_RUN_MARKER_FILENAME
+
+
+# ID: ea52ad0f-d128-45c0-a608-669dd2884eee
+def test_GitService_marker_checked_resolve(tmp_path):
+    run_id = "run_abc123"
+    expected_root = tmp_path / "demo"
+    run_dir = expected_root / "runs" / run_id
+    run_dir.mkdir(parents=True)
+
+    marker_file = run_dir / DEMO_RUN_MARKER_FILENAME
+    marker_file.write_text(run_id, encoding="utf-8")
+
+    service = GitService(expected_root)
+    result = service.marker_checked_resolve(run_dir, run_id, expected_root)
+
+    assert result == run_dir.resolve()
