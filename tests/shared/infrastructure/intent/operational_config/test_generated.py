@@ -302,3 +302,27 @@ def test_CoverageConfig():
     assert cfg.batch_remediation_threshold_pct == 75.0
     assert cfg.batch_remediation_partial_success_pct == 50
     assert cfg.single_file_target_pct == 75.0
+
+
+from shared.infrastructure.intent.operational_config import WorkflowGateConfig
+
+
+# ID: bbb62106-429f-4876-9519-dbb57ed2c8ce
+def test_WorkflowGateConfig():
+    config = WorkflowGateConfig()
+
+    assert config.linter_timeout_sec == 30.0
+    assert config.quality_timeout_sec == 60.0
+    assert config.ruff_format_timeout_sec == 60.0
+    assert config.import_timeout_sec == 60.0
+
+    custom = WorkflowGateConfig(
+        linter_timeout_sec=5.0,
+        quality_timeout_sec=10.0,
+        ruff_format_timeout_sec=15.0,
+        import_timeout_sec=20.0,
+    )
+    assert custom.linter_timeout_sec == 5.0
+    assert custom.quality_timeout_sec == 10.0
+    assert custom.ruff_format_timeout_sec == 15.0
+    assert custom.import_timeout_sec == 20.0
