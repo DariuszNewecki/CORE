@@ -1073,3 +1073,52 @@ def test_GitService_diff_file_names_for_commit(tmp_path):
     service._run_async.assert_awaited_once_with(
         ["diff", "--name-only", "abc123^", "abc123"]
     )
+
+
+# ID: a1bae016-15a0-449c-8086-ca71a31fb6fc
+def test_sweep_orphan_worktrees(tmp_path):
+    sandbox_parent = tmp_path / "sandboxes"
+    sandbox_parent.mkdir()
+    orphan_path = sandbox_parent / "core-action-sandbox-123"
+
+    porcelain = f"worktree {orphan_path}\nlocked core-sandbox pid=999999999\n\n"
+
+    service = GitService(tmp_path)
+
+    mock_resolver = MagicMock()
+    mock_resolver.return_value.tmp_dir = sandbox_parent
+
+    with (
+        patch("shared.infrastructure.git_service.PathResolver", mock_resolver),
+        patch(
+            "shared.infrastructure.git_service._worktree_entries",
+            return_value=[(str(orphan_path), "core-sandbox pid=999999999")],
+        ) as mock_entries,
+        patch(
+            "shared.infrastructure.git_service._sandbox_owner_gone",
+            return_value=True,
+        ),
+        patch.object(
+            service,
+            "_run_command",
+            return_value=porcelain,
+        ) as mock_run,
+    ):
+        result = service.sweep_orphan_worktrees()
+
+    mock_entries.assert_any_call(porcelain)
+    assert result == 1
+    mock_run.assert_any_call(["worktree", "prune"])
+    for call in mock_run.call_args_list:
+        args = call[0][0]
+        if args[:2] == ["worktree", "remove"]:
+            assert args == [
+                "worktree",
+                "remove",
+                "--force",
+                "--force",
+                str(orphan_path),
+            ]
+            break
+    else:
+        raise AssertionError("expected worktree remove call")
