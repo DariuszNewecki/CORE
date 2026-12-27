@@ -211,3 +211,16 @@ def test_BlackboardConfig():
     assert config.history_entry_types == ("heartbeat", "report")
     assert config.history_keep_prefixes == ("thesis.measures::",)
     assert config.history_batch_max == 20000
+
+
+from shared.infrastructure.intent.operational_config import HealthLogConfig
+
+
+# ID: a038b4de-45f3-4d4a-9998-f95f206dbbe8
+def test_HealthLogConfig():
+    config = HealthLogConfig()
+
+    assert config.stale_threshold_seconds == 3600
+    assert config.convergence_rolling_window == 30
+    assert HealthLogConfig.stale_threshold_seconds == 3600
+    assert HealthLogConfig.convergence_rolling_window == 30
