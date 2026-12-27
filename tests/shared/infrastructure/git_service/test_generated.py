@@ -999,3 +999,18 @@ async def test_GitService_has_commit(tmp_path):
 
     assert result is True
     mock_run.assert_awaited_once_with(["cat-file", "-e", "abc123^{commit}"])
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 8cbc8043-1c08-49e4-bce8-91cfa49d07b3
+async def test_GitService_is_commit_on_branch(tmp_path):
+    git_service = GitService(tmp_path)
+    git_service._run_async = AsyncMock(return_value=(0, "  main\n  feature\n", ""))
+
+    result = await git_service.is_commit_on_branch("abc123")
+
+    assert result is True
+    git_service._run_async.assert_awaited_once_with(["branch", "--contains", "abc123"])
