@@ -281,3 +281,24 @@ def test_AuditConfig():
 
     assert config.llm_gate_verdict_cache_ttl_days == 30
     assert config.llm_gate_cache_staleness_threshold_seconds == 3600
+
+
+from shared.infrastructure.intent.operational_config import CoverageConfig
+
+
+# ID: 514510db-ff0c-4ca7-bce9-5740fcb5096a
+def test_CoverageConfig():
+    cfg = CoverageConfig()
+
+    assert cfg.gap_threshold_pct == 75.0
+    assert cfg.warn_pct == 75
+    assert cfg.low_bucket_pct == 50
+    assert cfg.gap_list_limit == 10
+    assert cfg.collect_timeout_sec == 120
+    assert cfg.full_run_timeout_sec == 300
+    assert cfg.quality_min_pct == 75
+    assert cfg.watcher_required_pct == 75.0
+    assert cfg.watcher_rescan_hours == 24
+    assert cfg.batch_remediation_threshold_pct == 75.0
+    assert cfg.batch_remediation_partial_success_pct == 50
+    assert cfg.single_file_target_pct == 75.0
