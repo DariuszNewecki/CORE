@@ -124,3 +124,20 @@ async def test_KnowledgeService_list_capabilities():
 
     assert capabilities == ["alpha", "beta"]
     mock_session.execute.assert_awaited_once()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 6c945fee-083a-45c8-a045-8c1d0cc4c49f
+async def test_KnowledgeService_search_capabilities():
+    service = KnowledgeService(repo_path=".")
+    service.list_capabilities = AsyncMock(
+        return_value=["Read File", "Write File", "Execute Shell", "Search Web"]
+    )
+
+    result = await service.search_capabilities("file", limit=5)
+
+    assert result == ["Read File", "Write File"]
+    service.list_capabilities.assert_awaited_once_with()
