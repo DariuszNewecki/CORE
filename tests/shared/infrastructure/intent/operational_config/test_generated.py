@@ -360,3 +360,27 @@ def test_HealthConfig():
     assert config.recent_lookback_minutes == 10
     assert config.worker_lease_renew_interval_sec == 240
     assert config.worker_lease_renew_interval_sec < config.worker_alive_threshold_sec
+
+
+from shared.infrastructure.intent.operational_config import TestingConfig
+
+
+# ID: fb86d3a2-eca3-44a7-8311-ec20aa9b5e68
+def test_TestingConfig():
+    config = TestingConfig()
+
+    assert config.pytest_collection_timeout_sec == 30
+    assert config.pytest_execution_timeout_sec == 300
+    assert config.sandbox_timeout_sec == 30
+    assert config.executor_timeout_sec == 60
+    assert config.metrics_timeout_sec == 30
+    assert config.simple_gen_timeout_sec == 20.0
+    assert config.context_aware_gen_timeout_sec == 15.0
+    assert config.max_failures == 10
+    assert config.snippet_max_lines == 20
+
+    # Instances can be constructed with independent overrides (frozen dataclass)
+    custom = TestingConfig(max_failures=3, simple_gen_timeout_sec=42.5)
+    assert custom.max_failures == 3
+    assert custom.simple_gen_timeout_sec == 42.5
+    assert TestingConfig.max_failures == 10
