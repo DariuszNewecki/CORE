@@ -15,3 +15,31 @@ def test_FilesystemOperationTaxonomyError():
     assert isinstance(error, Exception)
     assert str(error) == message
     assert error.args == (message,)
+
+
+from shared.infrastructure.intent.filesystem_operations import FsOperationEntry
+
+
+# ID: 7d20605d-b76b-4cd7-920a-11426969270e
+def test_FsOperationEntry():
+    entry = FsOperationEntry(
+        name="read_text",
+        op_class="read",
+        match="pathlib.Path.read_text",
+        namespace="pathlib_path",
+    )
+
+    assert entry.name == "read_text"
+    assert entry.op_class == "read"
+    assert entry.match == "pathlib.Path.read_text"
+    assert entry.namespace == "pathlib_path"
+    assert entry.predicate is None
+
+    watched_entry = FsOperationEntry(
+        name="open",
+        op_class="write",
+        match="builtins.open",
+        namespace="watched",
+        predicate="is_write_mode",
+    )
+    assert watched_entry.predicate == "is_write_mode"
