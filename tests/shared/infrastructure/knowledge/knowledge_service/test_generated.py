@@ -24,3 +24,23 @@ def test_KnowledgeGraphBuilder(tmp_path):
 
     assert result == expected_graph
     fake_builder.build.assert_called_once_with()
+
+
+# ID: cfff0324-1344-4718-b259-b651b5b30288
+def test_KnowledgeGraphBuilder_build():
+    from shared.infrastructure.knowledge.knowledge_service import KnowledgeGraphBuilder
+
+    expected = {"nodes": [{"id": "a"}], "edges": []}
+    mock_canonical = MagicMock()
+    mock_canonical.build.return_value = expected
+
+    with patch(
+        "shared.infrastructure.knowledge_graph_service.KnowledgeGraphBuilder",
+        return_value=mock_canonical,
+    ):
+        builder = KnowledgeGraphBuilder("/tmp/root")
+
+    result = builder.build()
+
+    assert result == expected
+    mock_canonical.build.assert_called_once_with()
