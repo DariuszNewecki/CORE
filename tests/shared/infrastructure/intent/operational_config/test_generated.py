@@ -800,3 +800,17 @@ def test_WorkerProposalConsumerConfig():
 
     custom_config = WorkerProposalConsumerConfig(claim_limit=10)
     assert custom_config.claim_limit == 10
+
+
+# ID: 07ad4b99-3e63-4960-9f5c-10dccb14a3b7
+def test_WorkerViolationExecutorConfig():
+    from shared.infrastructure.intent.operational_config import (
+        WorkerViolationExecutorConfig,
+    )
+
+    config = WorkerViolationExecutorConfig()
+
+    assert config.claim_limit == 50
+
+    custom = WorkerViolationExecutorConfig(claim_limit=10)
+    assert custom.claim_limit == 10
