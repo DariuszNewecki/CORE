@@ -92,3 +92,30 @@ def test_TargetBinding_to_payload():
         "seed_hash": "0" * 40,
         "displaced": [],
     }
+
+
+from shared.models.target_binding import validate_binding_payload
+
+
+# ID: 47c0a675-b043-4a03-bc3a-6b664f2a6032
+def test_validate_binding_payload():
+    valid_payload = {
+        "subject_path": "src/app.py",
+        "subject_sha": "a" * 40,
+        "subject_tree_hash": "b" * 40,
+        "bound_repo_path": "repo",
+        "bound_sha": "c" * 40,
+        "bound_tree_hash": "d" * 40,
+        "floor_hash": "e" * 64,
+        "overlay_hash": "f" * 64,
+        "seed_hash": "1" * 64,
+        "displaced": [
+            {
+                "path": "vendor/lib.py",
+                "original_sha256": "2" * 64,
+                "installed_floor_sha256": "3" * 64,
+            }
+        ],
+    }
+
+    assert validate_binding_payload(valid_payload) is None
