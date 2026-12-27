@@ -151,3 +151,17 @@ def test_WorkerIntentInspectorConfig():
 
     assert config.alignment_batch == 20
     assert WorkerIntentInspectorConfig.alignment_batch == 20
+
+
+from shared.infrastructure.intent.operational_config import LLMConfig
+
+
+# ID: 4961b060-8dc9-4a19-be8f-89b7e11003e7
+def test_LLMConfig():
+    config = LLMConfig()
+
+    assert config.default_max_tokens == 4096
+    assert config.default_max_length == 4096
+    assert config.http_timeout_sec == 60
+    assert config.request_timeout_sec == 300
+    assert config.provider_timeout_sec == 180
