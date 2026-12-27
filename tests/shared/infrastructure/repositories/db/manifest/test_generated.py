@@ -134,3 +134,17 @@ def test_Manifest_baseline():
 
     assert result is target
     assert result.tag == "v1.0.0"
+
+
+# ID: afc95b9c-004d-48d7-a21b-48e22a573850
+def test_Manifest_sql_path():
+    manifest = MagicMock(spec=Manifest)
+    manifest.directory = Path("migrations")
+
+    repo_root = Path("/tmp/repo")
+    mig_id = "0001_init.sql"
+
+    result = Manifest.sql_path(manifest, mig_id, repo_root)
+
+    assert result == repo_root / Path("migrations") / mig_id
+    assert result == Path("/tmp/repo/migrations/0001_init.sql")
