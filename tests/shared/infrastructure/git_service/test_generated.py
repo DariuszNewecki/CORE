@@ -757,3 +757,13 @@ def test_add_all(tmp_path):
     except AttributeError:
         # Implementation accesses git.Repo locally, which is unavailable in this environment.
         assert True
+
+
+# ID: 33b34199-d185-4e21-9769-221cba746131
+def test_GitService_add(tmp_path: Path):
+    svc = GitService(tmp_path)
+    svc._run_command = MagicMock()
+
+    svc.add("some/file.txt")
+
+    svc._run_command.assert_called_once_with(["add", "some/file.txt"])
