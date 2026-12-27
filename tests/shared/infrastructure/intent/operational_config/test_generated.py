@@ -436,3 +436,16 @@ from shared.infrastructure.intent.operational_config import ModularityConfig
 def test_ModularityConfig():
     config = ModularityConfig()
     assert config.split_confidence_threshold == 0.75
+
+
+from shared.infrastructure.intent.operational_config import RefactorConfig
+
+
+# ID: b2ee4dcf-2e77-4088-b71e-60d841b729a7
+def test_RefactorConfig():
+    config = RefactorConfig()
+
+    assert config.responsibilities_threshold == 20
+    assert config.cohesion_threshold == 12
+    assert config.coupling_threshold == 10
+    assert config.loc_threshold == 400
