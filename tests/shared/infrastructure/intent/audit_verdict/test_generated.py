@@ -54,3 +54,28 @@ def test_load_audit_verdict_policy():
     mock_load_floor.assert_called_once_with()
     mock_apply_floor.assert_called_once_with(config, floor)
     assert result == expected
+
+
+from shared.infrastructure.intent.audit_verdict import law_drift_degrades
+
+
+# ID: 9f0730c3-a96b-415e-bc13-9a038bc6a10d
+def test_law_drift_degrades():
+    policy = {"degraded_on": ["law_drift"]}
+
+    # drift relationship and unknown relationship both degrade
+    assert law_drift_degrades(policy, "DRIFT") is True
+    assert law_drift_degrades(policy, "UNKNOWN") is True
+    assert law_drift_degrades(policy, None) is True
+
+    # a matching law of record does not degrade
+    assert law_drift_degrades(policy, "MATCH") is False
+
+    # policy without law_drift in degraded_on never degrades
+    assert law_drift_degrades({"degraded_on": ["other"]}, "DRIFT") is False
+
+    # error sentinel forces DEGRADED already, so drift does not additionally degrade
+    assert (
+        law_drift_degrades({"_error": "boom", "degraded_on": ["law_drift"]}, "DRIFT")
+        is False
+    )
