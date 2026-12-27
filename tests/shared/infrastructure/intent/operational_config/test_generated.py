@@ -503,3 +503,27 @@ def test_ParsingConfig():
     assert cfg.score_test_class == 1000
     assert cfg.score_import == 100
     assert cfg.score_pytest == 500
+
+
+from shared.infrastructure.intent.operational_config import ExecutionConfig
+
+
+# ID: de224069-2390-4005-b278-13a04311b743
+def test_ExecutionConfig():
+    cfg = ExecutionConfig()
+
+    assert cfg.task_timeout_sec == 300
+    assert cfg.workflow_timeout_minutes == 30
+    assert cfg.orchestrator_max_steps == 10
+    assert cfg.orchestrator_adaptive_confidence == 0.3
+
+    custom = ExecutionConfig(
+        task_timeout_sec=600,
+        workflow_timeout_minutes=60,
+        orchestrator_max_steps=20,
+        orchestrator_adaptive_confidence=0.5,
+    )
+    assert custom.task_timeout_sec == 600
+    assert custom.workflow_timeout_minutes == 60
+    assert custom.orchestrator_max_steps == 20
+    assert custom.orchestrator_adaptive_confidence == 0.5
