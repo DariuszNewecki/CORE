@@ -1014,3 +1014,29 @@ async def test_GitService_is_commit_on_branch(tmp_path):
 
     assert result is True
     git_service._run_async.assert_awaited_once_with(["branch", "--contains", "abc123"])
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 123527bc-f226-432c-b378-9c63ee6938b6
+async def test_GitService_get_commit_meta(tmp_path):
+    service = GitService(tmp_path)
+
+    mock_run = AsyncMock(
+        return_value=(
+            0,
+            "Initial commit\nalice@example.com\n2024-01-02T03:04:05+00:00\n",
+            "",
+        )
+    )
+    with patch.object(service, "_run_async", mock_run):
+        result = await service.get_commit_meta("abc123")
+
+    assert result == {
+        "commit_subject": "Initial commit",
+        "commit_author": "alice@example.com",
+        "commit_date": "2024-01-02T03:04:05+00:00",
+    }
+    mock_run.assert_awaited_once_with(["show", "-s", "--format=%s%n%an%n%cI", "abc123"])
