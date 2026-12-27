@@ -86,3 +86,18 @@ def test_Manifest():
 
     repo_root = Path("/repo")
     assert manifest.sql_path("001_init", repo_root) == Path("/repo/migrations/001_init")
+
+
+# ID: ee6f5866-0ed0-4a66-aeef-9e497d77bbec
+def test_Manifest_order():
+    e1 = MagicMock()
+    e1.id = "entry-1"
+    e2 = MagicMock()
+    e2.id = "entry-2"
+
+    manifest = Manifest.__new__(Manifest)
+    object.__setattr__(manifest, "entries", [e1, e2])
+
+    result = manifest.order
+
+    assert result == ("entry-1", "entry-2")
