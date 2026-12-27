@@ -728,3 +728,18 @@ def test_GitService_reset_hard_to_head(tmp_path):
     service.reset_hard_to_head()
 
     service._run_command.assert_called_once_with(["reset", "--hard", "-q", "HEAD"])
+
+
+# ID: 69c9aeac-4604-4d58-8508-add3e10e5999
+def test_GitService_changed_paths(tmp_path):
+    svc = GitService(tmp_path)
+    svc._run_raw = MagicMock(
+        return_value=" M src/a.py\0?? src/new.py\0R  src/old.py\0src/renamed_to.py\0"
+    )
+
+    result = svc.changed_paths("src")
+
+    assert result == ["src/a.py", "src/new.py", "src/old.py"]
+    svc._run_raw.assert_called_once_with(
+        ["status", "--porcelain", "-z", "--untracked-files=all", "--", "src"]
+    )
