@@ -61,3 +61,34 @@ def test_TargetBinding():
             }
         ],
     }
+
+
+# ID: 880493b0-499a-48cb-affc-2058affc5146
+def test_TargetBinding_to_payload():
+    binding = TargetBinding(
+        subject_path="src/app.py",
+        subject_sha="a" * 40,
+        subject_tree_hash="b" * 40,
+        bound_repo_path="/repo",
+        bound_sha="c" * 40,
+        bound_tree_hash="d" * 40,
+        floor_hash="e" * 40,
+        overlay_hash="f" * 40,
+        seed_hash="0" * 40,
+        displaced=[],
+    )
+
+    payload = binding.to_payload()
+
+    assert payload == {
+        "subject_path": "src/app.py",
+        "subject_sha": "a" * 40,
+        "subject_tree_hash": "b" * 40,
+        "bound_repo_path": "/repo",
+        "bound_sha": "c" * 40,
+        "bound_tree_hash": "d" * 40,
+        "floor_hash": "e" * 40,
+        "overlay_hash": "f" * 40,
+        "seed_hash": "0" * 40,
+        "displaced": [],
+    }
