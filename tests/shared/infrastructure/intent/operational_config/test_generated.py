@@ -650,3 +650,16 @@ def test_VectorsConfig():
     assert config.scan_limit == 10000
     assert config.report_preview_count == 10
     assert config.policy_vectorizer_batch_size == 10
+
+
+from shared.infrastructure.intent.operational_config import SyncConfig
+
+
+# ID: cbfb81e8-4dec-4515-a35d-fe1752b46a10
+def test_SyncConfig():
+    config = SyncConfig()
+
+    assert config.artifact_embed_batch_size == 10
+    assert config.policy_index_batch_size == 10
+    assert config.pattern_index_batch_size == 10
+    assert config.specs_index_batch_size == 10
