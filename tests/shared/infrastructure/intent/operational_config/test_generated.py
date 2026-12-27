@@ -326,3 +326,20 @@ def test_WorkflowGateConfig():
     assert custom.quality_timeout_sec == 10.0
     assert custom.ruff_format_timeout_sec == 15.0
     assert custom.import_timeout_sec == 20.0
+
+
+from shared.infrastructure.intent.operational_config import ContextConfig
+
+
+# ID: eaa64e32-36fc-4332-8c72-15fd8ab5ff7f
+def test_ContextConfig():
+    cfg = ContextConfig()
+    assert cfg.score_target_file == 100
+    assert cfg.score_target_path == 80
+    assert cfg.score_target_symbol == 120
+    assert cfg.score_has_content == 30
+    assert cfg.vector_top_k == 10
+    assert cfg.db_provider_max_items == 100
+    assert cfg.token_estimate_overhead == 300
+    assert cfg.cache_ttl_hours == 24
+    assert cfg.db_recent_packets_limit == 10
