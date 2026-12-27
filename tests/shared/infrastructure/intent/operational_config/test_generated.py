@@ -384,3 +384,30 @@ def test_TestingConfig():
     assert custom.max_failures == 3
     assert custom.simple_gen_timeout_sec == 42.5
     assert TestingConfig.max_failures == 10
+
+
+from shared.infrastructure.intent.operational_config import StrategySelectorConfig
+
+
+# ID: e23e6a8e-5769-4a87-8d5d-be67564e8dd9
+def test_StrategySelectorConfig():
+    config = StrategySelectorConfig()
+
+    assert config.min_recommended_score == 15
+    assert config.score_role_preferred == 25
+    assert config.score_role_discouraged == 25
+    assert config.score_generalized_match == 16
+    assert config.score_rule_preferred == 12
+    assert config.score_rule_discouraged == 12
+    assert config.score_size_bonus == 10
+    assert config.score_size_penalty == 10
+    assert config.score_strong_split == 14
+    assert config.score_cluster_count_bonus == 8
+    assert config.score_cluster_count_penalty == 8
+    assert config.score_constraint_role_bonus == 9
+    assert config.score_constraint_role_penalty == 8
+    assert config.score_conservatism_bias_bonus == 8
+    assert config.score_conservatism_structural_bonus == 5
+    assert config.large_file_lines == 400
+    assert config.small_file_lines == 200
+    assert config.strong_split_lines == 450
