@@ -885,3 +885,15 @@ def test_WorkerTestRemediatorConfig():
 
     assert config.scan_limit == 200
     assert WorkerTestRemediatorConfig.scan_limit == 200
+
+
+from shared.infrastructure.intent.operational_config import WorkerTestRunnerSensorConfig
+
+
+# ID: af3fd8ec-3a8a-4911-a71b-5939d66561ce
+def test_WorkerTestRunnerSensorConfig():
+    config = WorkerTestRunnerSensorConfig()
+    assert config.scan_limit == 50
+
+    custom = WorkerTestRunnerSensorConfig(scan_limit=10)
+    assert custom.scan_limit == 10
