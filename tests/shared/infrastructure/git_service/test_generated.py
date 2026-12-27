@@ -767,3 +767,14 @@ def test_GitService_add(tmp_path: Path):
     svc.add("some/file.txt")
 
     svc._run_command.assert_called_once_with(["add", "some/file.txt"])
+
+
+# ID: fa62b905-1c70-4a6c-82af-9032beb123bb
+def test_GitService_commit():
+    service = GitService(".")
+    with patch.object(GitService, "_run_command") as mock_run:
+        service.commit("test commit message")
+
+        assert mock_run.call_count == 2
+        mock_run.assert_any_call(["add", "-A"])
+        mock_run.assert_any_call(["commit", "-m", "test commit message"])
