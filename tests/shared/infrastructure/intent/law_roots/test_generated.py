@@ -72,3 +72,18 @@ def test_law_path():
     assert intent_result == repo_root / ".intent" / "architecture" / "ADR-133.md"
     assert specs_result == repo_root / ".specs" / "features" / "widget.md"
     assert other_result == repo_root / "README.md"
+
+
+from shared.infrastructure.intent.law_roots import configured_repo_root
+
+
+# ID: 88803691-6c73-486e-93ee-76f477514e2f
+def test_configured_repo_root():
+    discovered = Path("/tmp/discovered-law-root")
+    with patch(
+        "shared.config.discover_law_root", return_value=discovered
+    ) as mock_discover:
+        result = configured_repo_root()
+
+    mock_discover.assert_called_once_with()
+    assert result == discovered
