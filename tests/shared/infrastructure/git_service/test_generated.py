@@ -1172,3 +1172,21 @@ def test_GitService_marker_checked_resolve(tmp_path):
     result = service.marker_checked_resolve(run_dir, run_id, expected_root)
 
     assert result == run_dir.resolve()
+
+
+# ID: 2b6c3522-0df7-400d-aabd-d8106c4d0ff6
+def test_GitService_marker_checked_remove():
+    expected_root = Path("/tmp/runs").resolve()
+    target = expected_root / "run-123"
+    resolved = expected_root / "run-123" / "nested"
+
+    with (
+        patch.object(
+            GitService, "marker_checked_resolve", return_value=resolved
+        ) as mock_resolve,
+        patch("shared.infrastructure.git_service.shutil.rmtree") as mock_rmtree,
+    ):
+        GitService.marker_checked_remove(target, "run-123", expected_root)
+
+    mock_resolve.assert_called_once_with(target, "run-123", expected_root)
+    mock_rmtree.assert_called_once_with(resolved)
