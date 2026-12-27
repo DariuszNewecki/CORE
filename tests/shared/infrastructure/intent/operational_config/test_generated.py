@@ -850,3 +850,27 @@ def test_WorkerShopConfig():
     assert custom.glide_off_multiplier == 0.25
     assert custom.fallback_threshold_sec == 120
     assert custom.findings_scan_limit == 50
+
+
+from shared.infrastructure.intent.operational_config import (
+    WorkerProposalPipelineShopConfig,
+)
+
+
+# ID: 73344b33-6a90-412c-b889-9d59ac0799bb
+def test_WorkerProposalPipelineShopConfig():
+    config = WorkerProposalPipelineShopConfig()
+
+    assert config.stuck_approved_sla_sec == 1800
+    assert config.stuck_executing_sla_sec == 900
+    assert config.stuck_finalizing_sla_sec == 300
+    assert config.stuck_undeferred_sla_sec == 120
+    assert config.stuck_deferred_terminal_sla_sec == 120
+    assert config.repeated_failure_threshold == 3
+    assert config.repeated_failure_lookback_sec == 86400
+    assert config.findings_scan_limit == 200
+    assert config.finalizing_redrive_cap_n == 3
+
+    custom = WorkerProposalPipelineShopConfig(finalizing_redrive_cap_n=5)
+    assert custom.finalizing_redrive_cap_n == 5
+    assert custom.stuck_approved_sla_sec == 1800
