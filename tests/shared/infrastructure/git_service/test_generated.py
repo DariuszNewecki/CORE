@@ -867,3 +867,28 @@ def test_GitService_get_changed_files_log():
 
     mock_run.assert_called_once_with(["log", "--name-only", "--pretty=format:", "-5"])
     assert result == ["src/app.py", "src/utils/helpers.py", "tests/test_app.py"]
+
+
+from datetime import date
+
+
+# ID: 92f78373-28cf-49f8-9775-a5691c6eb5b7
+def test_GitService_first_seen_date(tmp_path: Path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(
+        return_value="2026-05-29T12:00:00+00:00\n2026-03-13T09:30:00+00:00\n"
+    )
+
+    result = service.first_seen_date("workers/audit_sensor_cli.yaml")
+
+    assert result == date(2026, 3, 13)
+    service._run_command.assert_called_once_with(
+        [
+            "log",
+            "--follow",
+            "--diff-filter=A",
+            "--format=%aI",
+            "--",
+            "workers/audit_sensor_cli.yaml",
+        ]
+    )
