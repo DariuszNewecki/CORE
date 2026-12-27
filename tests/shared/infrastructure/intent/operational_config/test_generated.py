@@ -638,3 +638,15 @@ def test_GitConfig():
     assert config.changed_files_log_n == 20
     assert config.autonomous_author_name == "CORE daemon"
     assert config.autonomous_author_email == "core-daemon@core.invalid"
+
+
+from shared.infrastructure.intent.operational_config import VectorsConfig
+
+
+# ID: 089089e3-fcf4-444f-8f16-69d4e35af656
+def test_VectorsConfig():
+    config = VectorsConfig()
+    assert config.index_batch_size == 10
+    assert config.scan_limit == 10000
+    assert config.report_preview_count == 10
+    assert config.policy_vectorizer_batch_size == 10
