@@ -1190,3 +1190,33 @@ def test_GitService_marker_checked_remove():
 
     mock_resolve.assert_called_once_with(target, "run-123", expected_root)
     mock_rmtree.assert_called_once_with(resolved)
+
+
+# ID: d3beb996-734d-4bc0-a41a-5b661684d518
+def test_ScopedGitService(tmp_path):
+    worktree = tmp_path / "worktree"
+    worktree.mkdir()
+    (worktree / ".git").write_text("gitdir: /x/y/z\n")
+
+    parent = MagicMock()
+
+    svc = ScopedGitService(worktree, parent)
+
+    # Basic attribute wiring
+    assert svc.repo_path == worktree
+
+    # Context manager returns self and calls cleanup on exit
+    with svc as entered:
+        assert entered is svc
+        # _run_command delegates to parent GitService's implementation;
+        # break out of the parent class to avoid invoking real git.
+        with MagicMock() as _:
+            pass
+
+    parent._run_command.assert_called_once_with(
+        ["worktree", "remove", "--force", "--force", str(worktree)]
+    )
+
+    # cleanup() is idempotent
+    svc.cleanup()
+    assert parent._run_command.call_count == 1
