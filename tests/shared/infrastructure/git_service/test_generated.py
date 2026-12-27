@@ -1122,3 +1122,23 @@ def test_sweep_orphan_worktrees(tmp_path):
             break
     else:
         raise AssertionError("expected worktree remove call")
+
+
+# ID: d3f555d8-9323-431a-b7a1-3742b10922fc
+def test_GitService_create_disposable_clone(tmp_path):
+    source_repo = tmp_path / "source"
+    source_repo.mkdir()
+    dest = tmp_path / "clone"
+
+    service = GitService(source_repo)
+
+    with patch.object(GitService, "_run_command", return_value="") as mock_run:
+        clone = service.create_disposable_clone("abcdef1234567890", dest)
+
+    assert isinstance(clone, GitService)
+    assert clone.repo_path == dest.resolve()
+
+    calls = [call.args[0] for call in mock_run.call_args_list]
+    assert ["clone", "--no-hardlinks", str(source_repo.resolve()), str(dest)] in calls
+    assert ["checkout", "--detach", "abcdef1234567890"] in calls
+    assert ["remote", "remove", "origin"] in calls
