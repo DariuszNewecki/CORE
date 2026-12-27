@@ -703,3 +703,18 @@ def test_GitService_push_ref():
     assert env["GIT_TERMINAL_PROMPT"] == "0"
     assert env["GIT_CONFIG_KEY_0"] == "http.extraHeader"
     assert env["GIT_CONFIG_VALUE_0"].startswith("Authorization: Basic ")
+
+
+# ID: 8a8371de-84a5-43cb-a3b4-65188470918e
+def test_GitService_tracked_changes(tmp_path):
+    service = GitService(tmp_path)
+    service._run_raw = MagicMock(
+        return_value=" M src/app.py\0A  tests/test_app.py\0?? untracked.txt\0"
+    )
+
+    result = service.tracked_changes()
+
+    service._run_raw.assert_called_once_with(
+        ["status", "--porcelain", "-z", "--untracked-files=no"]
+    )
+    assert result == ["src/app.py", "tests/test_app.py", "untracked.txt"]
