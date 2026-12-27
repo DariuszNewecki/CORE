@@ -916,3 +916,26 @@ def test_GitService_adr_refs_in_history(tmp_path):
     mock_run.assert_called_once()
     # Most cited first: ADR-168 (3), then ties broken alphabetically: ADR-007, ADR-012
     assert result == ["ADR-168", "ADR-007", "ADR-012"]
+
+
+from datetime import datetime, timedelta
+
+
+# ID: 7627c04b-68db-4099-be08-b97e356f046a
+def test_GitService_changed_since():
+    svc = GitService(repo_path=".")
+    since = datetime(2024, 1, 1, 12, 0, 0)
+
+    with patch.object(svc, "_run_command") as mock_run:
+        mock_run.side_effect = [
+            datetime(2024, 1, 2, 12, 0, 0).isoformat(),
+            "",
+        ]
+        assert svc.changed_since("docs/a.md", since) is True
+
+    with patch.object(svc, "_run_command") as mock_run:
+        mock_run.side_effect = [
+            (since - timedelta(days=1)).isoformat(),
+            "",
+        ]
+        assert svc.changed_since("docs/a.md", since) is False
