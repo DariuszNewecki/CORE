@@ -49,3 +49,36 @@ def test_KnowledgeGraphBuilder_shadow_mode(tmp_path: Path) -> None:
     assert graph["metadata"]["mode"] == "SHADOW"
     assert graph["metadata"]["symbol_count"] == len(graph["symbols"])
     assert "src/sample.py::greet" in graph["symbols"]
+
+
+# ID: b3b765f2-ddb3-4966-9b9a-2635f8fa7dd7
+def test_KnowledgeGraphBuilder_build(tmp_path: Path) -> None:
+    src_dir = tmp_path / "src"
+    src_dir.mkdir(parents=True)
+    sample_file = src_dir / "sample.py"
+    sample_file.write_text("def foo():\n    return 1\n")
+
+    with (
+        patch.object(KnowledgeGraphBuilder, "_load_domain_map", return_value={}),
+        patch.object(
+            KnowledgeGraphBuilder, "_load_entry_point_patterns", return_value=[]
+        ),
+        patch.object(
+            KnowledgeGraphBuilder,
+            "_scan_file_v2",
+            MagicMock(side_effect=lambda rel_path: None),
+        ) as mock_scan,
+    ):
+        builder = KnowledgeGraphBuilder(tmp_path)
+        builder.symbols = {"existing": {"name": "existing"}}
+        mock_scan.reset_mock()
+
+        result = builder.build()
+
+    assert mock_scan.call_count == 1
+    assert mock_scan.call_args[0][0] == "src/sample.py"
+    assert result["metadata"]["repo_root"] == str(tmp_path.resolve())
+    assert result["metadata"]["symbol_count"] == 0
+    assert result["metadata"]["mode"] == "STANDARD"
+    assert result["symbols"] == {}
+    assert "generated_at" in result["metadata"]
