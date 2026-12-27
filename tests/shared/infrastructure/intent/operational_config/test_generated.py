@@ -874,3 +874,14 @@ def test_WorkerProposalPipelineShopConfig():
     custom = WorkerProposalPipelineShopConfig(finalizing_redrive_cap_n=5)
     assert custom.finalizing_redrive_cap_n == 5
     assert custom.stuck_approved_sla_sec == 1800
+
+
+from shared.infrastructure.intent.operational_config import WorkerTestRemediatorConfig
+
+
+# ID: 0aa7dcb4-fc15-48f0-9e90-c122d6b83ccf
+def test_WorkerTestRemediatorConfig():
+    config = WorkerTestRemediatorConfig()
+
+    assert config.scan_limit == 200
+    assert WorkerTestRemediatorConfig.scan_limit == 200
