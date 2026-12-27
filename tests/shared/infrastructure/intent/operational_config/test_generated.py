@@ -527,3 +527,31 @@ def test_ExecutionConfig():
     assert custom.workflow_timeout_minutes == 60
     assert custom.orchestrator_max_steps == 20
     assert custom.orchestrator_adaptive_confidence == 0.5
+
+
+from shared.infrastructure.intent.operational_config import ValidationStrategyConfig
+
+
+# ID: 1246709d-e1ee-4e68-8d58-45ba1bfdf8c2
+def test_ValidationStrategyConfig():
+    config = ValidationStrategyConfig()
+
+    assert config.minimal_threshold == 0.7
+    assert config.standard_threshold == 0.8
+    assert config.comprehensive_threshold == 0.9
+    assert config.critical_path_threshold == 0.95
+    assert config.default_threshold == 0.8
+
+    custom = ValidationStrategyConfig(
+        minimal_threshold=0.6,
+        standard_threshold=0.75,
+        comprehensive_threshold=0.85,
+        critical_path_threshold=0.98,
+        default_threshold=0.75,
+    )
+
+    assert custom.minimal_threshold == 0.6
+    assert custom.standard_threshold == 0.75
+    assert custom.comprehensive_threshold == 0.85
+    assert custom.critical_path_threshold == 0.98
+    assert custom.default_threshold == 0.75
