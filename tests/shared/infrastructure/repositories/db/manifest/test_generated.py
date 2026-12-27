@@ -50,3 +50,39 @@ def test_Baseline():
     assert baseline.through == "0010_add_index"
     assert baseline.probes == ("0001_init", "0005_seed")
     assert isinstance(baseline.probes, tuple)
+
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+from shared.infrastructure.repositories.db.manifest import Manifest
+
+
+# ID: 33a7b8ba-42ba-4f6d-a144-5930147551ce
+def test_Manifest():
+    entry1 = MagicMock()
+    entry1.id = "001_init"
+    entry2 = MagicMock()
+    entry2.id = "002_users"
+    entry3 = MagicMock()
+    entry3.id = "003_orders"
+
+    baseline = MagicMock()
+    baseline.tag = "v1.0"
+
+    manifest = Manifest(
+        directory=Path("migrations"),
+        entries=(entry1, entry2, entry3),
+        baselines=(baseline,),
+    )
+
+    assert manifest.order == ("001_init", "002_users", "003_orders")
+
+    assert manifest.entry("002_users") is entry2
+    assert manifest.baseline("v1.0") is baseline
+
+    through = manifest.entries_through("002_users")
+    assert through == (entry1, entry2)
+
+    repo_root = Path("/repo")
+    assert manifest.sql_path("001_init", repo_root) == Path("/repo/migrations/001_init")
