@@ -797,3 +797,18 @@ def test_GitService_restore_paths():
 
     assert result == []
     assert service._run_command.call_count == 4
+
+
+# ID: b1bf1c62-6905-43a1-8dab-0975c0ccfecb
+def test_GitService_commit_paths(tmp_path):
+    svc = GitService(tmp_path)
+    svc._get_staged_paths = MagicMock(return_value=set())
+    svc._run_command = MagicMock(return_value="")
+
+    svc.commit_paths(["a.txt", "b.txt"], "test message")
+
+    assert svc._run_command.call_count == 2
+    svc._run_command.assert_any_call(["add", "--", "a.txt", "b.txt"])
+    svc._run_command.assert_any_call(
+        ["commit", "-m", "test message", "--", "a.txt", "b.txt"]
+    )
