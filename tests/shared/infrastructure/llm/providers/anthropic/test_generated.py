@@ -118,3 +118,13 @@ def test_AnthropicProvider_chat_completion():
     mock_client.post.assert_awaited_once()
     mock_response.raise_for_status.assert_called_once()
     assert usage_sink == {"prompt_tokens": 12, "completion_tokens": 7}
+
+
+import pytest
+
+
+# ID: c6251041-f162-4c6c-94d5-54f271998150
+async def test_get_embedding() -> None:
+    provider = object.__new__(AnthropicProvider)
+    with pytest.raises(NotImplementedError, match="does not support embeddings"):
+        await AnthropicProvider.get_embedding(provider, "hello world")
