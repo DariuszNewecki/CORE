@@ -239,3 +239,13 @@ def test_DaemonConfig():
     assert cfg1.startup_jitter_cap_sec == 30
     assert cfg1.systemctl_timeout_sec == 30.0
     assert cfg1.stale_code_escalation_minutes == 30
+
+
+from shared.infrastructure.intent.operational_config import ProposalsConfig
+
+
+# ID: 416adef8-aa7d-4090-8b75-089d2f2dda50
+def test_ProposalsConfig():
+    config = ProposalsConfig()
+    assert config.list_limit == 100
+    assert config.pending_limit == 50
