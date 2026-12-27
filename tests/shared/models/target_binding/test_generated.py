@@ -14,3 +14,50 @@ def test_DisplacedFile():
     assert displaced.path == "src/floor_file.py"
     assert displaced.original_sha256 == "a" * 64
     assert displaced.installed_floor_sha256 == "b" * 64
+
+
+from unittest.mock import MagicMock
+
+from shared.models.target_binding import TargetBinding
+
+
+# ID: 7333d24b-eaa9-4d32-8802-83f8aeaded20
+def test_TargetBinding():
+    displaced = MagicMock(spec=["path", "original_sha256", "installed_floor_sha256"])
+    displaced.path = "some/path.py"
+    displaced.original_sha256 = "aaa111"
+    displaced.installed_floor_sha256 = "bbb222"
+
+    binding = TargetBinding(
+        subject_path="src/app.py",
+        subject_sha="subjectsha123",
+        subject_tree_hash="subjecttree456",
+        bound_repo_path="repo/root",
+        bound_sha="boundsha789",
+        bound_tree_hash="boundtree012",
+        floor_hash="floorhash345",
+        overlay_hash="overlayhash678",
+        displaced=(displaced,),
+        seed_hash="seedhash901",
+    )
+
+    payload = binding.to_payload()
+
+    assert payload == {
+        "subject_path": "src/app.py",
+        "subject_sha": "subjectsha123",
+        "subject_tree_hash": "subjecttree456",
+        "bound_repo_path": "repo/root",
+        "bound_sha": "boundsha789",
+        "bound_tree_hash": "boundtree012",
+        "floor_hash": "floorhash345",
+        "overlay_hash": "overlayhash678",
+        "seed_hash": "seedhash901",
+        "displaced": [
+            {
+                "path": "some/path.py",
+                "original_sha256": "aaa111",
+                "installed_floor_sha256": "bbb222",
+            }
+        ],
+    }
