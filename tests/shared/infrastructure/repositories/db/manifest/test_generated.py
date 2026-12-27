@@ -115,3 +115,22 @@ def test_Manifest_entry():
     result = Manifest.entry(manifest, "mig_002")
 
     assert result is entry_two
+
+
+from types import SimpleNamespace
+
+
+# ID: 6ba2b30d-63a0-471b-b152-21a7cc8b45a9
+def test_Manifest_baseline():
+    class _FakeManifest(Manifest):
+        def __init__(self, baselines):
+            object.__setattr__(self, "baselines", baselines)
+
+    target = SimpleNamespace(tag="v1.0.0")
+    other = SimpleNamespace(tag="v2.0.0")
+    manifest = _FakeManifest([other, target])
+
+    result = Manifest.baseline(manifest, "v1.0.0")
+
+    assert result is target
+    assert result.tag == "v1.0.0"
