@@ -555,3 +555,15 @@ def test_ValidationStrategyConfig():
     assert custom.comprehensive_threshold == 0.85
     assert custom.critical_path_threshold == 0.98
     assert custom.default_threshold == 0.75
+
+
+from shared.infrastructure.intent.operational_config import ActionConfig
+
+
+# ID: 38758bd7-2acd-42a1-82d0-2530e5c93082
+def test_ActionConfig():
+    config = ActionConfig()
+    assert config.max_data_size_bytes == 5_242_880
+
+    custom = ActionConfig(max_data_size_bytes=1024)
+    assert custom.max_data_size_bytes == 1024
