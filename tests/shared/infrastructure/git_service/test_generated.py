@@ -1040,3 +1040,21 @@ async def test_GitService_get_commit_meta(tmp_path):
         "commit_date": "2024-01-02T03:04:05+00:00",
     }
     mock_run.assert_awaited_once_with(["show", "-s", "--format=%s%n%an%n%cI", "abc123"])
+
+
+# ID: cf475e3d-0deb-477a-8fd2-e2008bbdf751
+def test_git_service_diff_file_names(tmp_path) -> None:
+    import asyncio
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir()
+
+    service = GitService(str(repo_dir))
+    service._run_async = AsyncMock(return_value=(0, "src/a.py\nsrc/b.py\n\n", ""))
+
+    result = asyncio.run(service.diff_file_names("abc123", "def456"))
+
+    assert result == ["src/a.py", "src/b.py"]
+    service._run_async.assert_awaited_once_with(
+        ["diff", "--name-only", "abc123", "def456"]
+    )
