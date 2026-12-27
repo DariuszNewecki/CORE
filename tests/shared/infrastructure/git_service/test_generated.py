@@ -1142,3 +1142,14 @@ def test_GitService_create_disposable_clone(tmp_path):
     assert ["clone", "--no-hardlinks", str(source_repo.resolve()), str(dest)] in calls
     assert ["checkout", "--detach", "abcdef1234567890"] in calls
     assert ["remote", "remove", "origin"] in calls
+
+
+# ID: 5ec1c387-c5dc-472a-8df2-1c1feb4f23f1
+def test_GitService_clone_has_no_remote(tmp_path):
+    service = GitService(tmp_path)
+
+    with patch.object(GitService, "_run_command", return_value="\n") as mock_run:
+        result = service.clone_has_no_remote()
+
+    assert result is True
+    mock_run.assert_called_once_with(["remote"])
