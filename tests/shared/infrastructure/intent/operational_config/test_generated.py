@@ -787,3 +787,16 @@ def test_WorkerCapabilityTaggerConfig():
 
     custom = WorkerCapabilityTaggerConfig(batch_size=50)
     assert custom.batch_size == 50
+
+
+from shared.infrastructure.intent.operational_config import WorkerProposalConsumerConfig
+
+
+# ID: 7179259d-16ae-4ada-8c09-13c46b5ffd5c
+def test_WorkerProposalConsumerConfig():
+    config = WorkerProposalConsumerConfig()
+    assert config.claim_limit == 5
+    assert isinstance(config.claim_limit, int)
+
+    custom_config = WorkerProposalConsumerConfig(claim_limit=10)
+    assert custom_config.claim_limit == 10
