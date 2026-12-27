@@ -651,3 +651,16 @@ def test_GitService_merge_tree():
     assert tree == "merged_tree"
     assert paths == ["path1", "path2"]
     mock_run.assert_called_once()
+
+
+# ID: b9bd817b-e2fe-496c-99e7-3fe421defee9
+def test_GitService_diff_names(tmp_path):
+    svc = GitService(tmp_path)
+    with patch.object(
+        svc, "_run_raw", return_value="a.py\0b.py\0sub/c.py\0"
+    ) as mock_run:
+        result = svc.diff_names("base123", "head456")
+    mock_run.assert_called_once_with(
+        ["diff", "--name-only", "-z", "base123", "head456"]
+    )
+    assert result == ["a.py", "b.py", "sub/c.py"]
