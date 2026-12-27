@@ -48,3 +48,27 @@ def test_specs_root_for(tmp_path):
 
     assert isinstance(result, Path)
     assert result == specs_dir
+
+
+# ID: 0d20043a-8e88-48f1-9f77-69de253603bf
+def test_law_path():
+    from shared.infrastructure.intent.law_roots import law_path
+
+    repo_root = Path("/tmp/repo")
+    with (
+        patch(
+            "shared.infrastructure.intent.law_roots.intent_root_for",
+            return_value=repo_root / ".intent",
+        ),
+        patch(
+            "shared.infrastructure.intent.law_roots.specs_root_for",
+            return_value=repo_root / ".specs",
+        ),
+    ):
+        intent_result = law_path(repo_root, Path(".intent/architecture/ADR-133.md"))
+        specs_result = law_path(repo_root, ".specs/features/widget.md")
+        other_result = law_path(repo_root, "README.md")
+
+    assert intent_result == repo_root / ".intent" / "architecture" / "ADR-133.md"
+    assert specs_result == repo_root / ".specs" / "features" / "widget.md"
+    assert other_result == repo_root / "README.md"
