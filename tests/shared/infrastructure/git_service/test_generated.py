@@ -892,3 +892,27 @@ def test_GitService_first_seen_date(tmp_path: Path):
             "workers/audit_sensor_cli.yaml",
         ]
     )
+
+
+# ID: 51bc1c96-560c-472f-a726-5cdbfbcb5815
+def test_GitService_adr_refs_in_history(tmp_path):
+    service = GitService(tmp_path)
+
+    # Commit messages citing ADRs across a small history
+    git_log_output = (
+        "feat: wire ADR-168 decision check\n"
+        "chore: minor cleanup\n"
+        "refactor: follow ADR-168 and ADR-007 guidance\n"
+        "docs: cite ADR-168 again and ADR-012\n"
+    )
+
+    with patch.object(
+        GitService,
+        "_run_command",
+        return_value=git_log_output,
+    ) as mock_run:
+        result = service.adr_refs_in_history("src/shared/infrastructure/git_service.py")
+
+    mock_run.assert_called_once()
+    # Most cited first: ADR-168 (3), then ties broken alphabetically: ADR-007, ADR-012
+    assert result == ["ADR-168", "ADR-007", "ADR-012"]
