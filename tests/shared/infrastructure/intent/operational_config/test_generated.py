@@ -724,3 +724,15 @@ def test_MiscConfig():
     assert config.perf_overhead_error_pct == 100
     assert config.context_search_display_limit == 20
     assert config.proposals_display_limit == 20
+
+
+from shared.infrastructure.intent.operational_config import WorkerCallSiteRewriterConfig
+
+
+# ID: 985f0002-5f71-4b4c-8bcd-bdcd93a64c30
+def test_WorkerCallSiteRewriterConfig():
+    config = WorkerCallSiteRewriterConfig()
+    assert config.claim_limit == 50
+
+    custom = WorkerCallSiteRewriterConfig(claim_limit=100)
+    assert custom.claim_limit == 100
