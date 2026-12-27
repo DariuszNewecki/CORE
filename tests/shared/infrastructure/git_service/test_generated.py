@@ -939,3 +939,43 @@ def test_GitService_changed_since():
             "",
         ]
         assert svc.changed_since("docs/a.md", since) is False
+
+
+from shared.infrastructure.git_service import SANDBOX_PREFIX, ScopedGitService
+
+
+# ID: 3be70281-d283-4b7c-a849-b85f04e9201f
+def test_GitService_create_worktree(tmp_path: Path):
+    repo_path = tmp_path / "repo"
+    repo_path.mkdir()
+
+    svc = GitService(repo_path)
+
+    sandbox_parent = tmp_path / "sandboxes"
+    sandbox_parent.mkdir()
+
+    resolver = MagicMock()
+    resolver.tmp_dir = sandbox_parent
+
+    with (
+        patch("shared.infrastructure.git_service.PathResolver", return_value=resolver),
+        patch("shared.infrastructure.git_service.ScopedGitService") as mock_scoped,
+        patch.object(svc, "_run_command") as mock_run,
+    ):
+        mock_scoped_instance = MagicMock(spec=ScopedGitService)
+        mock_scoped.return_value = mock_scoped_instance
+
+        result = svc.create_worktree("deadbeefcafebabe")
+
+    mock_run.assert_called_once()
+    cmd = mock_run.call_args[0][0]
+    assert cmd[0:4] == ["worktree", "add", "--detach", "--lock"]
+    assert cmd[4] == "--reason"
+    assert cmd[5].startswith("core-sandbox pid=")
+    worktree_arg = Path(cmd[6])
+    assert worktree_arg.parent == sandbox_parent
+    assert worktree_arg.name.startswith(SANDBOX_PREFIX)
+    assert cmd[7] == "deadbeefcafebabe"
+
+    mock_scoped.assert_called_once_with(worktree_arg, parent=svc)
+    assert result is mock_scoped_instance
