@@ -190,3 +190,30 @@ def test_parse_manifest():
     assert manifest.baselines[1].tag == "v2"
     assert manifest.baselines[1].through == "002_add_table.sql"
     assert manifest.baselines[1].probes == ("SELECT 2",)
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.manifest import (
+    verify_manifest_matches_disk,
+)
+
+
+# ID: 4ec5a464-66a2-410b-b3f4-2c56f07a1640
+def test_verify_manifest_matches_disk(tmp_path: Path) -> None:
+    migrations = tmp_path / "migrations"
+    migrations.mkdir()
+    (migrations / "0001_init.sql").write_text("CREATE TABLE t (id INT);")
+    (migrations / "0002_add_col.sql").write_text("ALTER TABLE t ADD COLUMN c INT;")
+
+    manifest = MagicMock()
+    manifest.directory = "migrations"
+    manifest.order = ["0001_init.sql", "0002_add_col.sql"]
+
+    # Happy path: manifest and disk agree, so no error is raised.
+    verify_manifest_matches_disk(manifest, tmp_path)
+
+    # Sanity: the function must reject a mismatch.
+    (migrations / "0003_unledgered.sql").write_text("CREATE TABLE u (id INT);")
+    with pytest.raises(ManifestError):
+        verify_manifest_matches_disk(manifest, tmp_path)
