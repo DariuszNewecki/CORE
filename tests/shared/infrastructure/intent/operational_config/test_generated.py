@@ -765,3 +765,13 @@ from shared.infrastructure.intent.operational_config import (
 def test_WorkerPromptArtifactWriterConfig():
     config = WorkerPromptArtifactWriterConfig()
     assert config.claim_limit == 25
+
+
+from shared.infrastructure.intent.operational_config import WorkerPromptExtractorConfig
+
+
+# ID: 88554ad5-0dc0-49c6-a036-91a9e2062d1d
+def test_WorkerPromptExtractorConfig():
+    config = WorkerPromptExtractorConfig()
+    assert config.claim_limit == 25
+    assert config.context_lines == 40
