@@ -490,3 +490,16 @@ def test_ComplexityConfig():
 
     with pytest.raises(dataclasses.FrozenInstanceError):
         custom.god_method_threshold = 60
+
+
+from shared.infrastructure.intent.operational_config import ParsingConfig
+
+
+# ID: ee22f8d3-9413-45ab-bb69-c4d43ed0b52a
+def test_ParsingConfig():
+    cfg = ParsingConfig()
+    assert cfg.min_block_len == 10
+    assert cfg.score_test_fn == 1000
+    assert cfg.score_test_class == 1000
+    assert cfg.score_import == 100
+    assert cfg.score_pytest == 500
