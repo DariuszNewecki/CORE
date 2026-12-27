@@ -843,3 +843,27 @@ def test_GitService_get_diff_stat(tmp_path):
 
     service._run_command.assert_called_once_with(["diff", "--stat", "main", "feature"])
     assert "file.py" in result
+
+
+# ID: 0118357e-8bc6-4406-b0c0-0fb6af99bb2b
+def test_GitService_get_changed_files_log():
+    with patch(
+        "shared.infrastructure.git_service.GitService.__init__", return_value=None
+    ):
+        service = GitService.__new__(GitService)
+    service.repo_path = "/tmp/repo"
+
+    output = "\n".join(
+        [
+            "src/app.py",
+            "README.md",
+            "src/utils/helpers.py",
+            "",
+            "  tests/test_app.py  ",
+        ]
+    )
+    with patch.object(GitService, "_run_command", return_value=output) as mock_run:
+        result = service.get_changed_files_log(n=5)
+
+    mock_run.assert_called_once_with(["log", "--name-only", "--pretty=format:", "-5"])
+    assert result == ["src/app.py", "src/utils/helpers.py", "tests/test_app.py"]
