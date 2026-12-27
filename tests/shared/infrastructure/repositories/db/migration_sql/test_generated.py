@@ -18,3 +18,18 @@ def test_TransactionControlError():
     err = TransactionControlError("mid-transaction control statements are not allowed")
     assert isinstance(err, TransactionControlError)
     assert str(err) == "mid-transaction control statements are not allowed"
+
+
+from shared.infrastructure.repositories.db.migration_sql import (
+    NonTransactionalStatementError,
+)
+
+
+# ID: ac39fbca-71e6-4f8c-b768-d67396fbb5b4
+def test_NonTransactionalStatementError():
+    exc = NonTransactionalStatementError(
+        "CREATE INDEX CONCURRENTLY cannot run inside a transaction"
+    )
+    assert isinstance(exc, NonTransactionalStatementError)
+    assert isinstance(exc, Exception)
+    assert "CONCURRENTLY" in str(exc)
