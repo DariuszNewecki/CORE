@@ -33,3 +33,20 @@ def test_MigrationEntry():
     assert custom.verify == "SELECT 1"
     assert custom.reconcilable is True
     assert custom.transactional is False
+
+
+from shared.infrastructure.repositories.db.manifest import Baseline
+
+
+# ID: 8d9c0ca8-5922-45c2-88cb-88ea1dde8876
+def test_Baseline():
+    baseline = Baseline(
+        tag="v1.2.0",
+        through="0010_add_index",
+        probes=("0001_init", "0005_seed"),
+    )
+
+    assert baseline.tag == "v1.2.0"
+    assert baseline.through == "0010_add_index"
+    assert baseline.probes == ("0001_init", "0005_seed")
+    assert isinstance(baseline.probes, tuple)
