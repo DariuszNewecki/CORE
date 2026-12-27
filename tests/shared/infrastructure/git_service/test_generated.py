@@ -632,3 +632,22 @@ def test_update_ref():
         service._run_command.assert_called_with(
             ["update-ref", "refs/heads/new", "abc123", ""]
         )
+
+
+# ID: 5876b52b-84c3-4825-9716-8563b0934b51
+def test_GitService_merge_tree():
+    service = GitService("/tmp/repo")
+
+    mock_result = MagicMock()
+    mock_result.returncode = 0
+    mock_result.stdout = "merged_tree\0path1\0path2\0path1\0"
+    mock_result.stderr = ""
+
+    with patch(
+        "shared.infrastructure.git_service.subprocess.run", return_value=mock_result
+    ) as mock_run:
+        tree, paths = service.merge_tree("ours_sha", "theirs_sha")
+
+    assert tree == "merged_tree"
+    assert paths == ["path1", "path2"]
+    mock_run.assert_called_once()
