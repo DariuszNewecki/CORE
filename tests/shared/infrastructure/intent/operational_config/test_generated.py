@@ -830,3 +830,23 @@ def test_WorkerViolationRemediatorConfig():
     assert config.ceremony_timeout_sec == 30
     assert config.semantic_examples_limit == 3
     assert config.min_role_confidence == 0.55
+
+
+# ID: 57d7945c-e597-4567-8dcf-ef2b45336858
+def test_WorkerShopConfig():
+    from shared.infrastructure.intent.operational_config import WorkerShopConfig
+
+    config = WorkerShopConfig()
+
+    assert config.glide_off_multiplier == 0.10
+    assert config.fallback_threshold_sec == 600
+    assert config.findings_scan_limit == 200
+
+    custom = WorkerShopConfig(
+        glide_off_multiplier=0.25,
+        fallback_threshold_sec=120,
+        findings_scan_limit=50,
+    )
+    assert custom.glide_off_multiplier == 0.25
+    assert custom.fallback_threshold_sec == 120
+    assert custom.findings_scan_limit == 50
