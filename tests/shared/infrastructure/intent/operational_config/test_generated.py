@@ -258,3 +258,15 @@ from shared.infrastructure.intent.operational_config import ConsequenceLogConfig
 def test_ConsequenceLogConfig():
     config = ConsequenceLogConfig()
     assert config.default_lookback_seconds == 3600
+
+
+from shared.infrastructure.intent.operational_config import LogMaintenanceConfig
+
+
+# ID: 7eed61c1-7f2a-4b45-89dd-ed6d9344ecf2
+def test_LogMaintenanceConfig():
+    config = LogMaintenanceConfig()
+    assert config.advance_months == 3
+
+    custom = LogMaintenanceConfig(advance_months=6)
+    assert custom.advance_months == 6
