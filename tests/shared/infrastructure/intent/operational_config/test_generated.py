@@ -576,3 +576,14 @@ from shared.infrastructure.intent.operational_config import PromptPipelineConfig
 def test_PromptPipelineConfig():
     config = PromptPipelineConfig()
     assert config.max_file_size_bytes == 1_048_576
+
+
+from shared.infrastructure.intent.operational_config import ValidatorConfig
+
+
+# ID: 399a1f04-fb5f-47e9-b5af-f7b90fbb1f61
+def test_ValidatorConfig():
+    config = ValidatorConfig()
+
+    assert config.lru_cache_size == 1024
+    assert config.lru_cache_size_small == 512
