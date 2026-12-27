@@ -754,3 +754,14 @@ from shared.infrastructure.intent.operational_config import WorkerDocWorkerConfi
 def test_WorkerDocWorkerConfig():
     config = WorkerDocWorkerConfig()
     assert config.batch_size == 50
+
+
+from shared.infrastructure.intent.operational_config import (
+    WorkerPromptArtifactWriterConfig,
+)
+
+
+# ID: 5b784a46-131a-43af-a808-e0dc18494609
+def test_WorkerPromptArtifactWriterConfig():
+    config = WorkerPromptArtifactWriterConfig()
+    assert config.claim_limit == 25
