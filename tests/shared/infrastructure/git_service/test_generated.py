@@ -1058,3 +1058,18 @@ def test_git_service_diff_file_names(tmp_path) -> None:
     service._run_async.assert_awaited_once_with(
         ["diff", "--name-only", "abc123", "def456"]
     )
+
+
+# ID: 7c33d20c-9c4e-443d-8d9b-bede0447986a
+def test_GitService_diff_file_names_for_commit(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    service = GitService(tmp_path)
+    service._run_async = AsyncMock(return_value=(0, "src/a.py\nsrc/b.py\n", ""))
+
+    result = __import__("asyncio").run(service.diff_file_names_for_commit("abc123"))
+
+    assert result == ["src/a.py", "src/b.py"]
+    service._run_async.assert_awaited_once_with(
+        ["diff", "--name-only", "abc123^", "abc123"]
+    )
