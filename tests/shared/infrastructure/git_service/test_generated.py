@@ -812,3 +812,18 @@ def test_GitService_commit_paths(tmp_path):
     svc._run_command.assert_any_call(
         ["commit", "-m", "test message", "--", "a.txt", "b.txt"]
     )
+
+
+# ID: 18ae276a-5baa-49a4-ae11-9018d8b36451
+def test_GitService_get_recent_commits(tmp_path):
+    service = GitService(tmp_path)
+    service._run_command = MagicMock(
+        return_value="abc123 first commit\ndef456 second commit\n"
+    )
+
+    result = service.get_recent_commits(n=2)
+
+    service._run_command.assert_called_once_with(
+        ["log", "-2", "--oneline", "--no-merges"]
+    )
+    assert result == ["abc123 first commit", "def456 second commit"]
