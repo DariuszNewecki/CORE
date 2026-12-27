@@ -109,3 +109,18 @@ async def test_KnowledgeService_get_graph():
     assert symbol["vector_id"] == "456"
     assert symbol["capabilities"] == ["read"]
     mock_session.execute.assert_awaited_once()
+
+
+# ID: 036b8041-718f-47c3-894e-b2869ec522e7
+async def test_KnowledgeService_list_capabilities():
+    from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
+
+    mock_result = [("alpha",), ("beta",)]
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    service = KnowledgeService(repo_path=".", session=mock_session)
+    capabilities = await service.list_capabilities()
+
+    assert capabilities == ["alpha", "beta"]
+    mock_session.execute.assert_awaited_once()
