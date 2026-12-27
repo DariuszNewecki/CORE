@@ -469,3 +469,24 @@ def test_ClarityConfig():
     assert custom.structural_complexity == 5
     assert custom.structural_lines == 100
     assert custom.logic_simplification_threshold == 3
+
+
+from shared.infrastructure.intent.operational_config import ComplexityConfig
+
+
+# ID: 01789d3f-b6f3-4d86-bf56-fbcc2595c9b4
+def test_ComplexityConfig():
+    config = ComplexityConfig()
+
+    assert config.god_method_threshold == 30
+    assert config.extraction_threshold == 15
+
+    custom = ComplexityConfig(god_method_threshold=50, extraction_threshold=20)
+
+    assert custom.god_method_threshold == 50
+    assert custom.extraction_threshold == 20
+    assert ComplexityConfig.god_method_threshold == 30
+    assert ComplexityConfig.extraction_threshold == 15
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        custom.god_method_threshold = 60
