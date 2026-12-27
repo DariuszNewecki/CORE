@@ -1220,3 +1220,20 @@ def test_ScopedGitService(tmp_path):
     # cleanup() is idempotent
     svc.cleanup()
     assert parent._run_command.call_count == 1
+
+
+# ID: d1e8ab25-e8aa-4631-8ef5-7f8b7a6d9451
+def test_ScopedGitService_cleanup(tmp_path):
+    worktree = tmp_path / "worktree"
+    worktree.mkdir()
+
+    parent = MagicMock()
+    parent._run_command = MagicMock(return_value=None)
+
+    service = ScopedGitService(worktree, parent)
+    service.cleanup()
+
+    parent._run_command.assert_called_once_with(
+        ["worktree", "remove", "--force", "--force", str(worktree)]
+    )
+    assert service._cleaned_up is True
