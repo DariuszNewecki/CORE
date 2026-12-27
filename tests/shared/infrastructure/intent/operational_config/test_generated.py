@@ -224,3 +224,18 @@ def test_HealthLogConfig():
     assert config.convergence_rolling_window == 30
     assert HealthLogConfig.stale_threshold_seconds == 3600
     assert HealthLogConfig.convergence_rolling_window == 30
+
+
+from shared.infrastructure.intent.operational_config import DaemonConfig
+
+
+# ID: c0f2ee0c-c1b1-4de2-b62a-9d657ac62edc
+def test_DaemonConfig():
+    cfg1 = DaemonConfig()
+
+    assert cfg1.one_shot_interval_sec == 300
+    assert cfg1.slow_callback_duration_sec == 0.1
+    assert cfg1.set_debug is False
+    assert cfg1.startup_jitter_cap_sec == 30
+    assert cfg1.systemctl_timeout_sec == 30.0
+    assert cfg1.stale_code_escalation_minutes == 30
