@@ -778,3 +778,22 @@ def test_GitService_commit():
         assert mock_run.call_count == 2
         mock_run.assert_any_call(["add", "-A"])
         mock_run.assert_any_call(["commit", "-m", "test commit message"])
+
+
+# ID: 5e8f2cdf-1c37-4de7-bf77-9995cb11efe5
+def test_GitService_restore_paths():
+    service = GitService.__new__(GitService)
+    service.repo_path = MagicMock()
+    service._run_command = MagicMock()
+
+    service._run_command.side_effect = [
+        "tracked.txt\n",
+        "",
+        "",
+        "",
+    ]
+
+    result = service.restore_paths(["tracked.txt"], source="HEAD")
+
+    assert result == []
+    assert service._run_command.call_count == 4
