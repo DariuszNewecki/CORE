@@ -979,3 +979,23 @@ def test_GitService_create_worktree(tmp_path: Path):
 
     mock_scoped.assert_called_once_with(worktree_arg, parent=svc)
     assert result is mock_scoped_instance
+
+
+from unittest.mock import AsyncMock
+
+
+# ID: c47cd4ad-e924-4636-b778-b0d5e90f73d8
+async def test_GitService_has_commit(tmp_path):
+    from shared.infrastructure.git_service import GitService
+
+    service = GitService(tmp_path)
+
+    with patch.object(
+        service,
+        "_run_async",
+        new=AsyncMock(return_value=(0, "", "")),
+    ) as mock_run:
+        result = await service.has_commit("abc123")
+
+    assert result is True
+    mock_run.assert_awaited_once_with(["cat-file", "-e", "abc123^{commit}"])
