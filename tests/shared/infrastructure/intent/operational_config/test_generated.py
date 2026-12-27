@@ -775,3 +775,15 @@ def test_WorkerPromptExtractorConfig():
     config = WorkerPromptExtractorConfig()
     assert config.claim_limit == 25
     assert config.context_lines == 40
+
+
+from shared.infrastructure.intent.operational_config import WorkerCapabilityTaggerConfig
+
+
+# ID: c49c9737-e2ba-4e6f-8c8a-34a88460c16c
+def test_WorkerCapabilityTaggerConfig():
+    config = WorkerCapabilityTaggerConfig()
+    assert config.batch_size == 20
+
+    custom = WorkerCapabilityTaggerConfig(batch_size=50)
+    assert custom.batch_size == 50
