@@ -449,3 +449,23 @@ def test_RefactorConfig():
     assert config.cohesion_threshold == 12
     assert config.coupling_threshold == 10
     assert config.loc_threshold == 400
+
+
+from shared.infrastructure.intent.operational_config import ClarityConfig
+
+
+# ID: fca926b5-668a-4424-aed6-30b521f742a4
+def test_ClarityConfig():
+    config = ClarityConfig()
+    assert config.structural_complexity == 20
+    assert config.structural_lines == 300
+    assert config.logic_simplification_threshold == 10
+
+    custom = ClarityConfig(
+        structural_complexity=5,
+        structural_lines=100,
+        logic_simplification_threshold=3,
+    )
+    assert custom.structural_complexity == 5
+    assert custom.structural_lines == 100
+    assert custom.logic_simplification_threshold == 3
