@@ -88,3 +88,53 @@ async def test_DiagnosticService(tmp_path):
     mock_qdrant_service.assert_called_once()
     mock_q_client.get_collections.assert_awaited_once()
     mock_session.execute.assert_awaited_once()
+
+
+from pathlib import Path
+
+import pytest
+
+
+# ID: 86038e1d-72da-4d42-8943-554cc08f838c
+def test_DiagnosticService_check_connectivity():
+    from shared.infrastructure.diagnostic_service import DiagnosticService
+
+    service = DiagnosticService(repo_root=Path("."))
+
+    mock_session = AsyncMock()
+    mock_session.execute = AsyncMock(return_value=None)
+
+    mock_cm = MagicMock()
+    mock_cm.__aenter__ = AsyncMock(return_value=mock_session)
+    mock_cm.__aexit__ = AsyncMock(return_value=False)
+
+    mock_qdrant = MagicMock()
+    mock_qdrant.client = MagicMock()
+    mock_qdrant.client.get_collections = AsyncMock(return_value=MagicMock())
+
+    mock_settings = MagicMock()
+    mock_settings.DATABASE_URL = "postgresql://localhost/db"
+    mock_settings.QDRANT_URL = "http://localhost:6333"
+    mock_settings.CORE_MASTER_KEY = "secret"
+
+    with (
+        patch(
+            "shared.infrastructure.diagnostic_service.get_session",
+            return_value=mock_cm,
+        ),
+        patch(
+            "shared.infrastructure.diagnostic_service.QdrantService",
+            return_value=mock_qdrant,
+        ),
+        patch(
+            "shared.infrastructure.diagnostic_service.settings",
+            mock_settings,
+        ),
+    ):
+        import asyncio
+
+        results = asyncio.run(service.check_connectivity())
+
+    assert results["database"]["ok"] is True
+    assert results["qdrant"]["ok"] is True
+    assert results["environment"]["ok"] is True
