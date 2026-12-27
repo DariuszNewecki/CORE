@@ -427,3 +427,12 @@ def test_AnalyzersConfig():
     assert cfg.max_file_lines == 400
     assert cfg.max_function_lines == 50
     assert cfg.max_module_lines == 400
+
+
+from shared.infrastructure.intent.operational_config import ModularityConfig
+
+
+# ID: 17a88834-cac0-4aec-a7e2-cf3be89bac83
+def test_ModularityConfig():
+    config = ModularityConfig()
+    assert config.split_confidence_threshold == 0.75
