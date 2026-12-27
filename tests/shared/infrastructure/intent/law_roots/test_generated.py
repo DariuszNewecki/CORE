@@ -87,3 +87,39 @@ def test_configured_repo_root():
 
     mock_discover.assert_called_once_with()
     assert result == discovered
+
+
+from shared.infrastructure.intent.law_roots import law_relpath
+
+
+# ID: 2f518765-47fc-49df-b713-de9fb86b66cc
+def test_law_relpath(tmp_path):
+    repo_root = tmp_path / "repo"
+    intent_root = repo_root / ".intent"
+    specs_root = repo_root / ".specs"
+    other_file = repo_root / "src" / "app.py"
+    repo_root.mkdir()
+    (intent_root / "law").mkdir(parents=True)
+    (specs_root / "spec").mkdir(parents=True)
+    other_file.parent.mkdir(parents=True)
+    other_file.write_text("print('hi')\n")
+
+    with (
+        patch(
+            "shared.infrastructure.intent.law_roots.intent_root_for",
+            return_value=intent_root,
+        ),
+        patch(
+            "shared.infrastructure.intent.law_roots.specs_root_for",
+            return_value=specs_root,
+        ),
+    ):
+        assert (
+            law_relpath(repo_root, intent_root / "law" / "file.md")
+            == ".intent/law/file.md"
+        )
+        assert (
+            law_relpath(repo_root, specs_root / "spec" / "file.md")
+            == ".specs/spec/file.md"
+        )
+        assert law_relpath(repo_root, other_file) == "src/app.py"
