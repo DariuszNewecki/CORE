@@ -67,3 +67,26 @@ def test_prepare_migration_sql():
     assert "CREATE TABLE foo" in result.statements[0]
     assert result.stripped_leading_begin is True
     assert result.stripped_trailing_commit is True
+
+
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.repositories.db.migration_sql import lint_migration_file
+
+
+# ID: 75def8ba-7227-47bf-8446-4604e3558a5f
+def test_lint_migration_file(tmp_path):
+    migration_file = tmp_path / "0001_create_users.sql"
+    migration_file.write_text("CREATE TABLE users (id INT);", encoding="utf-8")
+
+    expected = MagicMock()
+    with patch(
+        "shared.infrastructure.repositories.db.migration_sql.prepare_migration_sql",
+        return_value=expected,
+    ) as mock_prepare:
+        result = lint_migration_file(migration_file)
+
+    assert result is expected
+    mock_prepare.assert_called_once_with(
+        "CREATE TABLE users (id INT);", source="0001_create_users.sql"
+    )
