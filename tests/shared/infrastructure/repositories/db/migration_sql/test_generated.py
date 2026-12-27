@@ -8,3 +8,13 @@ def test_MigrationSqlError():
     exc = MigrationSqlError("migration file cannot be executed atomically")
     assert isinstance(exc, ValueError)
     assert "atomically" in str(exc)
+
+
+from shared.infrastructure.repositories.db.migration_sql import TransactionControlError
+
+
+# ID: b1a02610-cd4c-4936-8f1b-0254470f2e35
+def test_TransactionControlError():
+    err = TransactionControlError("mid-transaction control statements are not allowed")
+    assert isinstance(err, TransactionControlError)
+    assert str(err) == "mid-transaction control statements are not allowed"
