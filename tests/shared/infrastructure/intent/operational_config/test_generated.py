@@ -625,3 +625,16 @@ def test_RepositoriesConfig():
     assert config.symbol_definition_default_limit == 500
     assert config.project_def_max_limit == 500
     assert config.project_def_default_limit == 100
+
+
+from shared.infrastructure.intent.operational_config import GitConfig
+
+
+# ID: f4763b0d-f2b0-41d2-abb8-3751923466a1
+def test_GitConfig():
+    config = GitConfig()
+
+    assert config.recent_commits_n == 10
+    assert config.changed_files_log_n == 20
+    assert config.autonomous_author_name == "CORE daemon"
+    assert config.autonomous_author_email == "core-daemon@core.invalid"
