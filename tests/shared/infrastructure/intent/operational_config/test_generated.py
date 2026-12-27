@@ -249,3 +249,12 @@ def test_ProposalsConfig():
     config = ProposalsConfig()
     assert config.list_limit == 100
     assert config.pending_limit == 50
+
+
+from shared.infrastructure.intent.operational_config import ConsequenceLogConfig
+
+
+# ID: ab9b2abe-a60e-40e3-a169-e87bf9ec37c4
+def test_ConsequenceLogConfig():
+    config = ConsequenceLogConfig()
+    assert config.default_lookback_seconds == 3600
