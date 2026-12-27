@@ -138,3 +138,33 @@ def test_DiagnosticService_check_connectivity():
     assert results["database"]["ok"] is True
     assert results["qdrant"]["ok"] is True
     assert results["environment"]["ok"] is True
+
+
+# ID: 7c4331a3-af86-401d-b71d-5cbe05331981
+def test_DiagnosticService_check_file_system(tmp_path):
+    service = DiagnosticService(tmp_path)
+
+    prompts_dir = tmp_path / "prompts"
+    intent_root = tmp_path / "intent"
+
+    fake_resolver = MagicMock()
+    fake_resolver.prompts_dir = prompts_dir
+
+    with (
+        patch(
+            "shared.infrastructure.diagnostic_service.intent_root_for",
+            return_value=intent_root,
+        ),
+        patch(
+            "shared.infrastructure.diagnostic_service.PathResolver",
+            return_value=fake_resolver,
+        ),
+    ):
+        errors = service.check_file_system()
+
+    assert errors == [
+        "MISSING: src",
+        "MISSING: intent",
+        "MISSING: prompts",
+        "MISSING: sql",
+    ]
