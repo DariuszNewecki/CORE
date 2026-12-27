@@ -101,3 +101,17 @@ def test_Manifest_order():
     result = manifest.order
 
     assert result == ("entry-1", "entry-2")
+
+
+# ID: ea9419e6-28af-4045-a580-ed1160701769
+def test_Manifest_entry():
+    manifest = MagicMock()
+    entry_one = MagicMock()
+    entry_one.id = "mig_001"
+    entry_two = MagicMock()
+    entry_two.id = "mig_002"
+    manifest.entries = [entry_one, entry_two]
+
+    result = Manifest.entry(manifest, "mig_002")
+
+    assert result is entry_two
