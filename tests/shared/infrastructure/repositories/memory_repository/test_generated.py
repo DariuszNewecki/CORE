@@ -78,3 +78,25 @@ async def test_MemoryRepository_delete_old_reflections():
     params = kwargs.get("parameters", args[1] if len(args) > 1 else None)
     assert params["cutoff"] == cutoff
     assert params["min_conf"] == 0.5
+
+
+import asyncio
+from datetime import UTC
+
+
+# ID: 1bf9bc09-fd4c-4c2d-ade0-e2fc5162d044
+def test_MemoryRepository_count_episodes_older_than():
+    session = MagicMock()
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = 7
+    session.execute = AsyncMock(return_value=mock_result)
+
+    repo = MemoryRepository(session)
+    cutoff = datetime(2024, 1, 1, tzinfo=UTC)
+
+    count = asyncio.run(repo.count_episodes_older_than(cutoff))
+
+    assert count == 7
+    session.execute.assert_awaited_once()
+    args = session.execute.call_args[0]
+    assert args[1] == {"cutoff": cutoff}
