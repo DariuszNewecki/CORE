@@ -52,3 +52,36 @@ async def test_TaskRepository_create():
     assert created_task.intent == "test intent"
     assert created_task.assigned_role == "developer"
     assert created_task.status == "planning"
+
+
+import uuid
+from unittest.mock import patch
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 10e1de1e-02da-46e1-a4c3-3188dfae9de7
+async def test_TaskRepository_get_by_id():
+    task_id = uuid.uuid4()
+    expected_task = MagicMock()
+    expected_task.id = task_id
+
+    mock_result = MagicMock()
+    mock_result.scalar_one_or_none.return_value = expected_task
+
+    mock_session = MagicMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    repository = TaskRepository(session=mock_session)
+
+    with patch(
+        "shared.infrastructure.repositories.task_repository.select",
+        return_value=MagicMock(),
+    ) as mock_select:
+        result = await repository.get_by_id(task_id)
+
+    assert result is expected_task
+    mock_select.assert_called_once()
+    mock_session.execute.assert_awaited_once()
+    mock_result.scalar_one_or_none.assert_called_once()
