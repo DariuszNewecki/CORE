@@ -107,3 +107,27 @@ def test_ApplicabilityAssessment_requires_confirmation():
         applicability=Applicability.UNCERTAIN,
     )
     assert uncertain.requires_confirmation is True
+
+
+from shared.models.grc_verdict import EvidenceItem
+
+
+# ID: 0a22161d-9df0-4775-9845-1da54d5f6b20
+def test_EvidenceItem():
+    item = EvidenceItem(
+        document="docs/controls/access_control.md",
+        relevance=0.87,
+        authority=0.92,
+        cite="Requires MFA for privileged access.",
+    )
+
+    assert item.document == "docs/controls/access_control.md"
+    assert item.relevance == 0.87
+    assert item.authority == 0.92
+    assert item.cite == "Requires MFA for privileged access."
+
+    default_item = EvidenceItem(document="docs/policy.md", relevance=0.5)
+    assert default_item.document == "docs/policy.md"
+    assert default_item.relevance == 0.5
+    assert default_item.authority is None
+    assert default_item.cite == ""
