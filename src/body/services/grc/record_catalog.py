@@ -24,7 +24,7 @@ import hashlib
 import importlib.metadata
 import json
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -58,15 +58,35 @@ def record_catalog_warnings(path: Path) -> list[CatalogContractWarning]:
     return check_catalog(path)
 
 
+@dataclass(frozen=True)
+# ID: 62ceaccf-a54e-478f-b13f-e47994dfa920
+class RecordCatalog:
+    """A loaded record catalog: its rules in catalog order, the record format
+    it judges and what identifies this exact file."""
+
+    rules: tuple[RecordRule, ...]
+    record_format: str
+    record_keys: frozenset[str]
+    version: str | None
+    sha256: str
+
+
 # ID: 3e9b7f1a-5c2d-4a8e-b6f0-9d1c4e7a2b58
-def load_record_catalog(path: Path) -> list[RecordRule]:
-    """The catalog's requirements as record rules, in catalog order."""
+def load_record_catalog(path: Path) -> RecordCatalog:
+    """The record catalog at ``path``. The file's bytes are read once, so the
+    hash names exactly the rules returned."""
     log_warnings(record_catalog_warnings(path))
-    return _rules(yaml.safe_load(path.read_text(encoding="utf-8")) or {})
-
-
-def _rules(data: Mapping[str, Any]) -> list[RecordRule]:
-    return [_rule(entry) for entry in data.get("requirements") or []]
+    raw = path.read_bytes()
+    data = yaml.safe_load(raw) or {}
+    record_format, record_keys = judged_format(data)
+    version = (data.get("catalog") or {}).get("catalog_version")
+    return RecordCatalog(
+        rules=tuple(_rule(entry) for entry in data.get("requirements") or []),
+        record_format=record_format,
+        record_keys=record_keys,
+        version=None if version is None else str(version),
+        sha256=hashlib.sha256(raw).hexdigest(),
+    )
 
 
 # ID: e1246d3b-02d0-4328-8778-cce60b62aaaa
@@ -149,31 +169,26 @@ async def check_record(
     Returns the verdict, with what produced it, and the number of rules.
     A record in a format the catalog does not judge, or with a malformed
     scope, raises ``RecordInputError``. Stores nothing."""
-    path = resolve_record_catalog(catalog_id)
-    log_warnings(record_catalog_warnings(path))
-    raw = path.read_bytes()  # read once: the hash names the rules that ran
-    data = yaml.safe_load(raw) or {}
-    record_format, record_keys = judged_format(data)
-    if record.get("format") != record_format:
+    catalog = load_record_catalog(resolve_record_catalog(catalog_id))
+    if record.get("format") != catalog.record_format:
         raise RecordInputError(
             f"the record has format {record.get('format')!r}; catalog "
-            f"{catalog_id!r} judges {record_format!r}"
+            f"{catalog_id!r} judges {catalog.record_format!r}"
         )
-    if record_format == LIBRARY_SNAPSHOT and not isinstance(
+    if catalog.record_format == LIBRARY_SNAPSHOT and not isinstance(
         record.get("items"), Mapping
     ):
         raise RecordInputError("the record has no items object")
-    rules = _rules(data)
     try:
-        verdict = await evaluate(record, rules, record_keys=record_keys)
+        verdict = await evaluate(record, catalog.rules, record_keys=catalog.record_keys)
     except ValueError as exc:
         raise RecordInputError(str(exc)) from exc
-    version = (data.get("catalog") or {}).get("catalog_version")
+    engine_ids = {rule.engine for rule in catalog.rules}
     basis = VerdictBasis(
         core_version=importlib.metadata.version("core-runtime"),
         catalog_id=catalog_id,
-        catalog_version=None if version is None else str(version),
-        catalog_sha256=hashlib.sha256(raw).hexdigest(),
-        plugins=tuple(plugins_used(catalog_id, {rule.engine for rule in rules})),
+        catalog_version=catalog.version,
+        catalog_sha256=catalog.sha256,
+        plugins=tuple(plugins_used(catalog_id, engine_ids)),
     )
-    return replace(verdict, basis=basis), len(rules)
+    return replace(verdict, basis=basis), len(catalog.rules)
