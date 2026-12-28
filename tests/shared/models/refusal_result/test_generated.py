@@ -106,3 +106,19 @@ def test_RefusalResult_quality_threshold():
     assert result.refusal_type == "quality"
     assert result.original_request == original_request
     assert "constitutional quality standards" in result.suggested_action
+
+
+# ID: c548e554-32f4-46a0-a43a-5886511615d5
+def test_RefusalResult_to_user_message():
+    result = MagicMock(spec=RefusalResult)
+    result.reason = "missing required field"
+    result.suggested_action = "provide the field"
+    result.refusal_type = "validation"
+    result.original_request = "create user"
+
+    message = RefusalResult.to_user_message(result)
+
+    assert "Cannot proceed: missing required field" in message
+    assert "Suggestion: provide the field" in message
+    assert "Refusal type: validation" in message
+    assert "Original request: create user" in message
