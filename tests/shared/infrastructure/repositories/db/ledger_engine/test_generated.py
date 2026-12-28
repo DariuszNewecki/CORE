@@ -93,3 +93,28 @@ async def test_ledger_has_reconciled_column():
     args, _ = session.execute.call_args
     assert "reconciled" in str(args[0])
     assert "information_schema.columns" in str(args[0])
+
+
+from unittest.mock import patch
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import read_applied
+
+
+@pytest.mark.asyncio
+# ID: 5652a75f-9da1-43f1-9896-e5531749ff65
+async def test_read_applied():
+    session = MagicMock()
+    result = MagicMock()
+    result.__iter__ = MagicMock(return_value=iter([("001_init",), ("002_users",)]))
+    session.execute = AsyncMock(return_value=result)
+
+    with patch(
+        "shared.infrastructure.repositories.db.ledger_engine.ledger_exists",
+        new=AsyncMock(return_value=True),
+    ):
+        applied = await read_applied(session)
+
+    assert applied == {"001_init", "002_users"}
+    session.execute.assert_awaited_once()
