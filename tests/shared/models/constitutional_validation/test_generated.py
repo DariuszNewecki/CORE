@@ -171,3 +171,40 @@ def test_ConstitutionalFileValidationResult():
     assert result.is_valid is True
     assert result.file_path == "src/example.py"
     assert result.schema_path == "schemas/example.json"
+
+
+from shared.models.constitutional_validation import ConstitutionalBatchValidationResult
+
+
+# ID: 34366621-7575-464d-af38-0c7f91de95a7
+def test_ConstitutionalBatchValidationResult():
+    result_a = MagicMock()
+    result_a.is_valid = True
+    result_a.violations = ["v1", "v2"]
+    result_a.error_count.return_value = 0
+    result_a.warning_count.return_value = 2
+    result_a.has_errors.return_value = False
+
+    result_b = MagicMock()
+    result_b.is_valid = True
+    result_b.violations = ["v3"]
+    result_b.error_count.return_value = 0
+    result_b.warning_count.return_value = 1
+    result_b.has_errors.return_value = False
+
+    batch = ConstitutionalBatchValidationResult(results=[result_a, result_b])
+
+    assert batch.is_valid is True
+    assert batch.total_files == 2
+    assert batch.all_violations == ["v1", "v2", "v3"]
+    assert batch.total_errors == 0
+    assert batch.total_warnings == 3
+    assert batch.has_errors() is False
+
+    empty_batch = ConstitutionalBatchValidationResult()
+    assert empty_batch.is_valid is True
+    assert empty_batch.total_files == 0
+    assert empty_batch.all_violations == []
+    assert empty_batch.total_errors == 0
+    assert empty_batch.total_warnings == 0
+    assert empty_batch.has_errors() is False
