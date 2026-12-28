@@ -26,3 +26,15 @@ def test_SeverityGroup_count():
     group = SeverityGroup(severity="high", findings=[object(), object(), object()])
     result = group.count
     assert result == 3
+
+
+from shared.models.audit_rendering import get_severity_style
+
+
+# ID: d018b7df-490d-45b7-865b-df88c80461cb
+def test_get_severity_style():
+    from shared.models.audit_rendering import AuditSeverity
+
+    assert get_severity_style(AuditSeverity.BLOCK) == "bold red"
+    assert get_severity_style(AuditSeverity.HIGH) == "bold yellow"
+    assert get_severity_style(AuditSeverity.INFO) == "cyan"
