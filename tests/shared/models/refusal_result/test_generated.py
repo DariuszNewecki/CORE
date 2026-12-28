@@ -78,3 +78,31 @@ def test_RefusalResult_extraction_failed():
     assert result.data["extraction_method"] == "primary"
     assert result.data["llm_response_preview"] == "Here is the output: {malformed"
     assert "malformed" in result.suggested_action
+
+
+# ID: a0efc14c-83f2-4e90-939d-a6d1aad52378
+def test_RefusalResult_quality_threshold():
+    component_id = "comp-001"
+    phase = "reasoning"
+    reason = "F1 score below threshold"
+    quality_metrics = {"f1": 0.42, "precision": 0.8}
+    original_request = "Summarize the document"
+
+    result = RefusalResult.quality_threshold(
+        component_id=component_id,
+        phase=phase,
+        reason=reason,
+        quality_metrics=quality_metrics,
+        original_request=original_request,
+    )
+
+    assert isinstance(result, RefusalResult)
+    assert result.component_id == component_id
+    assert result.ok is False
+    assert result.data == {"quality_metrics": quality_metrics}
+    assert result.phase == phase
+    assert result.confidence == 0.3
+    assert result.reason == reason
+    assert result.refusal_type == "quality"
+    assert result.original_request == original_request
+    assert "constitutional quality standards" in result.suggested_action
