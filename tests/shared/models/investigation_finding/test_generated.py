@@ -26,3 +26,30 @@ def test_InvestigationFinding():
     }
     assert "authority" not in payload
     assert payload["evidence_refs"] is not finding.evidence_refs
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 3f2e3abe-1370-40eb-b0e8-876ac9e99a09
+def test_InvestigationFinding_as_payload():
+    finding = MagicMock(spec=InvestigationFinding)
+    finding.path = "/src/app.py"
+    finding.scope = "module"
+    finding.category = "correctness"
+    finding.statement = "Function may raise unhandled exception"
+    finding.evidence_refs = ("ref-1", "ref-2")
+    finding.confidence = 0.85
+    finding.authority = "security-review"
+
+    payload = InvestigationFinding.as_payload(finding)
+
+    assert payload == {
+        "path": "/src/app.py",
+        "scope": "module",
+        "category": "correctness",
+        "statement": "Function may raise unhandled exception",
+        "evidence_refs": ["ref-1", "ref-2"],
+        "confidence": 0.85,
+        "authority": "security-review",
+    }
