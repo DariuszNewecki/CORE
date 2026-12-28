@@ -338,3 +338,23 @@ async def test_apply_migration(tmp_path: Path):
         entry.id, MigrationOutcome.APPLIED, len(prepared.statements)
     )
     assert session.execute.await_count == 2  # lock + statement
+
+
+from shared.infrastructure.repositories.db.ledger_engine import describe
+
+
+# ID: 050b0bab-defc-46f9-bc13-c8b5f2d6f18c
+def test_describe():
+    result = MagicMock()
+    result.id = "migration-001"
+    result.outcome = MagicMock()
+    result.outcome.value = "applied"
+    result.statements_executed = 3
+
+    described = describe(result)
+
+    assert described == {
+        "id": "migration-001",
+        "outcome": "applied",
+        "statements_executed": 3,
+    }
