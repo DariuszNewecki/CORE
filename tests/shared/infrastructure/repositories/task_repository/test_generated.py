@@ -85,3 +85,28 @@ async def test_TaskRepository_get_by_id():
     mock_select.assert_called_once()
     mock_session.execute.assert_awaited_once()
     mock_result.scalar_one_or_none.assert_called_once()
+
+
+from uuid import uuid4
+
+
+# ID: b15ce8a4-8f03-4c78-8359-1e4408d578f8
+async def test_TaskRepository_update_status():
+    task_id = uuid4()
+    task = MagicMock()
+    task.status = "open"
+
+    session = MagicMock()
+    session.commit = AsyncMock()
+    session.refresh = AsyncMock()
+
+    repo = TaskRepository(session)
+    repo.get_by_id = AsyncMock(return_value=task)
+
+    result = await repo.update_status(task_id, "done")
+
+    assert result is task
+    assert task.status == "done"
+    repo.get_by_id.assert_awaited_once_with(task_id)
+    session.commit.assert_awaited_once()
+    session.refresh.assert_awaited_once_with(task)
