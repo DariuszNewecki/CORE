@@ -54,3 +54,20 @@ def test_IntegrityService_create_baseline(tmp_path):
     assert manifest["metadata"]["repo_root"] == str(tmp_path)
     assert manifest["metadata"]["timestamp"]
     assert manifest["files"] == {"src/app.py": "abc123"}
+
+
+# ID: 887ded46-7ad6-492b-a7bd-7a831718d18b
+def test_IntegrityService_verify_integrity(tmp_path):
+    service = IntegrityService(repo_root=tmp_path)
+
+    current_state = {"src/foo.py": "hash_foo", "src/bar.py": "hash_bar"}
+    (service.integrity_dir / "baseline_default.json").write_text(
+        json.dumps({"files": current_state}), encoding="utf-8"
+    )
+
+    with patch.object(service, "_hash_codebase", return_value=dict(current_state)):
+        result = service.verify_integrity()
+
+    assert result.ok is True
+    assert result.errors == []
+    assert "checked_at" in result.metadata
