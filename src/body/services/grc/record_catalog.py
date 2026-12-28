@@ -10,12 +10,21 @@ ADR-174: warnings are logged and the catalog still loads.
 
 Each requirement becomes a ``RecordRule``. ``enforcement: reporting`` makes a
 rule non-blocking; anything else, or nothing, keeps it blocking (D13).
+
+A catalog says which record format it judges (``catalog.record_format``; without
+it, ``library-snapshot/1``). A record in any other format is refused, never
+judged. In a format of its own, a catalog lists under ``catalog.record_keys``
+which of ``scope``, ``load_findings`` and ``pre_findings`` have the ADR-173
+meaning; the others are plain record content.
 """
 
 from __future__ import annotations
 
+import hashlib
+import importlib.metadata
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -27,14 +36,15 @@ from body.services.grc.catalog_contract import (
     log_warnings,
 )
 from mind.logic.record_contract import (
+    LIBRARY_SNAPSHOT,
+    RECORD_KEYS,
     RecordRule,
     RecordVerdict,
+    VerdictBasis,
     evaluate,
+    plugins_used,
     record_catalogs,
 )
-
-
-RECORD_FORMAT = "library-snapshot/1"
 
 
 # ID: 4a54db74-c609-492c-af22-f9d15f72dc7e
@@ -48,12 +58,66 @@ def record_catalog_warnings(path: Path) -> list[CatalogContractWarning]:
     return check_catalog(path)
 
 
+@dataclass(frozen=True)
+# ID: 62ceaccf-a54e-478f-b13f-e47994dfa920
+class RecordCatalog:
+    """A loaded record catalog: its rules in catalog order, the record format
+    it judges and what identifies this exact file."""
+
+    rules: tuple[RecordRule, ...]
+    record_format: str
+    record_keys: frozenset[str]
+    version: str | None
+    sha256: str
+
+
 # ID: 3e9b7f1a-5c2d-4a8e-b6f0-9d1c4e7a2b58
-def load_record_catalog(path: Path) -> list[RecordRule]:
-    """The catalog's requirements as record rules, in catalog order."""
+def load_record_catalog(path: Path) -> RecordCatalog:
+    """The record catalog at ``path``. The file's bytes are read once, so the
+    hash names exactly the rules returned."""
     log_warnings(record_catalog_warnings(path))
-    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    return [_rule(entry) for entry in data.get("requirements") or []]
+    raw = path.read_bytes()
+    data = yaml.safe_load(raw) or {}
+    record_format, record_keys = judged_format(data)
+    version = (data.get("catalog") or {}).get("catalog_version")
+    return RecordCatalog(
+        rules=tuple(_rule(entry) for entry in data.get("requirements") or []),
+        record_format=record_format,
+        record_keys=record_keys,
+        version=None if version is None else str(version),
+        sha256=hashlib.sha256(raw).hexdigest(),
+    )
+
+
+# ID: e1246d3b-02d0-4328-8778-cce60b62aaaa
+def judged_format(data: Mapping[str, Any]) -> tuple[str, frozenset[str]]:
+    """The record format a catalog judges, and the record keys that have the
+    ADR-173 meaning in it. Raises ``RecordInputError`` when either is
+    declared wrongly."""
+    meta = data.get("catalog") or {}
+    record_format = meta.get("record_format", LIBRARY_SNAPSHOT)
+    if not isinstance(record_format, str) or not record_format.strip():
+        raise RecordInputError(
+            f"catalog.record_format must be a format name, got {record_format!r}"
+        )
+    keys = meta.get("record_keys")
+    if record_format == LIBRARY_SNAPSHOT:
+        if keys is not None:
+            raise RecordInputError(
+                f"catalog.record_keys cannot be set for {LIBRARY_SNAPSHOT!r}: "
+                "CORE defines that format"
+            )
+        return record_format, RECORD_KEYS
+    if keys is None:
+        return record_format, frozenset()
+    if not isinstance(keys, list) or not all(
+        isinstance(key, str) and key in RECORD_KEYS for key in keys
+    ):
+        raise RecordInputError(
+            f"catalog.record_keys must be a list from {sorted(RECORD_KEYS)}, "
+            f"got {keys!r}"
+        )
+    return record_format, frozenset(keys)
 
 
 def _rule(entry: dict[str, Any]) -> RecordRule:
@@ -83,20 +147,17 @@ def resolve_record_catalog(catalog_id: str) -> Path:
 
 # ID: 4ca7e7e1-703c-46bb-9265-ac170a829f97
 def read_record(path: Path) -> dict[str, Any]:
-    """A record file: a JSON object in format ``library-snapshot/1`` with an
-    ``items`` object. Anything else raises ``RecordInputError``."""
+    """A record file: a JSON object that names its ``format``. Anything else
+    raises ``RecordInputError``. Whether the format can be judged depends on
+    the catalog (``check_record``)."""
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise RecordInputError(f"cannot read record {path}: {exc}") from exc
     if not isinstance(data, Mapping):
         raise RecordInputError(f"record {path} is not a JSON object")
-    if data.get("format") != RECORD_FORMAT:
-        raise RecordInputError(
-            f"record {path} has format {data.get('format')!r}, expected {RECORD_FORMAT!r}"
-        )
-    if not isinstance(data.get("items"), Mapping):
-        raise RecordInputError(f"record {path} has no items object")
+    if not isinstance(data.get("format"), str):
+        raise RecordInputError(f"record {path} does not name its format")
     return dict(data)
 
 
@@ -105,6 +166,29 @@ async def check_record(
     record: Mapping[str, Any], catalog_id: str
 ) -> tuple[RecordVerdict, int]:
     """Judge ``record`` against the record catalog ``catalog_id`` (ADR-173).
-    Returns the verdict and the number of rules. Stores nothing."""
-    rules = load_record_catalog(resolve_record_catalog(catalog_id))
-    return await evaluate(record, rules), len(rules)
+    Returns the verdict, with what produced it, and the number of rules.
+    A record in a format the catalog does not judge, or with a malformed
+    scope, raises ``RecordInputError``. Stores nothing."""
+    catalog = load_record_catalog(resolve_record_catalog(catalog_id))
+    if record.get("format") != catalog.record_format:
+        raise RecordInputError(
+            f"the record has format {record.get('format')!r}; catalog "
+            f"{catalog_id!r} judges {catalog.record_format!r}"
+        )
+    if catalog.record_format == LIBRARY_SNAPSHOT and not isinstance(
+        record.get("items"), Mapping
+    ):
+        raise RecordInputError("the record has no items object")
+    try:
+        verdict = await evaluate(record, catalog.rules, record_keys=catalog.record_keys)
+    except ValueError as exc:
+        raise RecordInputError(str(exc)) from exc
+    engine_ids = {rule.engine for rule in catalog.rules}
+    basis = VerdictBasis(
+        core_version=importlib.metadata.version("core-runtime"),
+        catalog_id=catalog_id,
+        catalog_version=catalog.version,
+        catalog_sha256=catalog.sha256,
+        plugins=tuple(plugins_used(catalog_id, engine_ids)),
+    )
+    return replace(verdict, basis=basis), len(catalog.rules)

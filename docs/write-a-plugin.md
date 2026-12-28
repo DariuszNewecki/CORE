@@ -6,8 +6,8 @@ finds it by itself; there are no folder settings and no list to edit (ADR-177).
 
 **You need:** Python 3.12 and `core-runtime` 3.3 or later.
 
-A complete example lives in `examples/plugin-example/`: one engine that flags TODO
-markers and one catalog that uses it.
+A complete example lives in `examples/plugin-example/`: an engine that flags TODO
+markers in files and an engine that judges a JSON record, each with its catalog.
 
 ## 1. Declare the plug-in
 
@@ -57,7 +57,48 @@ The rules an engine follows are ADR-176's:
 - `verify` is async.
 - The constructor may ask only for `path_resolver`, `llm_client` and `embedding_client`.
 
-A record engine sets `supports_records = True` and implements `evaluate_record`.
+### An engine that judges records
+
+A record engine judges one JSON record instead of files. An application asks for the
+judgement with [`core-admin record check`](record-check.md). This needs a `core-runtime`
+later than 3.4.5.
+
+The engine sets `supports_records = True`, implements `evaluate_record` and names the
+record catalogs it ships, by id:
+
+```python
+class OrderGate(BaseEngine):
+    engine_id = "order_gate"
+    evidence_class = EvidenceClass.PROVEN
+    supports_records = True
+
+    @classmethod
+    def record_catalogs(cls):
+        return {"order_rules": Path(__file__).parent / "order_rules" / "catalog.yaml"}
+
+    async def evaluate_record(self, record, rule, params):
+        ...  # return a RulePart with its RecordFindings
+```
+
+`verify` is still required; report the file as not evaluated, as the example does.
+
+The catalog names the record format it judges:
+
+```yaml
+catalog:
+  id: order_rules
+  record_format: "warehouse-order/1"
+```
+
+- The record names the same format in its `format` key. CORE refuses any other format. Checking
+  the rest of the record is the engine's job: report a blocking finding when it cannot be judged.
+- Without `record_format`, the catalog judges `library-snapshot/1`, the format CORE defines.
+- `scope`, `load_findings` and `pre_findings` are ordinary content in your own format. To give
+  them the meaning they have in `library-snapshot/1`, list them:
+  `record_keys: [scope, load_findings, pre_findings]`. CORE then keeps only findings on the item ids
+  in `scope`, and carries the caller's findings into the verdict.
+- Record catalogs stay out of the `catalogs` directory: the engine brings them. A
+  `provenance.yaml` goes beside each one.
 
 ## 3. Add content
 
@@ -81,7 +122,7 @@ core-admin plugin check my-plugin --format json > plugin-check.json
 - the manifest;
 - each engine: its declarations, and one run on a minimal input;
 - clashes with CORE's ids or another plug-in's;
-- the plug-in's catalogs and packs.
+- the plug-in's catalogs, record catalogs and packs.
 
 The JSON report (`plugin-check/1`) carries the plug-in's fingerprint. Keep it as
 validation evidence for that exact build.
@@ -99,7 +140,7 @@ validation evidence for that exact build.
 - **A broken plug-in is never a silent pass.** If its manifest is invalid, or it was
   built for another `core_engine_api`, the whole plug-in is skipped with a warning. Rules
   that name its engines then give the engine-missing finding.
-- **No overriding.** An engine id, catalog id or pack id that a plug-in shares with CORE
+- **No overriding.** An engine id, catalog id, record catalog id or pack id that a plug-in shares with CORE
   or with another plug-in stops CORE and names both sides.
 - **CORE says what it loaded.** The log gets one line per plug-in: name, version, engines,
   catalog and pack counts, and a fingerprint (sha256 over the plug-in's installed files).

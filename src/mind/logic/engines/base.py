@@ -185,8 +185,10 @@ class BaseEngine(ABC):
     @classmethod
     # ID: d109b0f0-5c3d-4680-8b2a-995238abb47a
     def record_catalogs(cls) -> dict[str, Path]:
-        """Record catalogs this engine ships beside its module, by catalog id
-        (ADR-173 D15). Empty by default."""
+        """Record catalogs this engine ships beside its module: catalog id to
+        the path of its ``catalog.yaml`` (ADR-173 D15). Empty by default. Part
+        of the promised plug-in contract (ADR-177 D6). An id another engine
+        already uses is refused (ADR-177 D5)."""
         return {}
 
     # ID: 3f3c4b12-bca6-40fb-a30a-feabf48e5487

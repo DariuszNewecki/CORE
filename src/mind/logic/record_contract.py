@@ -48,6 +48,12 @@ def _strength(evidence: EvidenceClass) -> int:
     return _STRENGTH[evidence]
 
 
+# The record format CORE defines itself, and the record keys the evaluator reads
+# on its own account (D7, D12). In any other format a key of that name is the
+# engine's business, unless the catalog declares it (#1672).
+LIBRARY_SNAPSHOT = "library-snapshot/1"
+RECORD_KEYS = frozenset({"scope", "load_findings", "pre_findings"})
+
 # engine_id of a part built from carried findings whose rule is not in the
 # rule set (D12): no engine produced them.
 CARRIED_ENGINE_ID = "carried"
@@ -82,15 +88,31 @@ class RulePart:
 
 
 @dataclass(frozen=True)
+# ID: ec3474e5-23db-497d-b1c1-bbd0327ad91b
+class VerdictBasis:
+    """What produced a verdict: the CORE version, the catalog (id, content
+    version, sha256 of its file) and every plug-in used (name, version,
+    fingerprint). With ``record_sha256`` it makes a verdict traceable."""
+
+    core_version: str
+    catalog_id: str
+    catalog_version: str | None
+    catalog_sha256: str
+    plugins: tuple[Mapping[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
 # ID: 390f17f9-b370-408f-85a8-c4c91fe20d86
 class RecordVerdict:
     """The verdict on a record: aggregated outcome and class, the record's
-    hash, and one part per rule. There is no verdict-level engine id (D5)."""
+    hash, and one part per rule. There is no verdict-level engine id (D5).
+    ``basis`` is None when the rules came from no catalog."""
 
     outcome: Result
     evidence_class: EvidenceClass
     record_sha256: str
     parts: tuple[RulePart, ...]
+    basis: VerdictBasis | None = None
 
     @property
     # ID: 0493cc21-b588-461e-906b-ff7955b0e463
@@ -133,10 +155,15 @@ def part_result(findings: Iterable[RecordFinding]) -> Result:
 # ID: 8c98373b-da02-4ca6-b0a6-47801a953252
 def record_scope(record: Mapping[str, Any]) -> frozenset[str] | None:
     """D7: the record's ``scope`` key, as a set of item ids, or None (judge
-    everything)."""
+    everything). A scope that is not a list of ids raises ``ValueError``: read
+    as ids, it would filter findings out and turn a fail into a pass."""
     scope = record.get("scope")
     if scope is None:
         return None
+    if not isinstance(scope, list | tuple) or not all(
+        isinstance(item, str | int) and not isinstance(item, bool) for item in scope
+    ):
+        raise ValueError(f"scope must be null or a list of item ids, got {scope!r}")
     return frozenset(str(item) for item in scope)
 
 
@@ -315,12 +342,25 @@ def verdict_to_dict(verdict: RecordVerdict) -> dict[str, Any]:
     ``format``, ``outcome``, ``evidence_class``, ``record_sha256``,
     ``rule_ids`` and ``parts`` (``rule_id``, ``engine_id``,
     ``evidence_class``, ``result``, ``findings``: ``rule``, ``item``,
-    ``message``, ``blocking``, ``carried``, ``details``)."""
+    ``message``, ``blocking``, ``carried``, ``details``), and what produced
+    it: ``core_version``, ``catalog`` (``id``, ``version``, ``sha256``) and
+    ``plugins`` (``name``, ``version``, ``fingerprint``), all null for a
+    verdict without a basis."""
+    basis = verdict.basis
     return {
         "format": VERDICT_FORMAT,
         "outcome": verdict.outcome,
         "evidence_class": verdict.evidence_class.value,
         "record_sha256": verdict.record_sha256,
+        "core_version": basis.core_version if basis else None,
+        "catalog": {
+            "id": basis.catalog_id,
+            "version": basis.catalog_version,
+            "sha256": basis.catalog_sha256,
+        }
+        if basis
+        else None,
+        "plugins": [dict(p) for p in basis.plugins] if basis else None,
         "rule_ids": list(verdict.rule_ids),
         "parts": [
             {
@@ -354,7 +394,10 @@ def _carried(record: Mapping[str, Any]) -> list[RecordFinding]:
     """D12: the caller's load_findings and pre_findings, as findings."""
     carried: list[RecordFinding] = []
     for key, default_rule in (("load_findings", "load"), ("pre_findings", "pre")):
-        for entry in record.get(key) or ():
+        entries = record.get(key)
+        if entries is not None and not isinstance(entries, list | tuple):
+            raise ValueError(f"{key} must be a list of findings, got {entries!r}")
+        for entry in entries or ():
             item = entry.get("item")
             carried.append(
                 RecordFinding(
@@ -459,12 +502,27 @@ def record_catalogs() -> dict[str, Any]:
     return EngineRegistry.record_catalogs()
 
 
+# ID: 0259848f-88ab-479f-9b9e-5ed88018a15f
+def plugins_used(catalog_id: str, engine_ids: Iterable[str]) -> list[dict[str, str]]:
+    """The plug-ins behind a judgement, in name order: the one that brings the
+    record catalog and those that bring the engines its rules name."""
+    from mind.logic.engines.registry import EngineRegistry
+
+    ids = {*engine_ids, EngineRegistry.record_catalog_engine(catalog_id)}
+    found = {p.name: p for p in map(EngineRegistry.plugin_of, ids) if p is not None}
+    return [
+        {"name": p.name, "version": p.version, "fingerprint": p.fingerprint}
+        for _, p in sorted(found.items())
+    ]
+
+
 # ID: 0a6f4e8e-3879-481e-bb90-784b0629a54a
 async def evaluate(
     record: Mapping[str, Any],
     rules: Iterable[RecordRule],
     *,
     engine_lookup: Callable[[str], Any] | None = None,
+    record_keys: Iterable[str] | None = None,
 ) -> RecordVerdict:
     """Judge ``record`` against ``rules`` (ADR-173). Async (D6).
 
@@ -472,11 +530,21 @@ async def evaluate(
     added under the rule they name, or as their own part when that rule is
     not in the set (D12); the scope filters findings (D7, D13); the parts
     aggregate per D2, and an empty rule set gives undecided (D8).
+
+    ``record_keys`` names which of ``RECORD_KEYS`` the record's format gives
+    that meaning. By default all of them for ``library-snapshot/1`` and none
+    for any other format. A declared key that is malformed raises
+    ``ValueError``.
     """
     rules = list(rules)
     lookup = engine_lookup or _default_engine_lookup
-    scope = record_scope(record)
-    carried = _carried(record)
+    if record_keys is None:
+        record_keys = (
+            RECORD_KEYS if record.get("format") == LIBRARY_SNAPSHOT else frozenset()
+        )
+    declared = {key: record[key] for key in record_keys if key in record}
+    scope = record_scope(declared)
+    carried = _carried(declared)
     rule_ids = {rule.rule_id for rule in rules}
 
     parts: list[RulePart] = []
@@ -514,17 +582,21 @@ async def evaluate(
 # Re-exported for engines that build parts.
 __all__ = [
     "CARRIED_ENGINE_ID",
+    "LIBRARY_SNAPSHOT",
+    "RECORD_KEYS",
     "VERDICT_FORMAT",
     "RecordFinding",
     "RecordRule",
     "RecordVerdict",
     "RulePart",
+    "VerdictBasis",
     "aggregate",
     "canonical_json",
     "engine_part",
     "evaluate",
     "in_scope",
     "part_result",
+    "plugins_used",
     "record_catalogs",
     "record_items",
     "record_scope",

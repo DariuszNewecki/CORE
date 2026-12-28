@@ -30,7 +30,7 @@ The operator CLI, shipped in `core-runtime`. Generated from the command tree in 
 | [`plugin`](#plugin) | 2 | List installed plug-ins and check one against the plug-in contract. |
 | [`project`](#project) | 3 | Operations for project lifecycle: scaffolding. |
 | [`promote`](#promote) | 1 | Promotions: main's commits the governor approves to run live. |
-| [`record`](#record) | 1 | Judge a resolved record (library-snapshot/1) against a record catalog. |
+| [`record`](#record) | 1 | Judge a resolved record against a record catalog. |
 | [`refactor`](#refactor) | 4 | Refactoring analysis and suggestions |
 | [`runtime`](#runtime) | 6 | Runtime state and health of the running CORE system. |
 | [`secrets`](#secrets) | 4 | Manage encrypted secrets in the database. |
@@ -1499,7 +1499,7 @@ Check an installed plug-in against the plug-in contract.
 
 Checks the manifest, each engine (declarations, a run on a minimal
 input), id collisions with CORE and other plug-ins, and the plug-in's
-catalogs and packs. Exit codes: 0 conforms, 1 problems found, 3 the
+catalogs, record catalogs and packs. Exit codes: 0 conforms, 1 problems found, 3 the
 command could not run (no such plug-in, bad option). Stores nothing.
 
 Examples:
@@ -1626,7 +1626,7 @@ Propose main's newest green commit for promotion to live.
 
 ## `core-admin record` {#record}
 
-Judge a resolved record (library-snapshot/1) against a record catalog.
+Judge a resolved record against a record catalog.
 
 ### `core-admin record check` {#record-check}
 
@@ -1637,7 +1637,8 @@ core-admin record check RECORD_FILE [OPTIONS]
 Judge a resolved record against a record catalog and print the verdict.
 
 Exit codes: 0 pass, 1 fail, 2 undecided (a human must decide), 3 the
-command could not run (unreadable record, unknown catalog, bad option).
+command could not run (unreadable record, a format the catalog does not
+judge, unknown catalog, bad option).
 Stores nothing.
 
 Examples:
@@ -1649,7 +1650,7 @@ Examples:
 
 | Argument / option | Default | Description |
 |---|---|---|
-| `RECORD_FILE` | required | The record to judge: a library-snapshot/1 JSON file. |
+| `RECORD_FILE` | required | The record to judge: a JSON file in the format the catalog judges. |
 | `--catalog`, `-c` | required | Record catalog id, e.g. publication_rules. |
 | `--format` | `text` | `text` (default): the verdict in plain words. `json`: the full verdict, format record-verdict/1. |
 
