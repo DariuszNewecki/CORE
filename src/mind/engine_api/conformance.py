@@ -19,6 +19,10 @@ from mind.logic.engines.contract import (
     declaration_problems,
     engine_id_of,
 )
+from shared.logger import getLogger
+
+
+logger = getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -70,4 +74,29 @@ def engine_id_collisions() -> list[str]:
     return []
 
 
-__all__ = ["ConformanceProblem", "check_engine", "engine_id_collisions"]
+# ID: 96b332bc-47e9-4051-b76b-e71315ccb335
+def record_catalog_collisions() -> list[str]:
+    """The ADR-177 D5 refusal two engines with one record catalog id give, if
+    any, as messages instead of stopping. Call it after
+    ``engine_id_collisions`` found nothing. A hook that fails is not a
+    collision; the check of the plug-in that brings it reports that."""
+    from mind.logic.engines.registry import (
+        DuplicateRecordCatalogIdError,
+        EngineRegistry,
+    )
+
+    try:
+        EngineRegistry.record_catalogs()
+    except DuplicateRecordCatalogIdError as exc:
+        return [str(exc)]
+    except Exception as exc:
+        logger.debug("Record catalogs cannot be listed: %s", exc)
+    return []
+
+
+__all__ = [
+    "ConformanceProblem",
+    "check_engine",
+    "engine_id_collisions",
+    "record_catalog_collisions",
+]

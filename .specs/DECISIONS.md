@@ -1716,7 +1716,14 @@ Record example (format `library-snapshot/1`):
 Amended: ADR-175 (2026-11-12) — D15 superseded; ADR-177 (2026-11-14) — D11 superseded;
 ADR-178 (2026-11-14) — built with #1328 (closed 2026-11-11), before the freeze; until 4.0
 `attestation_gate`, `schema_gate` and `publication_gate` get no new work.  
-Enforced by: `src/mind/logic/record_contract.py`; tests `tests/mind/logic/test_record_contract.py`.
+2026-12-24, governor (#1672) — D7 and D12: `scope`, `load_findings` and `pre_findings` have this
+meaning in `library-snapshot/1`, and in another format only when its catalog lists them in
+`catalog.record_keys`; a malformed one is refused. D9: a catalog names the record format it
+judges (`catalog.record_format`, by default `library-snapshot/1`), and any other format is
+refused. D4: the verdict also names the CORE version, the catalog (id, version, sha256) and
+each plug-in used (version, fingerprint).  
+Enforced by: `src/mind/logic/record_contract.py`, `src/body/services/grc/record_catalog.py`; tests
+`tests/mind/logic/test_record_contract.py`, `tests/body/services/grc/test_record_catalog__formats.py`.
 
 ## ADR-174 — Catalog contract: format schemas, checked at load; warnings in 3.x, refusals in 4.0
 
@@ -1897,8 +1904,10 @@ and catalogs and packs only in the repository or the wheel.
 - **D9 — Not in this ADR.** The publication engine and its catalog stay in CORE until 4.0
   (ADR-175 D2 waits). Supersedes ADR-173 D11; decides ADR-176 D9.
 
+Amended: 2026-12-24, governor (#1672) — D5 and D7 also cover record catalogs, and D6 also
+promises the `record_catalogs` hook of `BaseEngine`.  
 Enforced by: `src/shared/infrastructure/plugins.py` (D1, D2, D4, D8), `EngineRegistry._register` (D3, D5 for
-engines), `src/body/services/grc/catalog_resolver.py` and `pack_loader.py` (D3, D5 for content),
+engines), `EngineRegistry.record_catalogs` (D5 for record catalogs), `src/body/services/grc/catalog_resolver.py` and `pack_loader.py` (D3, D5 for content),
 `src/mind/engine_api/` (D6, D7) and `core-admin plugin check` (D7); schema
 `.intent/META/plugin_manifest.schema.json`; tests `tests/**/test_*plugin*.py`.
 

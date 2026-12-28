@@ -14,7 +14,9 @@ installed plug-in into one report, meant to be kept as validation evidence:
 - id collisions with CORE or other plug-ins: engines, catalogs, packs
   (ADR-177 D5);
 - each catalog through the ADR-174 checks, each pack through the pack loader
-  (ADR-149).
+  (ADR-149);
+- each record catalog an engine ships (``record_catalogs``): the hook, the
+  file, its id, its record format and the ADR-174 checks (ADR-177 D7).
 
 Read-only: the engine run reads the plug-in's own manifest module as its
 sample file; nothing is written or stored.
@@ -28,7 +30,11 @@ from pathlib import Path
 from typing import Any
 
 from mind.engine_api import EngineResult, RulePart
-from mind.engine_api.conformance import check_engine, engine_id_collisions
+from mind.engine_api.conformance import (
+    check_engine,
+    engine_id_collisions,
+    record_catalog_collisions,
+)
 from shared.infrastructure.plugins import (
     InstalledPlugin,
     inspect_plugin,
@@ -59,6 +65,7 @@ class PluginCheckReport:
     core_engine_api: str = ""
     engines: list[str] = field(default_factory=list)
     catalogs: list[str] = field(default_factory=list)
+    record_catalogs: list[str] = field(default_factory=list)
     packs: list[str] = field(default_factory=list)
     problems: list[PluginProblem] = field(default_factory=list)
 
@@ -81,6 +88,7 @@ class PluginCheckReport:
             "core_engine_api": self.core_engine_api,
             "engines": self.engines,
             "catalogs": self.catalogs,
+            "record_catalogs": self.record_catalogs,
             "packs": self.packs,
             "problems": [
                 {"rule": p.rule, "subject": p.subject, "message": p.message}
@@ -138,6 +146,8 @@ async def check_installed_plugin(name: str) -> PluginCheckReport | None:
     report.problems += _collisions(plugin)
     report.catalogs, catalog_problems = _check_catalogs(plugin)
     report.problems += catalog_problems
+    report.record_catalogs, record_problems = _check_record_catalogs(plugin)
+    report.problems += record_problems
     report.packs, pack_problems = _check_packs(plugin)
     report.problems += pack_problems
     return report
@@ -211,6 +221,11 @@ def _collisions(plugin: InstalledPlugin) -> list[PluginProblem]:
         PluginProblem("ADR-177 D5", "engines", message)
         for message in engine_id_collisions()
     ]
+    if not problems:  # with an engine id clash there is no registry to ask
+        problems += [
+            PluginProblem("ADR-177 D5", "record catalogs", message)
+            for message in record_catalog_collisions()
+        ]
     try:
         discover_catalogs()
     except CatalogIdCollisionError as exc:
@@ -234,6 +249,67 @@ def _check_catalogs(plugin: InstalledPlugin) -> tuple[list[str], list[PluginProb
         warnings += check_catalog(path)
     problems = [PluginProblem(w.rule_id, w.catalog, w.message) for w in warnings]
     return sorted(found), problems
+
+
+def _check_record_catalogs(
+    plugin: InstalledPlugin,
+) -> tuple[list[str], list[PluginProblem]]:
+    """Each record catalog the plug-in's engines ship (ADR-177 D7)."""
+    found: set[str] = set()
+    problems: list[PluginProblem] = []
+    for engine_cls in plugin.engines:
+        subject = getattr(engine_cls, "engine_id", engine_cls.__name__)
+        hook = getattr(engine_cls, "record_catalogs", None)
+        if hook is None:
+            continue
+        try:
+            shipped = {str(cid): Path(path) for cid, path in hook().items()}
+        except Exception as exc:
+            problems.append(
+                PluginProblem(
+                    "ADR-177 D7",
+                    subject,
+                    f"record_catalogs does not give catalog ids and paths: {exc}",
+                )
+            )
+            continue
+        for catalog_id, path in shipped.items():
+            found.add(catalog_id)
+            problems += _record_catalog_problems(catalog_id, path)
+    return sorted(found), problems
+
+
+def _record_catalog_problems(catalog_id: str, path: Path) -> list[PluginProblem]:
+    import yaml
+
+    from body.services.grc.catalog_contract import check_catalog
+    from body.services.grc.record_catalog import RecordInputError, judged_format
+
+    if not path.is_file():
+        return [PluginProblem("ADR-177 D7", catalog_id, f"has no file at {path}")]
+    problems = [
+        PluginProblem(w.rule_id, catalog_id, w.message) for w in check_catalog(path)
+    ]
+    try:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return problems  # check_catalog has reported it
+    if not isinstance(data, dict) or not isinstance(data.get("catalog"), dict):
+        return problems  # likewise
+    declared = data["catalog"].get("id")
+    if declared != catalog_id:
+        problems.append(
+            PluginProblem(
+                "ADR-177 D7",
+                catalog_id,
+                f"the engine calls it {catalog_id!r}, its file {declared!r}",
+            )
+        )
+    try:
+        judged_format(data)
+    except RecordInputError as exc:
+        problems.append(PluginProblem("ADR-173 D7", catalog_id, str(exc)))
+    return problems
 
 
 def _check_packs(plugin: InstalledPlugin) -> tuple[list[str], list[PluginProblem]]:

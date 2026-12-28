@@ -8,11 +8,28 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **`core-admin record check` judges any plug-in's record format (#1672).** A record catalog names the format it judges
+  (`catalog.record_format`); a record in another format is refused with the reason (exit 3), never judged.
+  `library-snapshot/1` works as before. The `record_catalogs` hook is now part of the promised plug-in contract, and
+  `core-admin plugin check` covers it. Example in `examples/plugin-example/`; guide in "Write a CORE plug-in".
+- **A record verdict says what produced it (#1672).** The JSON names the CORE version, the catalog (id, version, sha256)
+  and each plug-in used (version, fingerprint). Fields are only added; the format stays `record-verdict/1`.
+
 ### Changed
 
 - **`core-admin record check` stays in CORE at 4.0 (#1672, ADR-175 D4).** It is the general way to ask for a judgement by
   an installed record engine. This replaces the notice in 3.3.0 that it would leave. The four engines of ADR-178,
   with `publication_gate` and its catalog, and `core-admin grc gap-analysis` still leave.
+
+### Fixed
+
+- **A malformed `scope` could turn a failing record into a pass (#1672).** A `scope` given as text or as an object was
+  read as a list of item ids, so findings outside it were dropped. It is now refused (exit 3). In a plug-in's own format,
+  `scope`, `load_findings` and `pre_findings` have a special meaning only when the catalog says so.
+- **Two record catalogs with the same id (#1672, ADR-177 D5):** the last one loaded won silently. CORE now refuses and
+  names both engines.
 
 ## [3.4.5] — 2026-12-24
 

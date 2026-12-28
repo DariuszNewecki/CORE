@@ -30,6 +30,7 @@ def _render_text(report: PluginCheckReport) -> str:
             f"core_engine_api: {report.core_engine_api}",
             f"Engines: {', '.join(report.engines) or 'none'}",
             f"Catalogs: {', '.join(report.catalogs) or 'none'}",
+            f"Record catalogs: {', '.join(report.record_catalogs) or 'none'}",
             f"Packs: {', '.join(report.packs) or 'none'}",
         ]
     lines.append("")
@@ -55,7 +56,7 @@ async def check_command(
 
     Checks the manifest, each engine (declarations, a run on a minimal
     input), id collisions with CORE and other plug-ins, and the plug-in's
-    catalogs and packs. Exit codes: 0 conforms, 1 problems found, 3 the
+    catalogs, record catalogs and packs. Exit codes: 0 conforms, 1 problems found, 3 the
     command could not run (no such plug-in, bad option). Stores nothing.
 
     Examples:

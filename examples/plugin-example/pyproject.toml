@@ -1,4 +1,5 @@
-# A minimal CORE plug-in (ADR-177): one engine and one catalog.
+# A minimal CORE plug-in (ADR-177): one file engine and one record
+# engine, each with the catalog that uses it.
 # Install it next to core-runtime (pip install -e examples/plugin-example) and
 # CORE finds it by itself; check it with: core-admin plugin check core-plugin-example
 [build-system]
@@ -7,8 +8,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "core-plugin-example"
-version = "0.1.0"
-description = "Example CORE plug-in: an engine that flags TODO markers, and a catalog that uses it."
+version = "0.2.0"
+description = "Example CORE plug-in: an engine for files and one for records, each with a catalog."
 requires-python = ">=3.12"
 license = { text = "MIT" }
 dependencies = ["core-runtime>=3.3"]
@@ -20,4 +21,4 @@ core-plugin-example = "core_plugin_example:MANIFEST"
 where = ["src"]
 
 [tool.setuptools.package-data]
-core_plugin_example = ["catalogs/*.yaml", "catalogs/*/*/*.yaml"]
+core_plugin_example = ["catalogs/*.yaml", "catalogs/*/*/*.yaml", "record_catalogs/*/*.yaml"]
