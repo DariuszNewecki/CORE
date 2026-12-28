@@ -44,7 +44,7 @@ finding and annotates the offending lines. See
        runs-on: ubuntu-latest
        steps:
          - uses: actions/checkout@v4
-         - uses: DariuszNewecki/CORE@v3.4.5
+         - uses: DariuszNewecki/CORE@v3.4.6
            with:
              severity: block
    ```

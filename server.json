@@ -8,13 +8,13 @@
     "source": "github"
   },
   "websiteUrl": "https://dariusznewecki.github.io/CORE/connect-an-assistant/",
-  "version": "3.4.5",
+  "version": "3.4.6",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "core-runtime",
-      "version": "3.4.5",
+      "version": "3.4.6",
       "runtimeHint": "uvx",
       "transport": {
         "type": "stdio"

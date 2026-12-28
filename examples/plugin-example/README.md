@@ -12,7 +12,7 @@ core-admin plugin list
 core-admin plugin check core-plugin-example
 ```
 
-Judge the example records (needs a CORE later than 3.4.5):
+Judge the example records (needs CORE 3.4.6 or later):
 
 ```
 core-admin record check examples/plugin-example/records/order_pass.json --catalog example_order_rules

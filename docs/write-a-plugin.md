@@ -60,8 +60,8 @@ The rules an engine follows are ADR-176's:
 ### An engine that judges records
 
 A record engine judges one JSON record instead of files. An application asks for the
-judgement with [`core-admin record check`](record-check.md). This needs a `core-runtime`
-later than 3.4.5.
+judgement with [`core-admin record check`](record-check.md). This needs `core-runtime`
+3.4.6 or later.
 
 The engine sets `supports_records = True`, implements `evaluate_record` and names the
 record catalogs it ships, by id:
