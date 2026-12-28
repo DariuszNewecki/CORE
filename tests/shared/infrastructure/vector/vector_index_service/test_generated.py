@@ -111,3 +111,34 @@ async def test_VectorIndexService_index_items():
     qdrant_service.get_stored_hashes.assert_awaited_once_with("test_collection")
     service._process_batch.assert_awaited_once()
     assert results == [expected_result]
+
+
+# ID: 6cfb7bd4-d451-44de-acd2-a55768da2437
+async def test_VectorIndexService_query():
+    embedder = MagicMock()
+    embedder.get_embedding = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    hit = MagicMock()
+    hit.score = 0.95
+    hit.payload = {"id": "doc-1", "text": "hello"}
+
+    qdrant = MagicMock()
+    qdrant.search = AsyncMock(return_value=[hit])
+
+    service = VectorIndexService(
+        qdrant_service=qdrant,
+        collection_name="test_collection",
+        embedder=embedder,
+        vector_dim=3,
+    )
+
+    results = await service.query("hello world", limit=5, score_threshold=0.5)
+
+    embedder.get_embedding.assert_awaited_once_with("hello world")
+    qdrant.search.assert_awaited_once_with(
+        collection_name="test_collection",
+        query_vector=[0.1, 0.2, 0.3],
+        limit=5,
+        score_threshold=0.5,
+    )
+    assert results == [{"score": 0.95, "payload": {"id": "doc-1", "text": "hello"}}]
