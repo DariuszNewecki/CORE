@@ -25,3 +25,22 @@ def test_RequirementVerdict_is_verdict():
 
     instance.status = "unavailable"
     assert evaluate(instance) is False
+
+
+from shared.models.grc_verdict import Applicability
+
+
+# ID: 5ef84e98-766c-4c8a-8096-12516870645e
+def test_Applicability():
+    assert Applicability.IN_SCOPE.value == "in_scope"
+    assert Applicability.OUT_OF_SCOPE.value == "out_of_scope"
+    assert Applicability.UNCERTAIN.value == "uncertain"
+
+    assert str(Applicability.IN_SCOPE) == "in_scope"
+    assert str(Applicability.OUT_OF_SCOPE) == "out_of_scope"
+    assert str(Applicability.UNCERTAIN) == "uncertain"
+
+    assert Applicability("in_scope") is Applicability.IN_SCOPE
+    assert Applicability("out_of_scope") is Applicability.OUT_OF_SCOPE
+    assert Applicability("uncertain") is Applicability.UNCERTAIN
+    assert isinstance(Applicability.IN_SCOPE, str)
