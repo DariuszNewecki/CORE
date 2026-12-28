@@ -44,3 +44,19 @@ def test_Applicability():
     assert Applicability("out_of_scope") is Applicability.OUT_OF_SCOPE
     assert Applicability("uncertain") is Applicability.UNCERTAIN
     assert isinstance(Applicability.IN_SCOPE, str)
+
+
+from shared.models.grc_verdict import RequirementStatus
+
+
+# ID: c2fb65df-dfc6-473a-b038-286b83b8dfdd
+def test_RequirementStatus():
+    assert RequirementStatus.SATISFIED.value == "satisfied"
+    assert str(RequirementStatus.SATISFIED) == "satisfied"
+    assert RequirementStatus.NOT_COVERED.value == "not_covered"
+    assert str(RequirementStatus.NOT_COVERED) == "not_covered"
+    assert (
+        RequirementStatus("covered_unauthoritatively")
+        is RequirementStatus.COVERED_UNAUTHORITATIVELY
+    )
+    assert RequirementStatus.UNAVAILABLE.value == "unavailable"
