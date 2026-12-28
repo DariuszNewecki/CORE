@@ -83,3 +83,27 @@ def test_ApplicabilityAssessment():
     assert assessment.detected_domains == ["security", "compliance"]
     assert assessment.rationale == "Framework clearly applies to the corpus."
     assert assessment.requires_confirmation is False
+
+
+# ID: 53c7c93f-397b-4c27-b55e-909f31ea52a0
+def test_ApplicabilityAssessment_requires_confirmation():
+    in_scope = ApplicabilityAssessment(
+        framework_id="fw-1",
+        evidence_class="class-a",
+        applicability=Applicability.IN_SCOPE,
+    )
+    assert in_scope.requires_confirmation is False
+
+    out_of_scope = ApplicabilityAssessment(
+        framework_id="fw-1",
+        evidence_class="class-a",
+        applicability=Applicability.OUT_OF_SCOPE,
+    )
+    assert out_of_scope.requires_confirmation is True
+
+    uncertain = ApplicabilityAssessment(
+        framework_id="fw-1",
+        evidence_class="class-a",
+        applicability=Applicability.UNCERTAIN,
+    )
+    assert uncertain.requires_confirmation is True
