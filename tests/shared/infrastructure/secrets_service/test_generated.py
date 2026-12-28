@@ -26,3 +26,18 @@ def test_SecretsService_encrypt():
     assert isinstance(encrypted, str)
     assert encrypted != plaintext
     assert Fernet(key.encode()).decrypt(encrypted.encode()).decode() == plaintext
+
+
+from unittest.mock import MagicMock
+
+
+# ID: a88cdbfd-9fd5-44f2-9d6f-f80141228542
+def test_SecretsService_decrypt():
+    service = SecretsService.__new__(SecretsService)
+    service.cipher = MagicMock()
+    service.cipher.decrypt.return_value = b"my-secret-value"
+
+    result = SecretsService.decrypt(service, "encrypted-token")
+
+    assert result == "my-secret-value"
+    service.cipher.decrypt.assert_called_once_with(b"encrypted-token")
