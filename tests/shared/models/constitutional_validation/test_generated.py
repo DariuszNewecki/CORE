@@ -155,3 +155,19 @@ def test_ConstitutionalValidationResult_has_errors():
 
         result.violations = ["warn", "err"]
         assert result.has_errors() is True
+
+
+from shared.models.constitutional_validation import ConstitutionalFileValidationResult
+
+
+# ID: 9a96b186-bd93-4616-8baf-3b3b6bce40e6
+def test_ConstitutionalFileValidationResult():
+    result = ConstitutionalFileValidationResult(
+        is_valid=True,
+        file_path="src/example.py",
+        schema_path="schemas/example.json",
+    )
+
+    assert result.is_valid is True
+    assert result.file_path == "src/example.py"
+    assert result.schema_path == "schemas/example.json"
