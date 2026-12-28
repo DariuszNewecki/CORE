@@ -160,3 +160,14 @@ def test_getLogger():
 
         assert result is sentinel
         mock_get_logger.assert_called_once_with("my_logger")
+
+
+from shared.logger import apply_log_level
+
+
+# ID: bc841bca-4c07-48c3-9555-0eb8e2db0ab0
+def test_apply_log_level():
+    with patch("shared.logger._configure_root_logger") as mock_configure:
+        apply_log_level("DEBUG")
+
+    mock_configure.assert_called_once_with(level="DEBUG")
