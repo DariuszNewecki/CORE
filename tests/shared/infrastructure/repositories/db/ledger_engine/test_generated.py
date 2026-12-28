@@ -118,3 +118,26 @@ async def test_read_applied():
 
     assert applied == {"001_init", "002_users"}
     session.execute.assert_awaited_once()
+
+
+from shared.infrastructure.repositories.db.ledger_engine import get_applied
+
+
+# ID: 64f38c54-2dc0-44e1-95c7-b95c755b77d8
+async def test_get_applied():
+    session = MagicMock()
+    session.__aenter__ = AsyncMock(return_value=session)
+    session.__aexit__ = AsyncMock(return_value=False)
+
+    session_factory = MagicMock(return_value=session)
+    expected = {"0001_init"}
+
+    with patch(
+        "shared.infrastructure.repositories.db.ledger_engine.read_applied",
+        new=AsyncMock(return_value=expected),
+    ) as mock_read_applied:
+        result = await get_applied(session_factory=session_factory)
+
+    assert result == expected
+    session_factory.assert_called_once_with()
+    mock_read_applied.assert_awaited_once_with(session)
