@@ -130,3 +130,34 @@ def test_SecretsService_delete_secret():
     mock_audit.assert_awaited_once_with(
         mock_db, "my-secret-key", cognitive_role="tester", action="Deleted"
     )
+
+
+# ID: 268e697d-a4da-4325-883d-9131afb16dba
+async def test_SecretsService_list_secrets():
+    master_key = Fernet.generate_key().decode()
+    service = SecretsService(master_key)
+
+    mock_result = MagicMock()
+    mock_result.fetchall.return_value = [
+        ("api_key", "2024-01-02T00:00:00", "2024-01-01T00:00:00"),
+        ("db_password", "2024-02-02T00:00:00", "2024-02-01T00:00:00"),
+    ]
+
+    mock_db = AsyncMock()
+    mock_db.execute = AsyncMock(return_value=mock_result)
+
+    secrets_list = await service.list_secrets(mock_db)
+
+    mock_db.execute.assert_awaited_once()
+    assert secrets_list == [
+        {
+            "key": "api_key",
+            "last_rotated_at": "2024-01-02T00:00:00",
+            "created_at": "2024-01-01T00:00:00",
+        },
+        {
+            "key": "db_password",
+            "last_rotated_at": "2024-02-02T00:00:00",
+            "created_at": "2024-02-01T00:00:00",
+        },
+    ]
