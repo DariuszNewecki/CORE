@@ -148,3 +148,27 @@ class TestTaskParams:
         assert params.code is None
         assert params.symbol_name is None
         assert params.justification is None
+
+
+# ID: e80c8a11-903d-4c44-b3f7-41aa62cc2e41
+def test_TaskParams():
+    params = TaskParams(
+        file_path="src/shared/models/execution_models.py",
+        code="print('hello')",
+        symbol_name="TaskParams",
+        justification="test justification",
+        tag="unit",
+    )
+
+    assert params.file_path == "src/shared/models/execution_models.py"
+    assert params.code == "print('hello')"
+    assert params.symbol_name == "TaskParams"
+    assert params.justification == "test justification"
+    assert params.tag == "unit"
+
+    defaults = TaskParams()
+    assert defaults.file_path is None
+    assert defaults.code is None
+    assert defaults.symbol_name is None
+    assert defaults.justification is None
+    assert defaults.tag is None
