@@ -237,3 +237,24 @@ def test_ConstitutionalBatchValidationResult_total_files():
 
     batch.results = []
     assert batch.total_files == 0
+
+
+# ID: c5b6f895-813c-413a-ac70-5cffe0b24bfa
+def test_ConstitutionalBatchValidationResult_total_errors() -> None:
+    from shared.models.constitutional_validation import (
+        ConstitutionalBatchValidationResult,
+    )
+
+    r1 = MagicMock()
+    r1.error_count.return_value = 2
+    r2 = MagicMock()
+    r2.error_count.return_value = 0
+    r3 = MagicMock()
+    r3.error_count.return_value = 3
+
+    batch = ConstitutionalBatchValidationResult(results=[r1, r2, r3])
+
+    assert batch.total_errors == 5
+    r1.error_count.assert_called_once()
+    r2.error_count.assert_called_once()
+    r3.error_count.assert_called_once()
