@@ -12,3 +12,18 @@ def test_RootedRepository(tmp_path):
 
     resolved = repo.resolve_rel("subdir/file.txt")
     assert resolved == (tmp_path / "subdir" / "file.txt").resolve()
+
+
+from pathlib import Path
+
+from shared.infrastructure.rooted_repository import RootedRepository
+
+
+# ID: 8e2950d4-3295-4829-b6be-903f57e4292d
+def test_RootedRepository_root():
+    repo = RootedRepository.__new__(RootedRepository)
+    repo._root = Path("/tmp/some-root")
+
+    result = repo.root
+
+    assert result == Path("/tmp/some-root")
