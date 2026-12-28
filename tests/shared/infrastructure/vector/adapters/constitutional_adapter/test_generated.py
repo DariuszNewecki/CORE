@@ -61,3 +61,37 @@ def test_ConstitutionalAdapter_policies_to_items():
         ["policy_a", "policy_b"], doc_type="policy", key_root="policies"
     )
     assert result == expected_items
+
+
+# ID: 8a0ac608-dc13-4d8e-abd3-9030360fdcd8
+def test_ConstitutionalAdapter_patterns_to_items():
+    mock_repo = MagicMock()
+    mock_repo.root = "/tmp/intent"
+
+    pattern_ref = MagicMock()
+    pattern_ref.path = "/repo/context/architecture/patterns/clean_arch.md"
+    other_ref = MagicMock()
+    other_ref.path = "/repo/context/decisions/adr-001.md"
+
+    mock_repo.list_policies.return_value = [pattern_ref, other_ref]
+
+    with patch(
+        "shared.infrastructure.vector.adapters.constitutional_adapter.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        adapter = ConstitutionalAdapter(intent_repository=mock_repo)
+
+    expected_item = MagicMock()
+    with patch.object(
+        adapter, "_process_policy_refs", return_value=[expected_item]
+    ) as mock_process:
+        result = adapter.patterns_to_items()
+
+    assert result == [expected_item]
+    mock_process.assert_called_once_with(
+        [pattern_ref],
+        doc_type="pattern",
+        key_root="policies",
+    )
+    mock_repo.initialize.assert_called_once()
+    mock_repo.list_policies.assert_called_once()
