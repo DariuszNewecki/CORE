@@ -118,3 +118,25 @@ def test_ConstitutionalValidationResult_error_count():
         ],
     )
     assert result.error_count() == 2
+
+
+from unittest.mock import patch
+
+
+# ID: ab40473e-03b4-4b68-b49c-b7821f5baa0f
+def test_ConstitutionalValidationResult_warning_count():
+    result = ConstitutionalValidationResult.__new__(ConstitutionalValidationResult)
+    v1 = MagicMock()
+    v2 = MagicMock()
+    v3 = MagicMock()
+    result.violations = [v1, v2, v3]
+
+    with patch(
+        "shared.models.constitutional_validation._get_severity",
+        side_effect=lambda v: (
+            "warning" if v is v1 else ("error" if v is v2 else "warning")
+        ),
+    ):
+        count = result.warning_count()
+
+    assert count == 2
