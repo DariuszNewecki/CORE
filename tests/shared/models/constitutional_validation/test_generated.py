@@ -22,3 +22,51 @@ def test_ViolationLike():
     for attr in ("severity", "rule_name", "message", "path"):
         assert hasattr(violation, attr)
         assert isinstance(getattr(violation, attr), str)
+
+
+from shared.models.constitutional_validation import ConstitutionalValidationResult
+
+
+# ID: 3b983383-0f18-41f7-a7b3-a27c6ac84b3e
+def test_ConstitutionalValidationResult():
+    result = ConstitutionalValidationResult(is_valid=True)
+
+    assert result.is_valid is True
+    assert len(result.violations) == 0
+    assert len(result) == 0
+    assert result.source == "unknown"
+    assert result.metadata == {}
+    assert result.error_count() == 0
+    assert result.warning_count() == 0
+    assert result.has_errors() is False
+
+    result.add_violation({"severity": "warning", "message": "warn"})
+    assert result.is_valid is False
+    assert len(result) == 1
+    assert result.warning_count() == 1
+    assert result.error_count() == 0
+    assert result.has_errors() is False
+
+    result.add_violation({"severity": "error", "message": "err"})
+    assert len(result) == 2
+    assert result.warning_count() == 1
+    assert result.error_count() == 1
+    assert result.has_errors() is True
+
+    other = ConstitutionalValidationResult(
+        is_valid=False,
+        violations=[{"severity": "error", "message": "other"}],
+        metadata={"k": "v"},
+    )
+    result.metadata["a"] = 1
+    result.merge(other)
+    assert len(result) == 3
+    assert result.is_valid is False
+    assert result.error_count() == 2
+    assert result.metadata == {"a": 1, "k": "v"}
+
+    valid_other = ConstitutionalValidationResult(is_valid=True, metadata={"z": 2})
+    result.merge(valid_other)
+    assert result.is_valid is False
+    assert result.metadata["z"] == 2
+    assert len(result) == 3
