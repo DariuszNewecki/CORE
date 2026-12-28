@@ -26,3 +26,25 @@ def test_RefusalResult():
     assert "Suggestion:" in message
     assert "Refusal type: boundary" in message
     assert "Original request: write to .intent/" in message
+
+
+# ID: 97fd7856-3eb8-4186-ae2e-ca60cfafcb54
+def test_boundary_violation():
+    result = RefusalResult.boundary_violation(
+        component_id="planner",
+        phase="planning",
+        reason="Requested path crosses .intent/ boundary",
+        boundary=".intent/",
+        original_request="Write to .intent/secret.yaml",
+    )
+
+    assert isinstance(result, RefusalResult)
+    assert result.component_id == "planner"
+    assert result.ok is False
+    assert result.data == {"boundary": ".intent/"}
+    assert result.phase == "planning"
+    assert result.confidence == 1.0
+    assert result.reason == "Requested path crosses .intent/ boundary"
+    assert "cannot cross .intent/ boundary" in result.suggested_action
+    assert result.refusal_type == "boundary"
+    assert result.original_request == "Write to .intent/secret.yaml"
