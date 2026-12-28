@@ -140,3 +140,18 @@ def test_ConstitutionalValidationResult_warning_count():
         count = result.warning_count()
 
     assert count == 2
+
+
+# ID: d91e21b5-3c0c-4b68-9186-4c3ab4e28454
+def test_ConstitutionalValidationResult_has_errors():
+    result = ConstitutionalValidationResult(is_valid=True, violations=[])
+
+    with patch(
+        "shared.models.constitutional_validation._get_severity",
+        side_effect=lambda v: "error" if v == "err" else "warning",
+    ):
+        result.violations = ["warn"]
+        assert result.has_errors() is False
+
+        result.violations = ["warn", "err"]
+        assert result.has_errors() is True
