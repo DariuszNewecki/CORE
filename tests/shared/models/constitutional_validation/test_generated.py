@@ -70,3 +70,17 @@ def test_ConstitutionalValidationResult():
     assert result.is_valid is False
     assert result.metadata["z"] == 2
     assert len(result) == 3
+
+
+from unittest.mock import MagicMock
+
+
+# ID: b0b3f3e1-70a5-4ae3-a2f0-cbf2b9d854bb
+def test_ConstitutionalValidationResult_add_violation():
+    result = ConstitutionalValidationResult(is_valid=True)
+    violation = MagicMock()
+
+    result.add_violation(violation)
+
+    assert violation in result.violations
+    assert result.is_valid is False
