@@ -33,3 +33,35 @@ def test_JsonFormatter():
     assert data["activity"] == "unit_test"
     assert data["custom_field"] == "custom_value"
     assert "timestamp" in data
+
+
+from unittest.mock import MagicMock
+
+
+# ID: ac6f6cc6-8904-49ac-b5cd-129073fef88c
+def test_JsonFormatter_format():
+    formatter = JsonFormatter()
+    record = logging.LogRecord(
+        name="my.logger",
+        level=logging.INFO,
+        pathname="/path/to/module.py",
+        lineno=42,
+        msg="hello %s",
+        args=("world",),
+        exc_info=None,
+    )
+    mock_format_exception = MagicMock(return_value="Traceback...")
+    formatter.formatException = mock_format_exception
+
+    result = formatter.format(record)
+
+    data = json.loads(result)
+    assert data["level"] == "INFO"
+    assert data["message"] == "hello world"
+    assert data["logger"] == "my.logger"
+    assert data["module"] == "module"
+    assert data["line"] == 42
+    assert "timestamp" in data
+    assert "run_id" not in data
+    assert "exception" not in data
+    mock_format_exception.assert_not_called()
