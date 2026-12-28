@@ -132,3 +132,26 @@ async def test_TaskRepository_set_approval():
     assert mock_task.requires_approval is True
     mock_session.commit.assert_awaited_once()
     mock_session.refresh.assert_awaited_once_with(mock_task)
+
+
+# ID: 840c7136-d7cd-46a7-a18c-95ef63a8f4dd
+async def test_TaskRepository_list_children():
+    child_one = MagicMock()
+    child_two = MagicMock()
+
+    scalars = MagicMock()
+    scalars.all.return_value = [child_one, child_two]
+
+    result = MagicMock()
+    result.scalars.return_value = scalars
+
+    session = MagicMock()
+    session.execute = AsyncMock(return_value=result)
+
+    repo = TaskRepository(session)
+    parent_task_id = uuid4()
+
+    children = await repo.list_children(parent_task_id)
+
+    assert children == [child_one, child_two]
+    session.execute.assert_awaited_once()
