@@ -38,3 +38,22 @@ def test_get_severity_style():
     assert get_severity_style(AuditSeverity.BLOCK) == "bold red"
     assert get_severity_style(AuditSeverity.HIGH) == "bold yellow"
     assert get_severity_style(AuditSeverity.INFO) == "cyan"
+
+
+from shared.models.audit_rendering import is_not_evaluated
+
+
+# ID: 31f6a133-14ab-43b9-83c2-2fbde1a37cf0
+def test_is_not_evaluated():
+    class _Finding:
+        def __init__(self, context):
+            self.context = context
+
+    assert is_not_evaluated(_Finding({"finding_type": "ENFORCEMENT_FAILURE"})) is True
+    assert (
+        is_not_evaluated(_Finding({"finding_type": "ENFORCEMENT_UNAVAILABLE"})) is True
+    )
+    assert is_not_evaluated(_Finding({"finding_type": "CONTENT_NOT_EVALUATED"})) is True
+    assert is_not_evaluated(_Finding({"finding_type": "POLICY_VIOLATION"})) is False
+    assert is_not_evaluated(_Finding({})) is False
+    assert is_not_evaluated(_Finding("not-a-dict")) is False
