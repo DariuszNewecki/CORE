@@ -69,3 +69,27 @@ async def test_ledger_exists():
 
     assert result is True
     mock_session.execute.assert_awaited_once()
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import (
+    ledger_has_reconciled_column,
+)
+
+
+@pytest.mark.asyncio
+# ID: 4ea1c9b9-aa03-4134-8855-52c7cac44ce8
+async def test_ledger_has_reconciled_column():
+    result = MagicMock()
+    result.scalar_one.return_value = True
+
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=result)
+
+    assert await ledger_has_reconciled_column(session) is True
+
+    session.execute.assert_awaited_once()
+    args, _ = session.execute.call_args
+    assert "reconciled" in str(args[0])
+    assert "information_schema.columns" in str(args[0])
