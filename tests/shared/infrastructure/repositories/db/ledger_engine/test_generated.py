@@ -279,3 +279,62 @@ async def test_record_ledger_row():
     mock_read_applied.assert_awaited_once_with(session)
     mock_record.assert_awaited_once_with(session, "mig-001", reconciled=True)
     session.execute.assert_awaited_once()
+
+
+from pathlib import Path
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import (
+    MigrationEntry,
+    apply_migration,
+)
+
+
+@pytest.mark.asyncio
+# ID: 7e709560-18fe-4dd2-97d8-06ded049e80e
+async def test_apply_migration(tmp_path: Path):
+    sql_path = tmp_path / "001.sql"
+    sql_path.write_text(
+        "-- name: create-table\nCREATE TABLE foo (id INT);\n", encoding="utf-8"
+    )
+
+    entry = MigrationEntry(
+        id="001_create_table",
+        transactional=True,
+        reconcilable=False,
+        verify=None,
+    )
+
+    session = AsyncMock()
+    session.begin = MagicMock()
+    session.begin.return_value.__aenter__ = AsyncMock(return_value=None)
+    session.begin.return_value.__aexit__ = AsyncMock(return_value=False)
+    session.execute = AsyncMock()
+    session_factory = MagicMock()
+    session_factory.return_value.__aenter__ = AsyncMock(return_value=session)
+    session_factory.return_value.__aexit__ = AsyncMock(return_value=False)
+
+    prepared = MagicMock()
+    prepared.statements = ["CREATE TABLE foo (id INT)"]
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.ledger_engine.prepare_migration_sql",
+            return_value=prepared,
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.ledger_engine.read_applied",
+            new=AsyncMock(return_value=set()),
+        ),
+        patch(
+            "shared.infrastructure.repositories.db.ledger_engine._record",
+            new=AsyncMock(return_value=False),
+        ),
+    ):
+        result = await apply_migration(entry, sql_path, session_factory=session_factory)
+
+    assert result == MigrationResult(
+        entry.id, MigrationOutcome.APPLIED, len(prepared.statements)
+    )
+    assert session.execute.await_count == 2  # lock + statement
