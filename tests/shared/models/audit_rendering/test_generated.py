@@ -19,3 +19,10 @@ def test_SeverityGroup():
     assert group.findings == findings
     assert group.count == 2
     assert group.count == len(group.findings)
+
+
+# ID: bb3cd13c-e324-4f2d-82ec-fdd605361a42
+def test_SeverityGroup_count():
+    group = SeverityGroup(severity="high", findings=[object(), object(), object()])
+    result = group.count
+    assert result == 3
