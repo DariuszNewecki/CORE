@@ -24,3 +24,25 @@ def test_render_ledger_seed():
         in result
     )
     assert result.endswith("\n")
+
+
+# ID: c4c03bb7-15cd-4b58-a60f-20c4e0ae3f5a
+def test_parse_ledger_seed():
+    from shared.infrastructure.repositories.db.ledger_seed import parse_ledger_seed
+
+    schema_text = "\n".join(
+        [
+            "-- some preamble",
+            "-- CORE-LEDGER-SEED-BEGIN",
+            "INSERT INTO core.system_config (id) VALUES (gen_random_uuid());",
+            "INSERT INTO core._migrations (id, reconciled) VALUES ('seed-0001', false);",
+            "INSERT INTO core._migrations (id, reconciled) VALUES ('seed-0002', false);",
+            "INSERT INTO core._migrations (id, reconciled) VALUES ('o''brien', false);",
+            "-- CORE-LEDGER-SEED-END",
+            "-- trailing content",
+        ]
+    )
+
+    result = parse_ledger_seed(schema_text)
+
+    assert result == ["seed-0001", "seed-0002", "o'brien"]
