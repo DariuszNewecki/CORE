@@ -105,3 +105,16 @@ def test_ConstitutionalValidationResult_merge():
     assert result.violations == ["violation_1", "violation_2"]
     assert result.is_valid is False
     assert result.metadata == {"a": 1, "b": 2}
+
+
+# ID: 7cee83c7-ff03-49e2-8978-7785c0c8acfa
+def test_ConstitutionalValidationResult_error_count():
+    result = ConstitutionalValidationResult(
+        is_valid=False,
+        violations=[
+            {"severity": "error", "message": "bad one"},
+            {"severity": "warning", "message": "warn one"},
+            {"severity": "error", "message": "bad two"},
+        ],
+    )
+    assert result.error_count() == 2
