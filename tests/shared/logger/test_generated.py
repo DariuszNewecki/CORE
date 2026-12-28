@@ -93,3 +93,29 @@ def test_HumanFormatter():
 
     # Explicit datefmt uses strftime path.
     assert formatter.formatTime(record, "%Y/%m/%d") == "2024/01/02"
+
+
+from shared.logger import SdDaemonPrefixFormatter
+
+
+# ID: 089e09cb-f61b-4dbe-9388-50893bccfd92
+def test_SdDaemonPrefixFormatter():
+    inner = MagicMock(spec=logging.Formatter)
+    inner.format.return_value = "first line\nsecond line"
+
+    formatter = SdDaemonPrefixFormatter(inner)
+
+    record = logging.LogRecord(
+        name="shared.logger",
+        level=logging.ERROR,
+        pathname=__file__,
+        lineno=1,
+        msg="boom",
+        args=(),
+        exc_info=None,
+    )
+
+    result = formatter.format(record)
+
+    assert result == "<3>first line\n<3>second line"
+    inner.format.assert_called_once_with(record)
