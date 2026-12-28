@@ -119,3 +119,26 @@ def test_SdDaemonPrefixFormatter():
 
     assert result == "<3>first line\n<3>second line"
     inner.format.assert_called_once_with(record)
+
+
+# ID: b7af64bb-691b-4056-8339-a1e873133059
+def test_SdDaemonPrefixFormatter_format():
+    inner = MagicMock(spec=logging.Formatter)
+    inner.format.return_value = "first line\nsecond line"
+
+    formatter = SdDaemonPrefixFormatter(inner)
+
+    record = logging.LogRecord(
+        name="test.logger",
+        level=logging.ERROR,
+        pathname=__file__,
+        lineno=42,
+        msg="something went wrong",
+        args=(),
+        exc_info=None,
+    )
+
+    result = formatter.format(record)
+
+    assert result == "<3>first line\n<3>second line"
+    inner.format.assert_called_once_with(record)
