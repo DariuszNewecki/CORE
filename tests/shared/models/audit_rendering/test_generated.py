@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+from unittest.mock import MagicMock
+
+from shared.models.audit_rendering import SeverityGroup
+
+
+# ID: 68dd1143-44c9-4122-b2b7-648a7a5e1341
+def test_SeverityGroup():
+    from shared.models.audit_rendering import AuditSeverity
+
+    finding_one = MagicMock()
+    finding_two = MagicMock()
+    findings = (finding_one, finding_two)
+
+    group = SeverityGroup(severity=AuditSeverity.HIGH, findings=findings)
+
+    assert group.severity == AuditSeverity.HIGH
+    assert group.findings == findings
+    assert group.count == 2
+    assert group.count == len(group.findings)
