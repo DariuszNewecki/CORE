@@ -36,3 +36,28 @@ def test_ConstitutionalAdapter():
         intent_root=intent_repo.root,
     )
     assert items == [fake_item]
+
+
+# ID: 84f8c57b-c818-4555-b499-19d0871b393e
+def test_ConstitutionalAdapter_policies_to_items():
+    mock_repo = MagicMock()
+    mock_repo.root = "/fake/intent"
+    mock_repo.list_policies.return_value = ["policy_a", "policy_b"]
+
+    with patch(
+        "shared.infrastructure.vector.adapters.constitutional_adapter.get_intent_repository",
+        return_value=mock_repo,
+    ):
+        adapter = ConstitutionalAdapter(intent_repository=mock_repo)
+
+    expected_items = [MagicMock(name="item1"), MagicMock(name="item2")]
+    adapter._process_policy_refs = MagicMock(return_value=expected_items)
+
+    result = adapter.policies_to_items()
+
+    mock_repo.initialize.assert_called_once()
+    mock_repo.list_policies.assert_called_once()
+    adapter._process_policy_refs.assert_called_once_with(
+        ["policy_a", "policy_b"], doc_type="policy", key_root="policies"
+    )
+    assert result == expected_items
