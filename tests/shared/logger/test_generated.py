@@ -171,3 +171,22 @@ def test_apply_log_level():
         apply_log_level("DEBUG")
 
     mock_configure.assert_called_once_with(level="DEBUG")
+
+
+import asyncio
+
+from shared.logger import reconfigure_log_level
+
+
+# ID: 3090172b-7c3e-4590-a2d3-1394c3df2690
+def test_reconfigure_log_level():
+    with (
+        patch("shared.atomic_action.verify_authorization"),
+        patch("shared.logger.apply_log_level") as mock_apply,
+    ):
+        result = asyncio.run(reconfigure_log_level("debug"))
+
+        mock_apply.assert_called_once_with("debug")
+        assert result.ok is True
+        assert result.action_id == "logging.reconfigure"
+        assert result.data["new_level"] == "DEBUG"
