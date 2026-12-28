@@ -10,3 +10,17 @@ def test_CollectOutcome():
     assert outcome.status == "passed"
     assert outcome.output == ""
     assert outcome.reason == ""
+
+
+from unittest.mock import MagicMock
+
+from shared.infrastructure import repo_code
+from shared.infrastructure.repo_code import register_test_collector
+
+
+# ID: ff4e408f-dd9a-4196-b474-2f0995171734
+def test_register_test_collector(monkeypatch):
+    collector = MagicMock()
+    monkeypatch.setattr(repo_code, "_collector", None)
+    register_test_collector(collector)
+    assert repo_code._collector is collector
