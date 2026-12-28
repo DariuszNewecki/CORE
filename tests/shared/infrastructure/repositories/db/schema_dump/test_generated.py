@@ -31,3 +31,28 @@ def test_normalise_schema_dump():
         "CREATE TABLE orders (id int);",
         "ALTER TABLE users ADD CONSTRAINT pk PRIMARY KEY (id);",
     ]
+
+
+from shared.infrastructure.repositories.db.schema_dump import diff_schema_dumps
+
+
+# ID: 4663d4d5-7890-4c84-8ef9-8255170c6c5c
+def test_diff_schema_dumps():
+    expected = ["CREATE TABLE users (", "  id int", ");"]
+    actual = ["CREATE TABLE users (", "  id bigint", ");"]
+
+    lines = diff_schema_dumps(
+        expected, actual, expected_label="expected.sql", actual_label="actual.sql"
+    )
+
+    assert lines[0] == "--- expected.sql"
+    assert lines[1] == "+++ actual.sql"
+    assert "@@" in "".join(lines)
+    assert "-  id int" in lines
+    assert "+  id bigint" in lines
+    assert (
+        diff_schema_dumps(
+            expected, expected, expected_label="same", actual_label="same"
+        )
+        == []
+    )
