@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Changed
+
+- **`core-admin record check` stays in CORE at 4.0 (#1672, ADR-175 D4).** It is the general way to ask for a judgement by
+  an installed record engine. This replaces the notice in 3.3.0 that it would leave. The four engines of ADR-178,
+  with `publication_gate` and its catalog, and `core-admin grc gap-analysis` still leave.
+
 ## [3.4.5] — 2026-12-24
 
 Patch release: CORE no longer lets you approve a submitted change that can no longer run. Consumers: everyone who runs

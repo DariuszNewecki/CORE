@@ -56,9 +56,10 @@ code is the thing that must conform. A module that judges something else, such
 as documents, procedures or compliance records, brings its own rules and lives
 outside CORE as a [plug-in](write-a-plugin.md). Four engines of that kind still
 ship inside CORE (`grc_judge`, `attestation_gate`, `schema_gate`,
-`publication_gate`). They and the commands that use them (`core-admin grc
-gap-analysis`, `core-admin record check`) stay as shipped, get no new work, and
-leave CORE at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+`publication_gate`). They and `core-admin grc gap-analysis` stay as shipped, get
+no new work, and leave CORE at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+`core-admin record check` stays: it is the general way to ask for a judgement by
+an installed module that judges records ([Check a record](record-check.md)).
 
 The constitutional principle at the core of everything:
 
