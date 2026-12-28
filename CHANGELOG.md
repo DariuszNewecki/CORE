@@ -8,6 +8,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+## [3.4.6] — 2026-12-29
+
+Patch release for plug-ins that bring their own record format: `core-admin record check` now judges them. No database
+migration.
+
 ### Added
 
 - **`core-admin record check` judges any plug-in's record format (#1672).** A record catalog names the format it judges
@@ -22,6 +27,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **`core-admin record check` stays in CORE at 4.0 (#1672, ADR-175 D4).** It is the general way to ask for a judgement by
   an installed record engine. This replaces the notice in 3.3.0 that it would leave. The four engines of ADR-178,
   with `publication_gate` and its catalog, and `core-admin grc gap-analysis` still leave.
+- **CORE no longer reads the unused column `core.system_config.request_timeout_seconds` (#1390).** The column itself stays
+  for now.
+- **The test generator is told that settings come from the environment (#1668),** so its tests should no longer assume that
+  a setting is empty. Not yet seen in a real run with a model.
+- **CORE's own duplicate-code rule covers two more of its files (#1392).** Rules for other projects do not change.
 
 ### Fixed
 
@@ -1799,7 +1809,8 @@ Initial public release establishing governed self-healing as a first-class capab
 
 ---
 
-[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.5...HEAD
+[Unreleased]: https://github.com/DariuszNewecki/CORE/compare/v3.4.6...HEAD
+[3.4.6]: https://github.com/DariuszNewecki/CORE/compare/v3.4.5...v3.4.6
 [3.4.5]: https://github.com/DariuszNewecki/CORE/compare/v3.4.4...v3.4.5
 [3.4.4]: https://github.com/DariuszNewecki/CORE/compare/v3.4.3...v3.4.4
 [3.4.3]: https://github.com/DariuszNewecki/CORE/compare/v3.4.2...v3.4.3
