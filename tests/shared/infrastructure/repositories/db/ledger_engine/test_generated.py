@@ -31,3 +31,21 @@ def test_MigrationOutcome():
         "RECONCILED",
         "SKIPPED_RECORDED",
     }
+
+
+from shared.infrastructure.repositories.db.ledger_engine import MigrationResult
+
+
+# ID: 07bde655-a6c5-4476-8fab-cde7087d205d
+def test_MigrationResult():
+    outcome = object()
+    result = MigrationResult(
+        id="mig_001",
+        outcome=outcome,
+        statements_executed=3,
+    )
+
+    assert result.id == "mig_001"
+    assert result.outcome is outcome
+    assert result.statements_executed == 3
+    assert result.marker_recorded is True
