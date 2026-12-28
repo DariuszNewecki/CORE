@@ -223,3 +223,17 @@ def test_ConstitutionalBatchValidationResult_is_valid() -> None:
     batch.results = [result_one, result_two]
 
     assert batch.is_valid is True
+
+
+# ID: 4dc40899-d9f7-4f3d-95a7-feb28082ef33
+def test_ConstitutionalBatchValidationResult_total_files():
+    # Create a result object without invoking __init__ (avoids unknown required args)
+    batch = ConstitutionalBatchValidationResult.__new__(
+        ConstitutionalBatchValidationResult
+    )
+    batch.results = [MagicMock(), MagicMock(), MagicMock()]
+
+    assert batch.total_files == 3
+
+    batch.results = []
+    assert batch.total_files == 0
