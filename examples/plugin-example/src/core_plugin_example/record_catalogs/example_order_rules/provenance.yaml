@@ -1,0 +1,9 @@
+format_version: 1
+
+framework: "Example: an order ships no more than was ordered"
+tier: public
+catalog: catalog.yaml
+
+source:
+  publisher: "CORE example plug-in"
+  document: "Written for this example; derived from no external source."

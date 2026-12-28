@@ -1,0 +1,17 @@
+{
+  "format": "warehouse-order/1",
+  "order": "order-7",
+  "scope": "warehouse north",
+  "lines": [
+    {
+      "article": "bolt-m8",
+      "ordered": 100,
+      "shipped": 100
+    },
+    {
+      "article": "nut-m8",
+      "ordered": 100,
+      "shipped": 120
+    }
+  ]
+}

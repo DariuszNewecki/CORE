@@ -70,7 +70,9 @@ def _run(rule: str, record: dict, params: dict | None = None) -> list[str]:
 
 def _catalog_params(check: str) -> dict[str, Any]:
     (rule,) = [
-        r for r in load_record_catalog(catalog_path()) if r.params.get("check") == check
+        r
+        for r in load_record_catalog(catalog_path()).rules
+        if r.params.get("check") == check
     ]
     return dict(rule.params)
 
@@ -468,7 +470,9 @@ def test_dressing_pass_and_fail() -> None:
 
 async def test_dressing_alone_is_undecided_never_fail() -> None:
     (dressing_rule,) = [
-        r for r in load_record_catalog(catalog_path()) if r.rule_id.endswith("dressing")
+        r
+        for r in load_record_catalog(catalog_path()).rules
+        if r.rule_id.endswith("dressing")
     ]
     assert dressing_rule.blocking is False
     rule = dressing_rule  # the catalog's own params and enforcement
@@ -550,7 +554,7 @@ def _workshop() -> dict[str, Any]:
 
 
 async def _through_catalog(record: dict) -> Any:
-    rules = load_record_catalog(catalog_path())
+    rules = load_record_catalog(catalog_path()).rules
     assert len(rules) == 10
     return await evaluate(record, rules, engine_lookup=_lookup)
 
@@ -595,7 +599,7 @@ async def test_workshop_fail_level_points_to_a_role() -> None:
 def test_authority_optional_refs_and_tiers() -> None:
     (rule,) = [
         r
-        for r in load_record_catalog(catalog_path())
+        for r in load_record_catalog(catalog_path()).rules
         if r.rule_id.endswith("authority")
     ]
     record = _workshop()

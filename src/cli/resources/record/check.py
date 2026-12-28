@@ -91,7 +91,7 @@ def _render_text(verdict: RecordVerdict, catalog: str, rule_count: int) -> str:
 async def check_command(
     ctx: typer.Context,
     record_file: Path = typer.Argument(
-        ..., help="The record to judge: a library-snapshot/1 JSON file."
+        ..., help="The record to judge: a JSON file in the format the catalog judges."
     ),
     catalog: str = typer.Option(
         ..., "--catalog", "-c", help="Record catalog id, e.g. publication_rules."
@@ -106,7 +106,8 @@ async def check_command(
     """Judge a resolved record against a record catalog and print the verdict.
 
     Exit codes: 0 pass, 1 fail, 2 undecided (a human must decide), 3 the
-    command could not run (unreadable record, unknown catalog, bad option).
+    command could not run (unreadable record, a format the catalog does not
+    judge, unknown catalog, bad option).
     Stores nothing.
 
     Examples:

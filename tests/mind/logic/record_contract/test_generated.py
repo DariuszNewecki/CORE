@@ -95,7 +95,7 @@ from mind.logic.record_contract import evaluate
 
 # ID: c26a0303-ba4f-45ff-b177-766803726683
 async def test_evaluate():
-    record = {"engine": "test-engine", "scope": "unit"}
+    record = {"format": "library-snapshot/1", "engine": "test-engine", "scope": "unit"}
 
     fake_verdict = MagicMock()
     fake_lookup = MagicMock(
@@ -123,7 +123,7 @@ async def test_evaluate():
         result = await evaluate(record, [rule], engine_lookup=fake_lookup)
 
     mock_rule_part.assert_awaited_once()
-    mock_carried.assert_called_once_with(record)
+    mock_carried.assert_called_once_with({"scope": "unit"})
     mock_aggregate.assert_called_once()
     assert result.outcome == "pass"
 

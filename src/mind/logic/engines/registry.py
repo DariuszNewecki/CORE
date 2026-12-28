@@ -41,6 +41,12 @@ class DuplicateEngineIdError(RuntimeError):
     CORE refuses to start rather than let one replace the other silently."""
 
 
+# ID: bff641cb-a2c6-423c-98fe-fbe2a948cda3
+class DuplicateRecordCatalogIdError(RuntimeError):
+    """Two engines ship a record catalog under the same id (ADR-177 D5). CORE
+    refuses rather than let one replace the other silently."""
+
+
 # ID: f80b6018-9642-4f69-bfcb-d5ab35f7b1d1
 class EngineRegistry:
     """
@@ -289,14 +295,52 @@ class EngineRegistry:
     def record_catalogs(cls) -> dict[str, Any]:
         """Every record catalog a discovered engine ships, by catalog id
         (ADR-173 D15). Read from the engine classes, so CORE names no engine
-        module to find them. Needs no initialization."""
+        module to find them. Needs no initialization. Two engines with
+        different catalogs under one id are refused (ADR-177 D5)."""
+        return {cid: path for cid, (path, _) in cls._record_catalog_index().items()}
+
+    @classmethod
+    # ID: 835138ef-c5ff-4e25-b65f-79f99cb3d0c4
+    def record_catalog_engine(cls, catalog_id: str) -> str | None:
+        """The id of the engine that ships record catalog ``catalog_id``."""
+        held = cls._record_catalog_index().get(catalog_id)
+        return held[1] if held is not None else None
+
+    @classmethod
+    def _record_catalog_index(cls) -> dict[str, tuple[Any, str]]:
+        """Record catalog id -> (path, id of the engine that ships it)."""
         cls._discover_engines()
-        catalogs: dict[str, Any] = {}
-        for klass in cls._engine_classes.values():
+        index: dict[str, tuple[Any, str]] = {}
+        for engine_id, klass in cls._engine_classes.items():
             hook = getattr(klass, "record_catalogs", None)
-            if callable(hook):
-                catalogs.update(hook())
-        return catalogs
+            if not callable(hook):
+                continue
+            for catalog_id, path in hook().items():
+                held = index.get(catalog_id)
+                if held is None:
+                    index[catalog_id] = (path, engine_id)
+                elif held[0] != path:
+                    raise DuplicateRecordCatalogIdError(
+                        f"Two engines ship record catalog {catalog_id!r}: "
+                        f"{cls._source_label(held[1])} and "
+                        f"{cls._source_label(engine_id)} (ADR-177 D5)"
+                    )
+        return index
+
+    @classmethod
+    def _source_label(cls, engine_id: str) -> str:
+        return f"{engine_id} ({cls._engine_sources.get(engine_id, 'built-in')})"
+
+    @classmethod
+    # ID: 49a390e9-e4e6-49c2-8a6d-1fa05ae203ce
+    def plugin_of(cls, engine_id: str | None) -> Any | None:
+        """The installed plug-in that brings ``engine_id``, or None for a
+        built-in or unknown engine."""
+        cls._discover_engines()
+        klass = cls._engine_classes.get(engine_id or "")
+        if klass is None:
+            return None
+        return next((p for p in cls._plugins if klass in p.engines), None)
 
     @classmethod
     # ID: d9971ee2-20ff-42c0-ba89-1d923150490d

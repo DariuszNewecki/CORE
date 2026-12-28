@@ -1,0 +1,13 @@
+format_version: 1
+
+catalog:
+  id: example_order_rules
+  title: "Example: an order ships no more than was ordered"
+  catalog_version: "0.1.0"
+  record_format: "warehouse-order/1"
+
+requirements:
+  - id: example_order_rules.shipped_within_ordered
+    engine: example_order_gate
+    enforcement: blocking
+    statement: "An order MUST NOT ship more of an article than was ordered."
