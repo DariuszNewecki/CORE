@@ -161,3 +161,34 @@ async def test_SecretsService_list_secrets():
             "created_at": "2024-02-01T00:00:00",
         },
     ]
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 5e934140-cf91-42d1-a6be-4c4fde80d808
+async def test_SecretsService_rotate_secret():
+    master_key = Fernet.generate_key().decode()
+    service = SecretsService(master_key=master_key)
+
+    db = MagicMock()
+
+    # Patch the instance methods the method under test delegates to.
+    service.get_secret = AsyncMock(return_value="old_value")
+    service.set_secret = AsyncMock(return_value=None)
+
+    await service.rotate_secret(db, "my_key", "new_value")
+
+    service.get_secret.assert_awaited_once()
+    assert service.get_secret.await_args.args[0] is db
+    assert service.get_secret.await_args.args[1] == "my_key"
+    assert service.get_secret.await_args.kwargs.get("audit_context") == "rotation"
+
+    service.set_secret.assert_awaited_once()
+    args = service.set_secret.await_args.args
+    assert args[0] is db
+    assert args[1] == "my_key"
+    assert args[2] == "new_value"
+    assert service.set_secret.await_args.kwargs.get("audit_context") == "rotation"
+    assert "Rotated on" in service.set_secret.await_args.kwargs.get("description", "")
