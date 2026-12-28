@@ -192,3 +192,27 @@ async def test_SecretsService_rotate_secret():
     assert args[2] == "new_value"
     assert service.set_secret.await_args.kwargs.get("audit_context") == "rotation"
     assert "Rotated on" in service.set_secret.await_args.kwargs.get("description", "")
+
+
+from shared.infrastructure.secrets_service import get_secrets_service
+
+
+# ID: eb4ca383-d81e-4183-b5ca-427003561885
+async def test_get_secrets_service():
+    db = AsyncMock()
+    master_key = "test-master-key"
+
+    with (
+        patch("shared.infrastructure.secrets_service.settings") as mock_settings,
+        patch(
+            "shared.infrastructure.secrets_service.SecretsService"
+        ) as mock_service_cls,
+    ):
+        mock_settings.CORE_MASTER_KEY = master_key
+        mock_service = MagicMock()
+        mock_service_cls.return_value = mock_service
+
+        result = await get_secrets_service(db)
+
+    mock_service_cls.assert_called_once_with(master_key)
+    assert result is mock_service
