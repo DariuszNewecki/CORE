@@ -41,3 +41,40 @@ def test_SecretsService_decrypt():
 
     assert result == "my-secret-value"
     service.cipher.decrypt.assert_called_once_with(b"encrypted-token")
+
+
+from unittest.mock import AsyncMock, patch
+
+
+# ID: 8e3cbd5b-2ccc-4f5e-ace6-a9f3dd46b319
+async def test_set_secret() -> None:
+    master_key = Fernet.generate_key().decode()
+    service = SecretsService(master_key)
+
+    db = MagicMock()
+    db.execute = AsyncMock()
+    db.commit = AsyncMock()
+
+    service._audit_secret_access = AsyncMock()
+
+    with patch(
+        "shared.infrastructure.secrets_service.text", return_value="SQL"
+    ) as mock_text:
+        await service.set_secret(
+            db=db,
+            key="anthropic.api_key",
+            value="sk-secret",
+            description="my key",
+            audit_context="test-context",
+        )
+
+    mock_text.assert_called_once()
+    db.execute.assert_awaited_once()
+    _, params = db.execute.await_args.args
+    assert params["key"] == "anthropic.api_key"
+    assert service.decrypt(params["value"]) == "sk-secret"
+
+    db.commit.assert_awaited_once()
+    service._audit_secret_access.assert_awaited_once_with(
+        db, "anthropic.api_key", cognitive_role="test-context", action="Stored"
+    )
