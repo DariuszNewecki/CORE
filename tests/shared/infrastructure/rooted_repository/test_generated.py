@@ -27,3 +27,16 @@ def test_RootedRepository_root():
     result = repo.root
 
     assert result == Path("/tmp/some-root")
+
+
+# ID: aa9d1760-52d0-48b4-8d7a-a959f24bdca0
+def test_resolve_rel(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    repo = RootedRepository.__new__(RootedRepository)
+    repo._root = root.resolve()
+
+    resolved = repo.resolve_rel("subdir/file.txt")
+
+    assert resolved == (root / "subdir" / "file.txt").resolve()
+    assert resolved.is_relative_to(root.resolve())
