@@ -13,3 +13,16 @@ def test_SecretsService():
     encrypted = service.encrypt("super-secret-value")
     assert encrypted != "super-secret-value"
     assert service.decrypt(encrypted) == "super-secret-value"
+
+
+# ID: 6ea922e0-40a1-43fc-9f73-5d6453164cb4
+def test_SecretsService_encrypt():
+    key = Fernet.generate_key().decode()
+    service = SecretsService(key)
+    plaintext = "my-secret-value"
+
+    encrypted = service.encrypt(plaintext)
+
+    assert isinstance(encrypted, str)
+    assert encrypted != plaintext
+    assert Fernet(key.encode()).decrypt(encrypted.encode()).decode() == plaintext
