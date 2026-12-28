@@ -258,3 +258,21 @@ def test_ConstitutionalBatchValidationResult_total_errors() -> None:
     r1.error_count.assert_called_once()
     r2.error_count.assert_called_once()
     r3.error_count.assert_called_once()
+
+
+# ID: 4140cc2e-ff91-418f-8a72-e76f2d3bd7df
+def test_ConstitutionalBatchValidationResult_total_warnings():
+    result_one = MagicMock()
+    result_one.warning_count.return_value = 2
+
+    result_two = MagicMock()
+    result_two.warning_count.return_value = 3
+
+    batch = ConstitutionalBatchValidationResult.__new__(
+        ConstitutionalBatchValidationResult
+    )
+    batch.results = [result_one, result_two]
+
+    assert batch.total_warnings == 5
+    result_one.warning_count.assert_called_once()
+    result_two.warning_count.assert_called_once()
