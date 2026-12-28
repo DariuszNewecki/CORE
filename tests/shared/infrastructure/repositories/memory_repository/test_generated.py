@@ -100,3 +100,27 @@ def test_MemoryRepository_count_episodes_older_than():
     session.execute.assert_awaited_once()
     args = session.execute.call_args[0]
     assert args[1] == {"cutoff": cutoff}
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: c41fcc95-ef69-49d5-9558-096061d87c64
+async def test_MemoryRepository_count_reflections_older_than():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one.return_value = 7
+    session.execute = AsyncMock(return_value=result)
+
+    repo = MemoryRepository(session)
+    cutoff = datetime.utcnow() - timedelta(days=30)
+
+    count = await repo.count_reflections_older_than(cutoff, min_confidence=0.5)
+
+    assert count == 7
+    session.execute.assert_awaited_once()
+    args, _ = session.execute.await_args
+    assert args[1]["cutoff"] == cutoff
+    assert args[1]["min_conf"] == 0.5
+    assert "recent_cutoff" in args[1]
