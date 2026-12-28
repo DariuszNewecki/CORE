@@ -32,3 +32,26 @@ async def test_VectorLinkRepository():
 
     second_call = session.execute.await_args_list[1]
     assert second_call.args[1] == {"symbol_id": "sym-2", "vector_id": "vec-2"}
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: a12c11c5-af08-4bbb-b666-0eb043075ae6
+async def test_VectorLinkRepository_delete_dangling_links():
+    session = MagicMock()
+    session.execute = AsyncMock()
+
+    repo = VectorLinkRepository(session)
+
+    dangling_links = [
+        ("symbol-1", "11111111-1111-1111-1111-111111111111"),
+        ("symbol-2", "22222222-2222-2222-2222-222222222222"),
+    ]
+
+    result = await repo.delete_dangling_links(dangling_links)
+
+    assert result == 2
+    assert session.execute.await_count == 2
+    session.commit.assert_not_called()
