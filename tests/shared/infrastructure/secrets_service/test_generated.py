@@ -78,3 +78,27 @@ async def test_set_secret() -> None:
     service._audit_secret_access.assert_awaited_once_with(
         db, "anthropic.api_key", cognitive_role="test-context", action="Stored"
     )
+
+
+# ID: 672e6e95-4f6e-45fd-a4ac-49043ad65940
+async def test_SecretsService_get_secret():
+    master_key = Fernet.generate_key()
+    service = SecretsService(master_key.decode())
+    encrypted_value = service.cipher.encrypt(b"super-secret").decode()
+
+    row = MagicMock()
+    row.__getitem__ = MagicMock(return_value=encrypted_value)
+    result = MagicMock()
+    result.fetchone.return_value = row
+
+    db = AsyncMock()
+    db.execute = AsyncMock(return_value=result)
+
+    with patch.object(
+        SecretsService, "_audit_secret_access", new=AsyncMock()
+    ) as mock_audit:
+        value = await service.get_secret(db, "my_key", audit_context="cli:get")
+
+    assert value == "super-secret"
+    db.execute.assert_awaited_once()
+    mock_audit.assert_awaited_once()
