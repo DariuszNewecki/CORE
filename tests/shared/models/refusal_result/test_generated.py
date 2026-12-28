@@ -48,3 +48,33 @@ def test_boundary_violation():
     assert "cannot cross .intent/ boundary" in result.suggested_action
     assert result.refusal_type == "boundary"
     assert result.original_request == "Write to .intent/secret.yaml"
+
+
+from unittest.mock import MagicMock
+
+
+# ID: 28187148-469c-4838-ae14-0aa77b677ab0
+def test_RefusalResult_extraction_failed():
+    from shared.models.refusal_result import ComponentPhase
+
+    phase = MagicMock(spec=ComponentPhase)
+
+    result = RefusalResult.extraction_failed(
+        component_id="comp-001",
+        phase=phase,
+        reason="Could not parse JSON from LLM output",
+        llm_response_preview="Here is the output: {malformed",
+        original_request="Generate a summary",
+    )
+
+    assert isinstance(result, RefusalResult)
+    assert result.component_id == "comp-001"
+    assert result.ok is False
+    assert result.phase is phase
+    assert result.confidence == 0.0
+    assert result.reason == "Could not parse JSON from LLM output"
+    assert result.refusal_type == "extraction"
+    assert result.original_request == "Generate a summary"
+    assert result.data["extraction_method"] == "primary"
+    assert result.data["llm_response_preview"] == "Here is the output: {malformed"
+    assert "malformed" in result.suggested_action
