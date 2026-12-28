@@ -196,3 +196,47 @@ async def test_ensure_ledger():
     executed_sql = [call.args[0] for call in session.execute.await_args_list]
     assert executed_sql[0] == "create schema if not exists core"
     assert "create table if not exists core._migrations" in executed_sql[1]
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import (
+    backfill_reconciled_markers,
+)
+
+
+@pytest.mark.asyncio
+# ID: 24c824ef-347d-4554-a6f6-0781d9ba5255
+async def test_backfill_reconciled_markers():
+    """Happy path: rows are updated and returned when the column exists."""
+    mig_ids = ["mig-1", "mig-2"]
+
+    # Mock session whose execute() returns results for the update query.
+    execute_result = MagicMock()
+    execute_result.__iter__ = MagicMock(return_value=iter([("mig-1",), ("mig-2",)]))
+
+    session = AsyncMock()
+    session.execute = AsyncMock(return_value=execute_result)
+
+    # session.begin() must be an async context manager.
+    begin_cm = AsyncMock()
+    begin_cm.__aenter__ = AsyncMock(return_value=None)
+    begin_cm.__aexit__ = AsyncMock(return_value=None)
+    session.begin = MagicMock(return_value=begin_cm)
+
+    @asynccontextmanager
+    # ID: 026e67c3-ebc1-4df1-9232-f8ded777bbb2
+    async def fake_session_factory():
+        yield session
+
+    with patch(
+        "shared.infrastructure.repositories.db.ledger_engine.ledger_has_reconciled_column",
+        new=AsyncMock(return_value=True),
+    ):
+        updated = await backfill_reconciled_markers(
+            mig_ids, session_factory=fake_session_factory
+        )
+
+    assert updated == ["mig-1", "mig-2"]
+    # advisory lock execute + update execute
+    assert session.execute.await_count == 2
