@@ -141,3 +141,22 @@ async def test_get_applied():
     assert result == expected
     session_factory.assert_called_once_with()
     mock_read_applied.assert_awaited_once_with(session)
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import run_probe
+
+
+@pytest.mark.asyncio
+# ID: 626978ae-b210-46f7-b681-98ccbaec0bf2
+async def test_run_probe():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalar_one.return_value = True
+    session.execute = AsyncMock(return_value=result)
+
+    assert await run_probe(session, "SELECT TRUE") is True
+
+    session.execute.assert_awaited_once()
+    result.scalar_one.assert_called_once_with()
