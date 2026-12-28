@@ -78,3 +78,36 @@ async def test_VectorIndexService_ensure_collection():
         collection_name="test_collection",
         vector_size=768,
     )
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: b526fff9-f07c-47cf-b20d-56188d918b3b
+async def test_VectorIndexService_index_items():
+    qdrant_service = MagicMock()
+    qdrant_service.get_stored_hashes = AsyncMock(return_value={})
+
+    embedder = MagicMock()
+    embedder.embed = AsyncMock(return_value=[0.1, 0.2, 0.3])
+
+    service = VectorIndexService(
+        qdrant_service=qdrant_service,
+        collection_name="test_collection",
+        embedder=embedder,
+        vector_dim=3,
+    )
+
+    item = MagicMock()
+    item.item_id = "item-1"
+    item.payload = {"content_sha256": "abc123"}
+
+    expected_result = MagicMock()
+    service._process_batch = AsyncMock(return_value=[expected_result])
+
+    results = await service.index_items([item], batch_size=10)
+
+    qdrant_service.get_stored_hashes.assert_awaited_once_with("test_collection")
+    service._process_batch.assert_awaited_once()
+    assert results == [expected_result]
