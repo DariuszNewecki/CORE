@@ -60,3 +60,26 @@ def test_RequirementStatus():
         is RequirementStatus.COVERED_UNAUTHORITATIVELY
     )
     assert RequirementStatus.UNAVAILABLE.value == "unavailable"
+
+
+from shared.models.grc_verdict import ApplicabilityAssessment
+
+
+# ID: 62931a08-b4ed-4254-bd8f-01c557af9997
+def test_ApplicabilityAssessment():
+    from shared.models.grc_verdict import Applicability, EvidenceClass
+
+    assessment = ApplicabilityAssessment(
+        framework_id="soc2",
+        applicability=Applicability.IN_SCOPE,
+        evidence_class=EvidenceClass.ATTESTED,
+        detected_domains=["security", "compliance"],
+        rationale="Framework clearly applies to the corpus.",
+    )
+
+    assert assessment.framework_id == "soc2"
+    assert assessment.applicability is Applicability.IN_SCOPE
+    assert assessment.evidence_class is EvidenceClass.ATTESTED
+    assert assessment.detected_domains == ["security", "compliance"]
+    assert assessment.rationale == "Framework clearly applies to the corpus."
+    assert assessment.requires_confirmation is False
