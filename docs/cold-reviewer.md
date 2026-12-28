@@ -195,7 +195,7 @@ that show several of these: [Violation gallery](demo/violation-gallery.md).
   and a clone ([Run the full runtime](getting-started.md)).
 - The modules that come with CORE check code; anything else plugs in (ADR-175). The GRC catalogs, the record and
   gap-analysis commands and the pharma example still ship; the four engines that
-  do not audit code leave CORE at 4.0 (ADR-178).
+  do not audit code leave CORE at 4.0 with the gap-analysis command (ADR-178). The record command stays (ADR-175).
 
 ---
 

@@ -1769,15 +1769,17 @@ engine's module. That made CORE the home of an engine that judges records rather
   with the other engines that do not audit code (ADR-178).
 - **D3 — Supersedes ADR-173 D15.**
 
-- **D4 — Open: asking for a judgement from outside.** A plug-in that judges files runs in CORE's
-  normal audit. A plug-in that judges records can be written (ADR-173 D1, ADR-177 D6), but
-  `core-admin record check` leaves at 4.0 and nothing replaces it yet. Nothing is decided or
-  built here; it needs its own decision before 4.0.
+- **D4 — Asking for a judgement from outside.** A plug-in that judges files runs in CORE's
+  normal audit. For a plug-in that judges records (ADR-173 D1, ADR-177 D6),
+  `core-admin record check` stays in CORE at 4.0: it is the general way for an outside
+  application to ask for a judgement by any installed record engine. The command may be worked
+  on; the engines that leave stay frozen (ADR-178 D3). The work is #1672.
 
 Enforced by: not enforced (the move happens at 4.0, ADR-178).  
 Amended: ADR-178 (2026-11-14) — D2: the move happens at 4.0; 2026-12-22, governor — title, D1
 and D4. D1 said "CORE audits code", which turned the decision about where engines live into a
-limit on what CORE is for. Where engines live is unchanged.
+limit on what CORE is for. Where engines live is unchanged; 2026-12-24, governor (#1672) — D4
+decided: `core-admin record check` stays. It was open since 2026-12-22.
 
 ## ADR-176 — Engine contract: what an engine declares, what CORE guarantees; one registration point
 
@@ -1912,10 +1914,10 @@ CORE's own law uses those 4; two commands use them.
   `contracts_gate`, `glob_gate`, `knowledge_gate`, `reference_gate`, `exclusion_gate`,
   `llm_gate` and `llm_gate_stub`.
 - **D2 — Four engines leave at 4.0.** `grc_judge`, `attestation_gate`, `schema_gate` and
-  `publication_gate` (with its catalog) leave CORE in 4.0, together with the commands that
-  use them: `core-admin grc gap-analysis` and `core-admin record check`.
-- **D3 — Frozen until then.** Until 4.0 the four engines and the two commands stay as shipped.
-  CORE gets no new work on them.
+  `publication_gate` (with its catalog) leave CORE in 4.0, together with the command
+  `core-admin grc gap-analysis`. `core-admin record check` stays (ADR-175 D4).
+- **D3 — Frozen until then.** Until 4.0 the four engines and `core-admin grc gap-analysis` stay
+  as shipped. CORE gets no new work on them.
 - **D4 — Same engine ids.** At 4.0 they come back as external plug-ins (ADR-177) under the
   same engine ids, so a catalog that names one of them needs no change: installing the plug-in
   is enough. Without it, such a rule gives the engine-missing finding (ADR-177 D4), never a
@@ -1923,7 +1925,9 @@ CORE's own law uses those 4; two commands use them.
 - **D5 — Refines ADR-175 D2.** The publication engine's move happens at 4.0, not as soon as
   the extension manifest exists.
 
-Enforced by: not enforced (the move happens at 4.0).
+Enforced by: not enforced (the move happens at 4.0).  
+Amended: 2026-12-24, governor (#1672) — D2 and D3: `core-admin record check` no longer leaves
+and is no longer frozen (ADR-175 D4).
 
 ## ADR-179 — Positioning: the rulebook an AI agent has to pass before its changes merge
 

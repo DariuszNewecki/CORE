@@ -1,7 +1,9 @@
 # Check a Record Against a Catalog
 
-> **Leaves CORE at 4.0.** Only the modules that check code come with CORE ([ADR-175](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)). This command and its engine
-> stay as shipped, get no new work, and move to an external plug-in at 4.0 ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+> **The command stays in CORE at 4.0; the `publication_gate` engine and its catalog leave.** `record check` is the
+> general way to ask for a judgement by an installed record engine ([ADR-175 D4](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
+> `publication_gate` stays as shipped, gets no new work, and moves to an external plug-in at 4.0
+> ([ADR-178](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md)).
 
 CORE can judge one structured record (a snapshot of a document library, already
 resolved to one version per item) against a record catalog and print a verdict. It reads
