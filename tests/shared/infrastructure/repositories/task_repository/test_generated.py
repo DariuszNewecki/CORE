@@ -155,3 +155,21 @@ async def test_TaskRepository_list_children():
 
     assert children == [child_one, child_two]
     session.execute.assert_awaited_once()
+
+
+# ID: cac77d73-b9d0-4e98-829a-de622aad5eaa
+async def test_TaskRepository_list_campaigns():
+    session = MagicMock()
+    task1 = MagicMock()
+    task2 = MagicMock()
+    scalars_mock = MagicMock()
+    scalars_mock.all.return_value = [task1, task2]
+    result_mock = MagicMock()
+    result_mock.scalars.return_value = scalars_mock
+    session.execute = AsyncMock(return_value=result_mock)
+
+    repo = TaskRepository(session)
+    campaigns = await repo.list_campaigns(limit=10)
+
+    assert campaigns == [task1, task2]
+    session.execute.assert_awaited_once()
