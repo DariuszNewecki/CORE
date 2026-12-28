@@ -208,3 +208,12 @@ def test_PlannerConfig():
     assert custom.task_timeout == 42
     assert custom.rollback_on_failure is False
     assert custom.auto_commit is False
+
+
+# ID: 14fc933f-5e40-4685-83e6-dc560ff93a6e
+def test_PlanExecutionError():
+    error = PlanExecutionError("execution failed")
+
+    assert isinstance(error, Exception)
+    assert str(error) == "execution failed"
+    assert error.violations == []
