@@ -240,3 +240,42 @@ async def test_backfill_reconciled_markers():
     assert updated == ["mig-1", "mig-2"]
     # advisory lock execute + update execute
     assert session.execute.await_count == 2
+
+
+import pytest
+
+from shared.infrastructure.repositories.db.ledger_engine import record_ledger_row
+
+
+@pytest.mark.asyncio
+# ID: da90c6a0-47df-4ac2-9ef9-94bbb5997339
+async def test_record_ledger_row():
+    session = MagicMock()
+    session.execute = AsyncMock()
+    session.begin = MagicMock()
+    session.begin.return_value.__aenter__ = AsyncMock(return_value=None)
+    session.begin.return_value.__aexit__ = AsyncMock(return_value=None)
+
+    @asynccontextmanager
+    # ID: 6316cd3d-a7f4-4e11-ba11-0c94d9435b81
+    async def session_factory():
+        yield session
+
+    with (
+        patch(
+            "shared.infrastructure.repositories.db.ledger_engine.read_applied",
+            new=AsyncMock(return_value=set()),
+        ) as mock_read_applied,
+        patch(
+            "shared.infrastructure.repositories.db.ledger_engine._record",
+            new=AsyncMock(return_value=None),
+        ) as mock_record,
+    ):
+        result = await record_ledger_row(
+            "mig-001", reconciled=True, session_factory=session_factory
+        )
+
+    assert result is True
+    mock_read_applied.assert_awaited_once_with(session)
+    mock_record.assert_awaited_once_with(session, "mig-001", reconciled=True)
+    session.execute.assert_awaited_once()
