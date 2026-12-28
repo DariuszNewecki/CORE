@@ -51,3 +51,30 @@ async def test_MemoryRepository_delete_old_episodes():
     for call in session.execute.await_args_list:
         assert call.args[1] == {"cutoff": cutoff}
     session.commit.assert_not_awaited()
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: b2368f1d-670c-43e5-a1c0-36f79ca08d70
+async def test_MemoryRepository_delete_old_reflections():
+    from shared.infrastructure.repositories.memory_repository import MemoryRepository
+
+    session = MagicMock()
+    result = MagicMock()
+    result.rowcount = 3
+    session.execute = AsyncMock(return_value=result)
+
+    repo = MemoryRepository(session=session)
+    cutoff = datetime(2024, 1, 1)
+
+    count = await repo.delete_old_reflections(cutoff, min_confidence=0.5)
+
+    assert count == 3
+    session.execute.assert_awaited_once()
+    args = session.execute.await_args.args
+    kwargs = session.execute.await_args.kwargs
+    params = kwargs.get("parameters", args[1] if len(args) > 1 else None)
+    assert params["cutoff"] == cutoff
+    assert params["min_conf"] == 0.5
