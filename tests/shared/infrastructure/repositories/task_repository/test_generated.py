@@ -110,3 +110,25 @@ async def test_TaskRepository_update_status():
     repo.get_by_id.assert_awaited_once_with(task_id)
     session.commit.assert_awaited_once()
     session.refresh.assert_awaited_once_with(task)
+
+
+# ID: 07d7975c-d8a5-4ea5-94a5-0a703b3247d2
+async def test_TaskRepository_set_approval():
+    mock_session = AsyncMock()
+    mock_session.commit = AsyncMock()
+    mock_session.refresh = AsyncMock()
+
+    task_id = uuid.uuid4()
+    mock_task = MagicMock()
+    mock_task.id = task_id
+    mock_task.requires_approval = False
+
+    repo = TaskRepository(mock_session)
+
+    with patch.object(repo, "get_by_id", new=AsyncMock(return_value=mock_task)):
+        result = await repo.set_approval(task_id, True)
+
+    assert result is mock_task
+    assert mock_task.requires_approval is True
+    mock_session.commit.assert_awaited_once()
+    mock_session.refresh.assert_awaited_once_with(mock_task)
