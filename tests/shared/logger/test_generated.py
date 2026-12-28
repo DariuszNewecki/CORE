@@ -142,3 +142,21 @@ def test_SdDaemonPrefixFormatter_format():
 
     assert result == "<3>first line\n<3>second line"
     inner.format.assert_called_once_with(record)
+
+
+from unittest.mock import patch
+
+from shared.logger import getLogger
+
+
+# ID: 54b9dbf2-7d0c-41c0-a64f-385b92b12e15
+def test_getLogger():
+    sentinel = logging.getLogger("test_sentinel")
+
+    with patch("shared.logger.logging.getLogger") as mock_get_logger:
+        mock_get_logger.return_value = sentinel
+
+        result = getLogger("my_logger")
+
+        assert result is sentinel
+        mock_get_logger.assert_called_once_with("my_logger")
