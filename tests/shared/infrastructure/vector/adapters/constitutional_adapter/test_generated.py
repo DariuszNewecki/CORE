@@ -1,0 +1,38 @@
+from __future__ import annotations
+
+from pathlib import Path
+from unittest.mock import MagicMock, patch
+
+from shared.infrastructure.vector.adapters.constitutional_adapter import (
+    ConstitutionalAdapter,
+)
+
+
+# ID: bbaadacd-c2aa-45a8-8759-c31d632720f9
+def test_ConstitutionalAdapter():
+    intent_repo = MagicMock()
+    intent_repo.root = Path("/tmp/intent")
+    ref = MagicMock()
+    ref.path = Path("/tmp/intent/policies/arch/architecture/ddd.json")
+    intent_repo.list_policies.return_value = [ref]
+    intent_repo.load_document.return_value = {"id": "P-001", "title": "DDD"}
+
+    fake_item = MagicMock()
+    with patch(
+        "shared.infrastructure.vector.adapters.constitutional_adapter.data_to_items",
+        return_value=[fake_item],
+    ) as mock_data_to_items:
+        adapter = ConstitutionalAdapter(intent_repository=intent_repo)
+        items = adapter.policies_to_items()
+
+    intent_repo.initialize.assert_called_once_with()
+    intent_repo.list_policies.assert_called_once_with()
+    intent_repo.load_document.assert_called_once_with(ref.path)
+    mock_data_to_items.assert_called_once_with(
+        {"id": "P-001", "title": "DDD"},
+        ref.path,
+        "policy",
+        key_root="policies",
+        intent_root=intent_repo.root,
+    )
+    assert items == [fake_item]
