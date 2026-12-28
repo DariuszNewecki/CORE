@@ -172,3 +172,24 @@ def test_TaskParams():
     assert defaults.symbol_name is None
     assert defaults.justification is None
     assert defaults.tag is None
+
+
+from unittest.mock import patch
+
+
+# ID: 38fbae55-a6b1-4e61-b261-cb1a4d04a258
+def test_ExecutionTask():
+    with patch(
+        "shared.models.execution_models._get_allowed_task_types",
+        return_value={"code_generation"},
+    ):
+        task = ExecutionTask(
+            step="generate code",
+            action="write_file",
+            params={},
+        )
+
+    assert task.step == "generate code"
+    assert task.action == "write_file"
+    assert task.params is not None
+    assert task.task_type == "code_generation"
