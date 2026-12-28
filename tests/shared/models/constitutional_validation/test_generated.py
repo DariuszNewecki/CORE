@@ -208,3 +208,18 @@ def test_ConstitutionalBatchValidationResult():
     assert empty_batch.total_errors == 0
     assert empty_batch.total_warnings == 0
     assert empty_batch.has_errors() is False
+
+
+# ID: d3e773ef-f0b5-49fb-bcdb-7d5a142124d3
+def test_ConstitutionalBatchValidationResult_is_valid() -> None:
+    result_one = MagicMock()
+    result_one.is_valid = True
+    result_two = MagicMock()
+    result_two.is_valid = True
+
+    batch = ConstitutionalBatchValidationResult.__new__(
+        ConstitutionalBatchValidationResult
+    )
+    batch.results = [result_one, result_two]
+
+    assert batch.is_valid is True
