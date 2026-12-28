@@ -84,3 +84,24 @@ def test_ConstitutionalValidationResult_add_violation():
 
     assert violation in result.violations
     assert result.is_valid is False
+
+
+# ID: 7b096283-5853-4f66-8d1f-a74d0cd40a9f
+def test_ConstitutionalValidationResult_merge():
+    result = ConstitutionalValidationResult(
+        is_valid=True,
+        violations=[],
+        metadata={"a": 1},
+    )
+
+    other = ConstitutionalValidationResult(
+        is_valid=False,
+        violations=["violation_1", "violation_2"],
+        metadata={"b": 2},
+    )
+
+    result.merge(other)
+
+    assert result.violations == ["violation_1", "violation_2"]
+    assert result.is_valid is False
+    assert result.metadata == {"a": 1, "b": 2}
