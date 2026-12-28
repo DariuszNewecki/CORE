@@ -28,3 +28,29 @@ def test_IntegrityService(tmp_path):
     result_modified = service.verify_integrity(label="happy")
     assert result_modified.ok is False
     assert any("MODIFIED" in e for e in result_modified.errors)
+
+
+import json
+from unittest.mock import patch
+
+from shared.infrastructure.storage.integrity_service import IntegrityService
+
+
+# ID: 534a3867-5b19-4f9f-a673-79b1a27d186e
+def test_IntegrityService_create_baseline(tmp_path):
+    service = IntegrityService(tmp_path)
+
+    with patch.object(
+        service, "_hash_codebase", return_value={"src/app.py": "abc123"}
+    ) as mock_hash:
+        output_path = service.create_baseline(label="demo")
+
+    mock_hash.assert_called_once_with()
+    assert output_path == tmp_path / "var" / "integrity" / "baseline_demo.json"
+    assert output_path.exists()
+
+    manifest = json.loads(output_path.read_text(encoding="utf-8"))
+    assert manifest["metadata"]["label"] == "demo"
+    assert manifest["metadata"]["repo_root"] == str(tmp_path)
+    assert manifest["metadata"]["timestamp"]
+    assert manifest["files"] == {"src/app.py": "abc123"}
