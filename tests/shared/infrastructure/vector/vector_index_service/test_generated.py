@@ -1,0 +1,54 @@
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock
+
+from shared.infrastructure.vector.vector_index_service import VectorIndexService
+
+
+# ID: 7909058b-77f7-4bb6-870f-b00d8a953c99
+def test_VectorIndexService():
+    qdrant = MagicMock()
+    qdrant.ensure_collection = AsyncMock()
+    qdrant.get_stored_hashes = AsyncMock(return_value={})
+    qdrant.upsert_symbol_vectors_bulk = AsyncMock()
+
+    hit = SimpleNamespace(
+        score=0.9, payload={"item_id": "intent:one", "source_path": "a.json"}
+    )
+    qdrant.search = AsyncMock(return_value=[hit])
+
+    embedder = MagicMock()
+    embedder.get_embedding = AsyncMock(return_value=[0.1, 0.2, 0.3])
+    embedder.model_identity = AsyncMock(return_value=("test-model", "rev-1"))
+
+    service = VectorIndexService(
+        qdrant, "test_collection", embedder=embedder, vector_dim=3
+    )
+
+    asyncio.run(service.ensure_collection())
+    qdrant.ensure_collection.assert_awaited_once_with(
+        collection_name="test_collection", vector_size=3
+    )
+
+    item = SimpleNamespace(
+        item_id="intent:one",
+        text="hello world",
+        payload={"content_sha256": "abc123", "file_path": "a.json"},
+    )
+
+    results = asyncio.run(service.index_items([item]))
+    assert len(results) == 1
+    qdrant.upsert_symbol_vectors_bulk.assert_awaited_once()
+
+    query_results = asyncio.run(service.query("hello", limit=1))
+    assert query_results == [
+        {"score": 0.9, "payload": {"item_id": "intent:one", "source_path": "a.json"}}
+    ]
+    qdrant.search.assert_awaited_once_with(
+        collection_name="test_collection",
+        query_vector=[0.1, 0.2, 0.3],
+        limit=1,
+        score_threshold=None,
+    )
