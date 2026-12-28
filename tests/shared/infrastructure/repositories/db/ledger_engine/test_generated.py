@@ -49,3 +49,23 @@ def test_MigrationResult():
     assert result.outcome is outcome
     assert result.statements_executed == 3
     assert result.marker_recorded is True
+
+
+from unittest.mock import AsyncMock, MagicMock
+
+from shared.infrastructure.repositories.db.ledger_engine import ledger_exists
+
+
+@pytest.mark.asyncio
+# ID: 32f0c6e1-f486-4e2f-984c-7a7e6b02a256
+async def test_ledger_exists():
+    mock_result = MagicMock()
+    mock_result.scalar_one.return_value = "core._migrations"
+
+    mock_session = MagicMock()
+    mock_session.execute = AsyncMock(return_value=mock_result)
+
+    result = await ledger_exists(mock_session)
+
+    assert result is True
+    mock_session.execute.assert_awaited_once()
