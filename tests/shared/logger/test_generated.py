@@ -65,3 +65,31 @@ def test_JsonFormatter_format():
     assert "run_id" not in data
     assert "exception" not in data
     mock_format_exception.assert_not_called()
+
+
+from datetime import UTC, datetime
+
+from shared.logger import HumanFormatter
+
+
+# ID: 60ccff2b-e22f-43ae-b833-aa67b387d20a
+def test_HumanFormatter():
+    formatter = HumanFormatter()
+
+    record = logging.LogRecord(
+        name="my.logger",
+        level=logging.INFO,
+        pathname=__file__,
+        lineno=1,
+        msg="hello world",
+        args=(),
+        exc_info=None,
+    )
+    record.created = datetime(2024, 1, 2, 3, 4, 5, tzinfo=UTC).timestamp()
+    record.msecs = 123.0
+
+    output = formatter.format(record)
+    assert output == "2024-01-02T03:04:05.123Z INFO my.logger: hello world"
+
+    # Explicit datefmt uses strftime path.
+    assert formatter.formatTime(record, "%Y/%m/%d") == "2024/01/02"
