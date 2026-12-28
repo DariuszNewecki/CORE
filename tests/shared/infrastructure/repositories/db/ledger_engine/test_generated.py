@@ -160,3 +160,39 @@ async def test_run_probe():
 
     session.execute.assert_awaited_once()
     result.scalar_one.assert_called_once_with()
+
+
+from contextlib import asynccontextmanager
+
+from shared.infrastructure.repositories.db.ledger_engine import ensure_ledger
+
+
+# ID: 20344f8a-04b7-4757-8fcd-34e0563162cc
+async def test_ensure_ledger():
+    session = AsyncMock()
+
+    @asynccontextmanager
+    async def _begin_cm():
+        yield None
+
+    session.begin = MagicMock(side_effect=lambda: _begin_cm())
+
+    @asynccontextmanager
+    async def _session_cm():
+        yield session
+
+    session_factory = MagicMock(return_value=_session_cm())
+
+    with patch(
+        "shared.infrastructure.repositories.db.ledger_engine.text",
+        side_effect=lambda sql: sql,
+    ):
+        await ensure_ledger(session_factory)
+
+    session_factory.assert_called_once()
+    session.begin.assert_called_once()
+    session.execute.assert_awaited()
+    assert session.execute.await_count == 2
+    executed_sql = [call.args[0] for call in session.execute.await_args_list]
+    assert executed_sql[0] == "create schema if not exists core"
+    assert "create table if not exists core._migrations" in executed_sql[1]
