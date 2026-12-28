@@ -193,3 +193,18 @@ def test_ExecutionTask():
     assert task.action == "write_file"
     assert task.params is not None
     assert task.task_type == "code_generation"
+
+
+# ID: e6937d41-63ea-4735-9430-cbd87960e941
+def test_PlannerConfig():
+    config = PlannerConfig()
+    assert config.task_timeout > 0
+    assert config.rollback_on_failure is True
+    assert config.auto_commit is True
+
+    custom = PlannerConfig(
+        task_timeout=42, rollback_on_failure=False, auto_commit=False
+    )
+    assert custom.task_timeout == 42
+    assert custom.rollback_on_failure is False
+    assert custom.auto_commit is False
