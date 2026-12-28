@@ -52,3 +52,29 @@ def test_VectorIndexService():
         limit=1,
         score_threshold=None,
     )
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 48923bdf-5d37-4fad-a860-12c998a871d0
+async def test_VectorIndexService_ensure_collection():
+    qdrant_service = MagicMock()
+    qdrant_service.ensure_collection = AsyncMock(return_value=None)
+
+    embedder = MagicMock()
+
+    service = VectorIndexService(
+        qdrant_service=qdrant_service,
+        collection_name="test_collection",
+        embedder=embedder,
+        vector_dim=768,
+    )
+
+    await service.ensure_collection()
+
+    qdrant_service.ensure_collection.assert_awaited_once_with(
+        collection_name="test_collection",
+        vector_size=768,
+    )
