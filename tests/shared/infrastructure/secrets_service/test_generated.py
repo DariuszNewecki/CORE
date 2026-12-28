@@ -102,3 +102,31 @@ async def test_SecretsService_get_secret():
     assert value == "super-secret"
     db.execute.assert_awaited_once()
     mock_audit.assert_awaited_once()
+
+
+import asyncio
+
+
+# ID: dffefe2f-3913-4430-9622-9d08ff8a9876
+def test_SecretsService_delete_secret():
+    # Valid Fernet key (base64-encoded 32-byte key)
+    master_key = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+
+    service = SecretsService(master_key=master_key)
+
+    mock_db = AsyncMock()
+    mock_result = MagicMock()
+    mock_result.rowcount = 1
+    mock_db.execute = AsyncMock(return_value=mock_result)
+    mock_db.commit = AsyncMock()
+
+    mock_audit = AsyncMock(return_value=None)
+    service._audit_secret_access = mock_audit
+
+    asyncio.run(service.delete_secret(mock_db, "my-secret-key", audit_context="tester"))
+
+    mock_db.execute.assert_awaited_once()
+    mock_db.commit.assert_awaited_once()
+    mock_audit.assert_awaited_once_with(
+        mock_db, "my-secret-key", cognitive_role="tester", action="Deleted"
+    )
