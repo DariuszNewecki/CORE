@@ -32,3 +32,34 @@ def test_SpecsAdapter():
     assert item.payload["source"] == "specs"
     assert item.payload["source_path"] == ".specs/papers/example.md"
     assert item.payload["section"] == "example"
+
+
+from unittest.mock import patch
+
+
+# ID: 38a4ec2d-b80b-42de-b4ba-c7c3e316f370
+def test_SpecsAdapter_docs_to_items():
+    specs_root = Path("/repo/.specs")
+    doc_path = specs_root / "papers" / "example.md"
+
+    mock_repo = MagicMock()
+    mock_repo.root = specs_root
+    mock_repo.list_files.return_value = [doc_path]
+    mock_repo.load_text.return_value = "# Example\n\nSome spec content."
+
+    adapter = SpecsAdapter(specs_repository=mock_repo)
+
+    built_items = [MagicMock(), MagicMock()]
+    with patch.object(
+        adapter, "_build_items_for_file", return_value=built_items
+    ) as mock_build:
+        items = adapter.docs_to_items(subdir="papers")
+
+    assert items == built_items
+    mock_repo.list_files.assert_called_once_with(subdir="papers", suffix=".md")
+    mock_repo.load_text.assert_called_once_with(Path("papers/example.md"))
+    mock_build.assert_called_once_with(
+        "papers/example.md",
+        Path("papers/example.md"),
+        "# Example\n\nSome spec content.",
+    )
