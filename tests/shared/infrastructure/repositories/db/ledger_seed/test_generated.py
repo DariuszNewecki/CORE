@@ -46,3 +46,31 @@ def test_parse_ledger_seed():
     result = parse_ledger_seed(schema_text)
 
     assert result == ["seed-0001", "seed-0002", "o'brien"]
+
+
+from shared.infrastructure.repositories.db.ledger_seed import (
+    _HEADER,
+    strip_ledger_seed,
+)
+
+
+# ID: b4e9ebf2-1ebb-4537-8425-1a7ebb571bd5
+def test_strip_ledger_seed():
+    schema = "CREATE TABLE t (id INT);\n"
+    seed = (
+        _HEADER.strip()
+        + "\n-- some seed statements\nINSERT INTO t VALUES (1);\n"
+        + SEED_END
+        + "\n"
+    )
+    schema_text = schema + "\n" + seed + "\nCREATE INDEX idx_t ON t(id);\n"
+
+    result = strip_ledger_seed(schema_text)
+
+    assert _HEADER.strip() not in result
+    assert SEED_END not in result
+    assert "INSERT INTO t VALUES (1);" not in result
+    assert result == schema + "CREATE INDEX idx_t ON t(id);\n"
+
+    # No seed block present: text is returned unchanged.
+    assert strip_ledger_seed(schema) == schema
