@@ -1,5 +1,5 @@
 id: context_aware_test_gen_repair
-version: "1.1.0"
+version: "1.2.0"
 role: Coder
 description: >
   Repair iteration for context_aware_test_gen. Given a previous failing test

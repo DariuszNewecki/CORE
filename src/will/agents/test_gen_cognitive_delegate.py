@@ -29,6 +29,7 @@ from shared.utils.test_gen_utils import (
     extract_symbol_code,
 )
 from will.agents.acceptance.conditions import (
+    BreakProofAcceptanceCondition,
     CompositeAcceptanceCondition,
     IntentGuardAcceptanceCondition,
     PytestAcceptanceCondition,
@@ -177,6 +178,7 @@ class TestGenCognitiveDelegate:
         from body.atomic.executor import ActionExecutor
 
         executor = ActionExecutor(self._core_context)
+        proof: dict[str, Any] = {}
         acceptance = CompositeAcceptanceCondition(
             [
                 IntentGuardAcceptanceCondition(
@@ -187,6 +189,14 @@ class TestGenCognitiveDelegate:
                     source_file=source_file,
                     target_path=target_path,
                     base_content=base_content,
+                ),
+                BreakProofAcceptanceCondition(
+                    executor=executor,
+                    source_file=source_file,
+                    symbol_name=symbol_name,
+                    target_path=target_path,
+                    base_content=base_content,
+                    on_result=proof.update,
                 ),
             ]
         )
@@ -203,7 +213,9 @@ class TestGenCognitiveDelegate:
                 task_type="test_generation",
             )
         except GenerationFailedError as exc:
-            self._log_outcome("not accepted", source_file, symbol_name, used_code)
+            self._log_outcome(
+                "not accepted", source_file, symbol_name, used_code, proof
+            )
             logger.error(
                 "TestGenCognitiveDelegate: generation failed for %s::%s — %s "
                 "(%d attempt(s), %d violations)",
@@ -219,13 +231,15 @@ class TestGenCognitiveDelegate:
                 details=exc.violations,
             ) from exc
 
-        self._log_outcome("accepted", source_file, symbol_name, used_code)
-        # The flow passes on only what it declares; the other two stay in the
-        # proposal's record, where the effect of used_code can be counted (#1698).
+        self._log_outcome("accepted", source_file, symbol_name, used_code, proof)
+        # The flow passes on only what it declares; the others stay in the
+        # proposal's record, where the effect of used_code can be counted (#1698)
+        # and how well each test proved itself (#1706).
         return {
             "generated_code": generated_code,
             "attempts": self._agent.attempts,
             "used_code_chars": len(used_code),
+            **proof,
         }
 
     def _used_code(self, source_path: Path, symbol_name: str, code: str) -> str:
@@ -251,14 +265,22 @@ class TestGenCognitiveDelegate:
         return "\n\n".join(parts)
 
     def _log_outcome(
-        self, outcome: str, source_file: str, symbol_name: str, used_code: str
+        self,
+        outcome: str,
+        source_file: str,
+        symbol_name: str,
+        used_code: str,
+        proof: dict[str, Any],
     ) -> None:
         logger.info(
             "TestGenCognitiveDelegate: %s::%s %s after %d attempt(s), "
-            "%d characters on what it uses",
+            "%d characters on what it uses, proof: %s (%s of %s breaks noticed)",
             source_file,
             symbol_name,
             outcome,
             self._agent.attempts,
             len(used_code),
+            proof.get("proof", "not reached"),
+            proof.get("breaks_noticed", 0),
+            proof.get("breaks_tried", 0),
         )

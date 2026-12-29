@@ -5,7 +5,8 @@ Your previous attempt failed constitutional validation. You MUST fix ALL listed 
 Rules (same as before, now strictly enforced):
 - Write ONE test function named: test_{symbol_name}
 - Import the symbol like: from {module_path} import {symbol_name}
-- Test the happy path (basic functionality)
+- Test the normal case and each failure the symbol can produce (an exception, an early return, an error it catches), all in this ONE function
+- Assert exact results. The test is also run on versions of the symbol that were broken on purpose (a condition turned around, a comparison changed, a raise removed, a return value changed, an except result changed) and must fail on them
 - Use mocks for external I/O or DB access
 - Output ONLY the test function inside a ```python code block
 - No explanations, no preamble, no commentary outside the code fences

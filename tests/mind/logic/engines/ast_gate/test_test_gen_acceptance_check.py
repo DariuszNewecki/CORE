@@ -11,6 +11,7 @@ import ast
 from pathlib import Path
 
 import pytest
+import yaml
 
 from mind.logic.engines.ast_gate.checks.test_gen_acceptance_check import (
     TestGenAcceptanceCheck,
@@ -101,6 +102,33 @@ def test_multiple_composites_each_checked_independently() -> None:
     )
     findings = _check(code)
     assert len(findings) == 1
+
+
+_LAW = ("PytestAcceptanceCondition", "BreakProofAcceptanceCondition")
+_WRITER = "src/will/agents/test_gen_cognitive_delegate.py"
+
+
+def test_the_law_requires_both_conditions_and_the_writer_has_them() -> None:
+    """The mapping, the engine's reading of it and the real test writer (#1706)."""
+    root = Path(__file__).parents[5]
+    mapping = yaml.safe_load(
+        (
+            root
+            / ".intent/enforcement/mappings/architecture/test_generation_acceptance.yaml"
+        ).read_text(encoding="utf-8")
+    )["mappings"]["architecture.acceptance.test_gen_must_include_sandbox_gate"]
+    assert tuple(mapping["params"]["required_conditions"]) == _LAW
+    assert mapping["scope"]["applies_to"] == [_WRITER]
+    source = (root / _WRITER).read_text(encoding="utf-8")
+    assert TestGenAcceptanceCheck.check(ast.parse(source), Path(_WRITER), _LAW) == []
+
+
+@pytest.mark.parametrize("missing", _LAW)
+def test_each_required_condition_is_missed_when_it_goes(missing: str) -> None:
+    left = ", ".join(f"{name}()" for name in _LAW if name != missing)
+    tree = ast.parse(f"a = CompositeAcceptanceCondition([{left}])")
+    (finding,) = TestGenAcceptanceCheck.check(tree, Path(_WRITER), _LAW)
+    assert f"does not include {missing} among" in finding
 
 
 if __name__ == "__main__":  # pragma: no cover

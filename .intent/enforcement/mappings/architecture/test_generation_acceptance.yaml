@@ -3,6 +3,9 @@ mappings:
     engine: ast_gate
     params:
       check_type: test_gen_acceptance_includes_pytest_gate
+      required_conditions:
+        - PytestAcceptanceCondition
+        - BreakProofAcceptanceCondition
     scope:
       applies_to:
         - "src/will/agents/test_gen_cognitive_delegate.py"

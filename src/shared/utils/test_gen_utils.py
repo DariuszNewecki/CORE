@@ -21,7 +21,8 @@ from pathlib import Path
 _BUILTIN_NAMES = frozenset(dir(builtins)) | {"self", "cls"}
 
 
-def _find_node_for_symbol(
+# ID: 920fb04b-fc53-42f0-8e62-23bde354db01
+def find_symbol_node(
     tree: ast.Module, symbol_name: str
 ) -> ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef | None:
     """Locate the AST node for a symbol name: a plain top-level function/class,
@@ -70,7 +71,7 @@ def extract_symbol_code(source_path: Path, symbol_name: str) -> str | None:
     except (OSError, SyntaxError):
         return None
 
-    node = _find_node_for_symbol(tree, symbol_name)
+    node = find_symbol_node(tree, symbol_name)
     return ast.get_source_segment(source, node) if node else None
 
 
@@ -175,7 +176,7 @@ def extract_referenced_module_constants(
     except (OSError, SyntaxError):
         return None
 
-    node = _find_node_for_symbol(tree, symbol_name)
+    node = find_symbol_node(tree, symbol_name)
     if node is None:
         return None
 

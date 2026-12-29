@@ -280,6 +280,14 @@ repair_loss:
   max_share_removed: 0.10
   max_statements_removed: 3
 
+# #1706: a generated test is tried on versions of its function that were broken
+# on purpose, at most max_breaks of them, and accepted when it notices at least
+# min_share_noticed (two thirds: 2 of 3, 4 of 6). No fallback in code: without
+# both values no generated test is accepted.
+test_proof:
+  max_breaks: 6
+  min_share_noticed: 0.666
+
 validation_strategy:
   minimal_threshold: 0.7
   standard_threshold: 0.8

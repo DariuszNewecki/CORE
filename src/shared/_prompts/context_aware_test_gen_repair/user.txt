@@ -20,4 +20,5 @@ PREVIOUS (FAILING) CODE:
 ```
 
 Generate a corrected test function named `test_{symbol_name}` that resolves all violations above.
+It covers the normal case and each failure the symbol can produce, all in this ONE function.
 Output ONLY the corrected test function inside a ```python code block.
