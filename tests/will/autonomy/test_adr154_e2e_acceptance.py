@@ -19,8 +19,8 @@ approval transition, ProposalExecutor's real action loop through
 SandboxLifecycle, a real temporary git repository and a real git commit,
 and ConsequenceLogService's real persistence.
 
-The only stub is RemediationCeremony._invoke_llm — the one genuinely
-external, nondeterministic dependency. Nothing else in the ADR-154
+The only stub is the AI client — the one genuinely external,
+nondeterministic dependency. Nothing else in the ADR-154
 candidate-validation or proposal-submission machinery is mocked.
 
 The finding's rule id (`purity.e2e_adr154_placeholder`) is a real,
@@ -42,10 +42,11 @@ temporary repo's own copy.
 from __future__ import annotations
 
 import asyncio
+import json
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from sqlalchemy import text
@@ -142,6 +143,15 @@ def _make_context(repo: Path) -> CoreContext:
         knowledge_service=MagicMock(),
         file_handler=file_handler,
         file_service=MagicMock(),
+        cognitive_service=MagicMock(
+            aget_client_for_role=AsyncMock(
+                return_value=MagicMock(
+                    make_request_with_system_async=AsyncMock(
+                        return_value=json.dumps({"code": _FIXED})
+                    )
+                )
+            )
+        ),
     )
     ctx.action_executor = ActionExecutor(ctx)
     return ctx
@@ -250,23 +260,22 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
         target_rule=_RULE_ID,
         blackboard=blackboard,
     )
-    with patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value=_FIXED)):
-        ok = await ceremony.process_file(_FILE_PATH, ours)
-    assert ok is True, (
-        "ceremony must succeed through candidate validation and PENDING creation"
-    )
+    ok = await ceremony.process_file(_FILE_PATH, ours)
+    assert (
+        ok is True
+    ), "ceremony must succeed through candidate validation and PENDING creation"
 
     # ------------------------------------------------------------------
     # 5. Production bytes are NOT changed before human approval — the
     #    governor's explicit insistence. Checked against both the file
     #    content and git HEAD.
     # ------------------------------------------------------------------
-    assert target_path.read_text(encoding="utf-8") == _ORIGINAL, (
-        "file must be byte-unchanged before governor approval"
-    )
-    assert core_context.git_service.get_current_commit() == baseline_sha, (
-        "git HEAD must not have moved before governor approval"
-    )
+    assert (
+        target_path.read_text(encoding="utf-8") == _ORIGINAL
+    ), "file must be byte-unchanged before governor approval"
+    assert (
+        core_context.git_service.get_current_commit() == baseline_sha
+    ), "git HEAD must not have moved before governor approval"
 
     # Locate the PENDING proposal the ceremony created, bound to our finding.
     async with service_registry.session() as session:
@@ -286,9 +295,9 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
     pending_row = await _fetch_proposal_row(proposal_id)
     assert pending_row["status"] == "pending"
     assert pending_row["approval_required"] is True
-    assert pending_row["approval_authority"] is None, (
-        "no approval authority recorded yet — PENDING is not self-approved"
-    )
+    assert (
+        pending_row["approval_authority"] is None
+    ), "no approval authority recorded yet — PENDING is not self-approved"
     assert pending_row["actions"][0]["action_id"] == "assisted.apply_diff"
 
     # ------------------------------------------------------------------
@@ -321,9 +330,9 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
 
     approved_row = await _fetch_proposal_row(proposal_id)
     assert approved_row["status"] == "approved"
-    assert approved_row["approval_authority"] == "principal.governor", (
-        "must be the human-gated authority, never risk_classification.safe_auto_approval"
-    )
+    assert (
+        approved_row["approval_authority"] == "principal.governor"
+    ), "must be the human-gated authority, never risk_classification.safe_auto_approval"
 
     # File still untouched — approval itself is not execution.
     assert target_path.read_text(encoding="utf-8") == _ORIGINAL
@@ -345,9 +354,9 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
     # ------------------------------------------------------------------
     # 9. The expected file change is committed in the temporary git repo.
     # ------------------------------------------------------------------
-    assert target_path.read_text(encoding="utf-8") == _FIXED, (
-        "production bytes must reflect the applied, approved diff"
-    )
+    assert (
+        target_path.read_text(encoding="utf-8") == _FIXED
+    ), "production bytes must reflect the applied, approved diff"
     post_sha = core_context.git_service.get_current_commit()
     assert post_sha != baseline_sha, "a real commit must have advanced HEAD"
     diff_paths = await asyncio.to_thread(_git_diff_tree_names, post_sha, repo)
@@ -380,6 +389,6 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
     # 13. The originating finding is resolved only after completion.
     # ------------------------------------------------------------------
     finding_status = await _fetch_finding_status(finding_id)
-    assert finding_status == "resolved", (
-        f"finding must be resolved after proposal completion, got {finding_status!r}"
-    )
+    assert (
+        finding_status == "resolved"
+    ), f"finding must be resolved after proposal completion, got {finding_status!r}"

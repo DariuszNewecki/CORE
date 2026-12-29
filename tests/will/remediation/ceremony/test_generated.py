@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 from contextlib import ExitStack
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -22,6 +23,7 @@ def _make_ceremony(worker_uuid: uuid.UUID | None = None) -> RemediationCeremony:
     _create_ceremony_draft instead."""
     ctx = MagicMock()
     ctx.action_executor = AsyncMock()
+    ctx.cognitive_service.aget_client_for_role = _reply_with("x = 2\n")
     blackboard = AsyncMock()
     blackboard.worker_uuid = worker_uuid
     return RemediationCeremony(
@@ -45,12 +47,21 @@ def _plan(file_path: str = "pkg/mod.py") -> _RemediationPlan:
 _FINDINGS = [{"id": "f1", "payload": {"rule": "rule.a", "file_path": "pkg/mod.py"}}]
 
 
+def _reply_with(code: str):
+    """The AI client answers *code* to every call."""
+    client = MagicMock()
+    client.make_request_with_system_async = AsyncMock(
+        return_value=json.dumps({"code": code})
+    )
+    return AsyncMock(return_value=client)
+
+
 def _patch_submit_and_persist_fix(ok: bool, run_id: str = "run-123", error: str = "x"):
-    """Patch will.remediation.ceremony's imported submit_and_persist_fix,
+    """Patch will.remediation.acceptance's imported submit_and_persist_fix,
     returning (validation_run_id, ActionResult-shaped mock)."""
     result = MagicMock(ok=ok, data={} if ok else {"error": error})
     return patch(
-        "will.remediation.ceremony.submit_and_persist_fix",
+        "will.remediation.acceptance.submit_and_persist_fix",
         new=AsyncMock(return_value=(run_id, result)),
     )
 
@@ -92,7 +103,6 @@ async def test_execute_file_blocks_on_failed_validation() -> None:
 
     with (
         patch.object(ceremony, "_check_atomic_action_coverage", return_value=None),
-        patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
         patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
@@ -125,13 +135,12 @@ async def test_execute_file_empty_patch_fails_without_calling_validate_diff() ->
 
     with (
         patch.object(ceremony, "_check_atomic_action_coverage", return_value=None),
-        patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
         patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
         patch.object(ceremony, "_generate_patch", new=AsyncMock(return_value=None)),
         patch(
-            "will.remediation.ceremony.submit_and_persist_fix", new=AsyncMock()
+            "will.remediation.acceptance.submit_and_persist_fix", new=AsyncMock()
         ) as submit_mock,
     ):
         result = await ceremony._execute_file("pkg/mod.py", _FINDINGS, _plan())
@@ -151,7 +160,6 @@ async def test_execute_file_missing_rule_id_fails_without_generating_patch() -> 
 
     with (
         patch.object(ceremony, "_check_atomic_action_coverage", return_value=None),
-        patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
         patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
@@ -159,7 +167,7 @@ async def test_execute_file_missing_rule_id_fails_without_generating_patch() -> 
             ceremony, "_generate_patch", new=AsyncMock(return_value="patch")
         ) as gen_patch,
         patch(
-            "will.remediation.ceremony.submit_and_persist_fix", new=AsyncMock()
+            "will.remediation.acceptance.submit_and_persist_fix", new=AsyncMock()
         ) as submit_mock,
     ):
         result = await ceremony._execute_file("pkg/mod.py", findings, _plan())
@@ -187,7 +195,6 @@ async def test_execute_file_validate_diff_called_with_baseline_sha_and_rule_ids(
 
     with (
         patch.object(ceremony, "_check_atomic_action_coverage", return_value=None),
-        patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
         patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
@@ -195,7 +202,7 @@ async def test_execute_file_validate_diff_called_with_baseline_sha_and_rule_ids(
             ceremony, "_generate_patch", new=AsyncMock(return_value="patch-text")
         ),
         patch(
-            "will.remediation.ceremony.submit_and_persist_fix",
+            "will.remediation.acceptance.submit_and_persist_fix",
             new=AsyncMock(return_value=("run-x", MagicMock(ok=False, data={}))),
         ) as submit_mock,
     ):
@@ -249,9 +256,6 @@ def _enter_passing_mocks(
     assisted.validate_diff) into *stack*."""
     stack.enter_context(
         patch.object(ceremony, "_check_atomic_action_coverage", return_value=None)
-    )
-    stack.enter_context(
-        patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed"))
     )
     stack.enter_context(
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1"))

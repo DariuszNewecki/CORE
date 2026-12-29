@@ -32,7 +32,7 @@ never through this ceremony.
 Phase discipline (unchanged from the original):
   RUNTIME phase  — _plan_file():  read source, build architectural context,
                                   validate confidence, decide whether to proceed.
-  EXECUTION phase — _execute_file(): LLM invocation, Crate, Canary, validate,
+  EXECUTION phase — _execute_file(): AI attempts (Crate, Canary, validate),
                                      candidate construction, proposal/export.
 """
 
@@ -42,19 +42,22 @@ import json
 import uuid
 from typing import Any
 
-from body.atomic.validation_details import describe_findings
-from body.services.fix_run_service import submit_and_persist_fix
 from body.services.proposal_submission_service import (
     ProposalSubmissionError,
     submit_ceremony_proposal,
 )
 from body.services.validated_candidate_service import build_validated_candidate
+from body.validators.code_loss import loss_limits
 from shared.infrastructure.database.models.autonomous_proposals import (
     AutonomousProposal,
 )
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 from shared.models.validated_remediation_candidate import CandidateConstructionError
+from will.agents.prompt_model_iterative_agent import (
+    GenerationFailedError,
+    PromptModelIterativeAgent,
+)
 from will.autonomy.proposal_factory import build_assisted_lane_proposal
 from will.autonomy.proposal_mapper import ProposalMapper
 from will.self_healing.remediation_interpretation.service import (
@@ -62,10 +65,11 @@ from will.self_healing.remediation_interpretation.service import (
     RemediationInterpretationService,
 )
 
+from .acceptance import RepairAcceptanceCondition
 from .blackboard import RemediationBlackboard
 from .context import ContextMixin
 from .crate_canary import CrateCanaryMixin
-from .llm import LLMMixin
+from .llm import PROMPT_NAME, build_prompt_context, parse_repair_reply
 from .models import _RemediationPlan
 
 
@@ -79,9 +83,16 @@ _DRAFT_SUBJECT = "audit.remediation.draft_created"
 
 _CFG = load_operational_config().workers.violation_remediator
 
+_NO_LIMITS = (
+    "The law does not say how much code a repair may remove: set "
+    "repair_loss.max_share_removed (a share from 0 to 1) and "
+    "repair_loss.max_statements_removed in "
+    ".intent/enforcement/config/operational_config.yaml. No repair without them."
+)
+
 
 # ID: 295e67f1-bffc-4925-8d1c-161e0337d591
-class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
+class RemediationCeremony(CrateCanaryMixin, ContextMixin):
     """
     The full per-file remediation ceremony: build architectural context,
     invoke RemoteCoder (Grok) via PromptModel to produce a fix, then run
@@ -98,7 +109,8 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
     ProposalExecutor/SandboxLifecycle.
 
     One Crate per file - all violations in a file are fixed in a single
-    LLM invocation to preserve coherence and minimise API cost.
+    LLM invocation to preserve coherence and minimise API cost. A refused fix
+    is sent back with the reason, within the code_modification budget (#1684).
 
     Args:
         core_context: Initialized CoreContext.
@@ -369,105 +381,60 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
                 await bb.release_claimed_entries(finding_ids, claimed_by=worker_uuid)
             return False
 
-        proposed_fix = await self._invoke_llm(
-            file_path=file_path,
-            source_code=plan.original_source,
-            context_text=plan.context_text,
-            violations_summary=plan.violations_summary,
-            architectural_context=plan.architectural_context,
-        )
-        if proposed_fix is None:
-            await self._blackboard.mark_findings(findings, "abandoned")
-            await self._blackboard.post_failed(
-                file_path, findings, self._target_rule, "LLM fix failed"
-            )
-            return False
-
-        crate_id = await self._pack_crate(file_path, proposed_fix)
-        if crate_id is None:
-            await self._blackboard.mark_findings(findings, "abandoned")
-            await self._blackboard.post_failed(
-                file_path,
-                findings,
-                self._target_rule,
-                "Crate creation failed",
-            )
-            return False
-
-        await self._align_staged_file(crate_id, file_path)
-
-        canary = await self._run_canary(crate_id)
-        if not canary.passed:
-            await self._blackboard.mark_findings(findings, "abandoned")
-            await self._blackboard.post_failed(
-                file_path,
-                findings,
-                self._target_rule,
-                f"Canary failed for crate {crate_id}: "
-                f"{describe_findings(canary.blocking)}",
-            )
-            return False
-
-        # ADR-154 D1: patch generation + assisted.validate_diff safety gate.
-        # Fail-closed — once this gate is invoked, a failed verdict must
-        # never fall through into candidate/proposal construction below. A
-        # gate whose failure can be silently bypassed is worse than no
-        # gate: it manufactures the appearance of a check without its
-        # substance.
+        # Two refusals before the first AI call: nothing the AI answers can
+        # cure them.
         rule_ids = self._collect_rule_ids(findings)
         if rule_ids is None:
-            await self._blackboard.mark_findings(findings, "abandoned")
-            await self._blackboard.post_failed(
+            await self._abandon(
                 file_path,
                 findings,
-                self._target_rule,
                 "One or more findings have no resolvable rule id; cannot validate.",
             )
             return False
 
-        patch = await self._generate_patch(file_path, crate_id, plan.baseline_sha)
-        if not patch:
-            await self._blackboard.mark_findings(findings, "abandoned")
+        limits = loss_limits(load_operational_config().repair_loss)
+        if limits is None:
+            # Not the findings' fault, so not "abandoned": that counts towards
+            # blackboard.remediation_cap_n.
+            await self._blackboard.mark_findings(findings, "indeterminate")
             await self._blackboard.post_failed(
                 file_path,
                 findings,
                 self._target_rule,
-                "Empty or unavailable candidate diff — nothing to validate.",
+                _NO_LIMITS,
+            )
+            logger.error("RemediationCeremony: %s", _NO_LIMITS)
+            return False
+
+        # ADR-154 D1 / #1684: every check of an attempt sits in the acceptance
+        # condition, fail-closed. A refused fix goes back to the AI with the
+        # reason, within the code_modification budget; nothing below runs
+        # without an accepted attempt.
+        acceptance = RepairAcceptanceCondition(self, self._ctx, plan, rule_ids, limits)
+        agent = PromptModelIterativeAgent()
+        try:
+            await agent.generate(
+                prompt_name=PROMPT_NAME,
+                repair_prompt_name=PROMPT_NAME,
+                context=build_prompt_context(plan, self._target_rule),
+                target_path=file_path,
+                acceptance=acceptance,
+                cognitive_service=self._ctx.cognitive_service,
+                step_ref=PROMPT_NAME,
+                task_type="code_modification",
+                reply_parser=parse_repair_reply,
+            )
+        except GenerationFailedError as exc:
+            last_error = "\n".join(exc.violations) or "no check was reached"
+            await self._abandon(
+                file_path,
+                findings,
+                f"No fix after {exc.attempts} attempt(s), {exc.reason}: {last_error}",
             )
             return False
 
-        # D2's build_validated_candidate never trusts an in-memory
-        # ActionResult — it re-reads a completed assisted.validate_diff row
-        # from core.fix_runs by validation_run_id. A raw
-        # action_executor.execute() call here would produce only that
-        # in-memory result with no durable row for D3 to later construct a
-        # candidate from, so this goes through the Body-owned persisted
-        # service instead (submit_and_persist_fix — the same INSERT/UPDATE
-        # shape the /fix/run API path writes, so a passing row here is
-        # indistinguishable to build_validated_candidate from one produced
-        # externally by the assisted lane).
-        validation_run_id, validate_result = await submit_and_persist_fix(
-            context=self._ctx,
-            fix_id="assisted.validate_diff",
-            write=True,
-            params={
-                "patch": patch,
-                "finding_rules": rule_ids,
-                "subject_files": [file_path],
-                "base_sha": plan.baseline_sha,
-            },
-        )
-        if not validate_result.ok:
-            await self._blackboard.mark_findings(findings, "abandoned")
-            await self._blackboard.post_failed(
-                file_path,
-                findings,
-                self._target_rule,
-                "assisted.validate_diff failed "
-                f"(validation_run_id={validation_run_id}): "
-                f"{validate_result.data.get('error', 'validation did not pass')}",
-            )
-            return False
+        patch = acceptance.patch
+        validation_run_id = acceptance.validation_run_id
 
         # ADR-154 D3/D5: canonical worker/rule-mode findings get an
         # automatic human-gated PENDING proposal here. Once a PENDING proposal is
@@ -483,6 +450,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
                 patch,
                 validation_run_id,
                 worker_uuid,
+                agent.refusals,
             )
 
         # ADR-154 D3a: worker_uuid is None only for CLI file-mode's
@@ -491,7 +459,23 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
         # candidate-export-only: it may not create a proposal (D5's
         # eligibility guard already forecloses that).
         return await self._export_candidate_only(
-            file_path, findings, plan, rule_ids, patch, validation_run_id
+            file_path,
+            findings,
+            plan,
+            rule_ids,
+            patch,
+            validation_run_id,
+            agent.refusals,
+        )
+
+    async def _abandon(
+        self, file_path: str, findings: list[dict[str, Any]], reason: str
+    ) -> None:
+        """Give the findings up, once, with the reason on record."""
+        logger.warning("RemediationCeremony: %s abandoned - %s", file_path, reason)
+        await self._blackboard.mark_findings(findings, "abandoned")
+        await self._blackboard.post_failed(
+            file_path, findings, self._target_rule, reason
         )
 
     # -------------------------------------------------------------------------
@@ -507,6 +491,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
         patch: str,
         validation_run_id: str,
         worker_uuid: uuid.UUID,
+        refusals: list[str],
     ) -> bool:
         """Build the privileged candidate and atomically submit the
         ceremony's human-gated PENDING proposal (ADR-154 D3).
@@ -594,6 +579,8 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
                 "validation_run_id": validation_run_id,
                 "production_set": candidate.production_set,
                 "baseline_sha": plan.baseline_sha,
+                "attempts": len(refusals) + 1,
+                "refusals": refusals,
             },
         )
         logger.info(
@@ -614,6 +601,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
         rule_ids: list[str],
         patch: str,
         validation_run_id: str,
+        refusals: list[str],
     ) -> bool:
         """ADR-154 D3a candidate-export-only terminus.
 
@@ -663,6 +651,8 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
                 "validation_run_id": validation_run_id,
                 "rule_ids": rule_ids,
                 "violations_count": len(findings),
+                "attempts": len(refusals) + 1,
+                "refusals": refusals,
                 "architectural_context": plan.architectural_context,
                 "message": (
                     "Candidate-export-only (ADR-154 D3a): CLI file-mode "
@@ -678,9 +668,10 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
         await self._blackboard.mark_findings(findings, "abandoned")
         logger.info(
             "RemediationCeremony: [CANDIDATE-EXPORT] %s - assisted.validate_diff "
-            "passed, candidate %s ready for inspection (no proposal, no write, "
-            "no commit).",
+            "passed on attempt %d, candidate %s ready for inspection (no proposal, "
+            "no write, no commit).",
             file_path,
+            len(refusals) + 1,
             candidate.candidate_id,
         )
         return True
