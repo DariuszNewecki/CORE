@@ -58,7 +58,10 @@ class CrateCanaryMixin(HostBase):
     async def _pack_crate(self, file_path: str, fixed_source: str) -> str | None:
         """Pack the fixed file into a CODE_MODIFICATION Crate via ActionExecutor."""
         try:
-            result = await self._ctx.action_executor.execute(
+            executor = self._ctx.action_executor
+            if executor is None:
+                raise RuntimeError("this process has no action executor")
+            result = await executor.execute(
                 "crate.create",
                 write=True,
                 intent=(

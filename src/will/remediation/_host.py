@@ -21,16 +21,18 @@ posts and marks through an injected ``RemediationBlackboard``, ADR-153 D2).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 
 if TYPE_CHECKING:
+    from shared.context import CoreContext
     from will.remediation.blackboard import RemediationBlackboard
 
     class _CeremonyHost:
         """Static view of the class the mixins are composed into."""
 
-        _ctx: Any
+        # Not Any: that hid two attributes CoreContext never had (#1690).
+        _ctx: CoreContext
         _target_rule: str | None
         _blackboard: RemediationBlackboard
 

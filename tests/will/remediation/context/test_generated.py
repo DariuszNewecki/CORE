@@ -1,239 +1,193 @@
+# tests/will/remediation/context/test_generated.py
+"""The repair prompt shows what exists (#1690).
+
+The old tests here used stand-ins that had every attribute asked of them, so they
+stayed green while the code called two that CoreContext never had. These use the
+real CoreContext, FileService and ServiceRegistry, on a copy of CORE's own source.
+"""
+
 from __future__ import annotations
 
-from unittest.mock import AsyncMock, MagicMock
+import json
+import logging
+import shutil
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from will.remediation.context import ContextMixin
+from body.infrastructure.storage.file_handler import FileHandler
+from body.services.file_service import FileService
+from body.services.service_registry import ServiceRegistry
+from shared.context import CoreContext
+from shared.infrastructure.git_service import GitService
+from will.remediation import RemediationCeremony, context
+from will.remediation.blackboard import NullRemediationBlackboard
+from will.remediation.llm import PROMPT_NAME, build_prompt_context
 
 
-@pytest.fixture
-# ID: d58a4c82-54fa-47ab-8f86-5501c5096e60
-def context_mixin_instance():
-    """Fixture that creates a minimal host instance with ContextMixin and mock _ctx."""
-    mock_ctx = MagicMock()
-    mock_ctx.context_service = MagicMock()
-    mock_ctx.vector_store = MagicMock()
-    instance = ContextMixin.__new__(ContextMixin)
-    instance._ctx = mock_ctx
-    return instance, mock_ctx
+_ROOT = Path(__file__).resolve().parents[4]
+_OWN_SESSION = "src/will/governance/audit_remediation_runner.py"
+_DIRECT_WRITE = "src/will/self_healing/remediation_evidence_writer.py"
+
+_IMPORT = "from shared.logger import getLogger\n"
+_LOG = '        logger.info("Evidence written to: %s", evidence_path)\n'
 
 
-# ID: 13495283-44f2-4189-a89b-35681a39d91e
-class TestContextMixin:
-    """Tests for ContextMixin._build_context."""
+@pytest.fixture(scope="module")
+def repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """CORE's source and law, with the two violations of #1684's files 3 and 4."""
+    root = tmp_path_factory.mktemp("core")
+    skip = shutil.ignore_patterns("__pycache__")
+    for part in (".intent", "src/body", "src/mind", "src/shared", "src/will"):
+        shutil.copytree(_ROOT / part, root / part, ignore=skip)
 
-    @pytest.mark.asyncio
-    # ID: b2c8834a-f46e-4661-b558-c43f477c0889
-    async def test_build_context_both_sources_available(self, context_mixin_instance):
-        """Both call graph and semantic examples should be included."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            return_value="function A calls B"
+    planted = root / _OWN_SESSION
+    text = planted.read_text(encoding="utf-8")
+    assert _IMPORT in text
+    planted.write_text(
+        text.replace(
+            _IMPORT,
+            "from shared.infrastructure.database.session_manager import get_session\n"
+            + _IMPORT,
         )
-        mock_ctx.vector_store.search = AsyncMock(
-            return_value=[
-                MagicMock(payload={"source": "def correct_func(): pass"}),
-                MagicMock(payload={"source": "class GoodExample: pass"}),
-            ]
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Call graph context ===" in result
-        assert "function A calls B" in result
-        assert "=== Semantic examples (correct implementations) ===" in result
-        assert "def correct_func(): pass" in result
-        assert "class GoodExample: pass" in result
-
-    @pytest.mark.asyncio
-    # ID: 112a7624-cf05-440b-ae06-ae19344af97e
-    async def test_build_context_only_call_graph(self, context_mixin_instance):
-        """Only call graph context available, no semantic examples."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            return_value="function A calls B"
-        )
-        mock_ctx.vector_store.search = AsyncMock(return_value=[])
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Call graph context ===" in result
-        assert "function A calls B" in result
-        assert "=== Semantic examples (correct implementations) ===" not in result
-
-    @pytest.mark.asyncio
-    # ID: 5c536759-9ca3-497c-b3f1-674d018b1dd3
-    async def test_build_context_only_semantic_examples(self, context_mixin_instance):
-        """Only semantic examples available, no call graph."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(return_value=None)
-        mock_ctx.vector_store.search = AsyncMock(
-            return_value=[
-                MagicMock(payload={"source": "def good_code(): pass"}),
-            ]
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Call graph context ===" not in result
-        assert "=== Semantic examples (correct implementations) ===" in result
-        assert "def good_code(): pass" in result
-
-    @pytest.mark.asyncio
-    # ID: 8e7ac263-cd7d-487c-821d-b4fd4770b774
-    async def test_build_context_both_unavailable(self, context_mixin_instance):
-        """Neither source available — returns empty string."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(return_value=None)
-        mock_ctx.vector_store.search = AsyncMock(return_value=[])
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert result == ""
-
-    @pytest.mark.asyncio
-    # ID: 44e6efaa-ab9c-4a7b-ab2b-d5b466fbdc89
-    async def test_build_context_call_graph_raises_exception(
-        self, context_mixin_instance
-    ):
-        """Call graph raises exception — should be caught and logged, semantic still processed."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            side_effect=ValueError("service unavailable")
-        )
-        mock_ctx.vector_store.search = AsyncMock(
-            return_value=[
-                MagicMock(payload={"source": "def good_code(): pass"}),
-            ]
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Call graph context ===" not in result
-        assert "=== Semantic examples (correct implementations) ===" in result
-        assert "def good_code(): pass" in result
-
-    @pytest.mark.asyncio
-    # ID: 2c7b95fb-243a-47af-9082-39145cdbd2f3
-    async def test_build_context_semantic_raises_exception(
-        self, context_mixin_instance
-    ):
-        """Semantic search raises exception — should be caught and logged, call graph still processed."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            return_value="function A calls B"
-        )
-        mock_ctx.vector_store.search = AsyncMock(
-            side_effect=RuntimeError("qdrant down")
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Call graph context ===" in result
-        assert "function A calls B" in result
-        assert "=== Semantic examples (correct implementations) ===" not in result
-
-    @pytest.mark.asyncio
-    # ID: ad4ac9de-422f-4cdc-9ee6-8fae6f622aed
-    async def test_build_context_both_raise_exception(self, context_mixin_instance):
-        """Both sources raise exceptions — returns empty string."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            side_effect=ValueError("service unavailable")
-        )
-        mock_ctx.vector_store.search = AsyncMock(
-            side_effect=RuntimeError("qdrant down")
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert result == ""
-
-    @pytest.mark.asyncio
-    # ID: 47787c97-6d1e-497e-b26f-4f3c8734f2be
-    async def test_build_context_semantic_hits_with_null_payload(
-        self, context_mixin_instance
-    ):
-        """Semantic hits with None payload should be filtered out."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(return_value=None)
-        mock_ctx.vector_store.search = AsyncMock(
-            return_value=[
-                MagicMock(payload=None),
-                MagicMock(payload={"source": "valid source code"}),
-                MagicMock(payload=None),
-            ]
-        )
-
-        result = await instance._build_context("some/path.py", "error E101")
-
-        assert "=== Semantic examples (correct implementations) ===" in result
-        assert "valid source code" in result
-        assert result.count("valid source code") == 1
-
-    @pytest.mark.asyncio
-    # ID: c2544aae-d029-4e09-8b47-0fb53cc1d9e8
-    async def test_build_context_empty_violations_summary(self, context_mixin_instance):
-        """Empty violations_summary should not cause errors."""
-        instance, mock_ctx = context_mixin_instance
-        mock_ctx.context_service.get_context_for_file = AsyncMock(
-            return_value="call graph info"
-        )
-        mock_ctx.vector_store.search = AsyncMock(
-            return_value=[
-                MagicMock(payload={"source": "example code"}),
-            ]
-        )
-
-        result = await instance._build_context("some/path.py", "")
-
-        assert "=== Call graph context ===" in result
-        assert "=== Semantic examples (correct implementations) ===" in result
+        + "\n\nasync def _own_session() -> None:\n"
+        "    async with get_session() as fresh_session:\n"
+        "        await fresh_session.commit()\n",
+        encoding="utf-8",
+    )
+    planted = root / _DIRECT_WRITE
+    text = planted.read_text(encoding="utf-8")
+    assert _LOG in text
+    planted.write_text(
+        text.replace(
+            _LOG,
+            '        with (remediation_dir / "index.txt").open("a") as index:\n'
+            "            index.write(evidence_path.name)\n" + _LOG,
+        ),
+        encoding="utf-8",
+    )
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    return root
 
 
-import asyncio
-from unittest.mock import patch
+def _core_context(root: Path) -> CoreContext:
+    return CoreContext(
+        registry=ServiceRegistry(repo_path=root),
+        git_service=GitService(root),
+        knowledge_service=None,  # type: ignore[arg-type]
+        file_handler=FileHandler(str(root)),
+        file_service=FileService(root),
+    )
 
 
-# ID: 04cb65a1-a7d3-47f1-8c8a-2415cb80fc95
-def test_ContextMixin():
-    async def _run() -> None:
-        with patch("will.remediation.context._CFG") as cfg:
-            cfg.semantic_examples_limit = 3
+def _finding(path: str, rule: str, message: str, line: int | None = None) -> dict:
+    return {
+        "id": rule,
+        "payload": {
+            "rule": rule,
+            "file_path": path,
+            "line_number": line,
+            "message": message,
+        },
+    }
 
-            hit1 = MagicMock()
-            hit1.payload = {"source": "def good_impl():\n    pass"}
-            hit2 = MagicMock()
-            hit2.payload = {"source": "def another_good_impl():\n    return 1"}
 
-            ctx_service = MagicMock()
-            ctx_service.get_context_for_file = AsyncMock(
-                return_value="callers: foo -> bar"
+async def _prompt(root: Path, path: str, findings: list[dict]) -> dict[str, str]:
+    """What the ceremony would send to the AI, through its own planning step."""
+    ceremony = RemediationCeremony(
+        _core_context(root), "file-audit", NullRemediationBlackboard()
+    )
+    plan = await ceremony._plan_file(path, findings)
+    assert plan is not None
+    return build_prompt_context(plan, "file-audit")
+
+
+async def test_own_session_is_shown_the_service_registrys(repo: Path) -> None:
+    source = (repo / _OWN_SESSION).read_text(encoding="utf-8").splitlines()
+    line = next(i for i, text in enumerate(source, 1) if "import get_session" in text)
+    rule = "architecture.boundary.database_session_access"
+    prompt = await _prompt(
+        repo,
+        _OWN_SESSION,
+        [
+            _finding(
+                _OWN_SESSION,
+                rule,
+                f"{repo}/{_OWN_SESSION}:{line} - Forbidden import: 'get_session'",
             )
+        ],
+    )
 
-            vector_store = MagicMock()
-            vector_store.search = AsyncMock(return_value=[hit1, hit2])
+    shown = prompt["context_package"]
+    assert "service_registry.session()" in shown
+    assert "import service_registry" in shown
+    # The context's registry has a type now, and that type offers it.
+    assert "registry: ServiceRegistry" in shown
+    assert callable(ServiceRegistry.session)
+    statement = json.loads(prompt["violations"])[0]["rule_statement"]
+    assert "session" in statement
 
-            host = MagicMock()
-            host._ctx = MagicMock()
-            host._ctx.context_service = ctx_service
-            host._ctx.vector_store = vector_store
 
-            method = ContextMixin._build_context
-            result = await method(host, "src/pkg/module.py", "unused import")
+async def test_direct_write_is_shown_the_file_services_write(repo: Path) -> None:
+    source = (repo / _DIRECT_WRITE).read_text(encoding="utf-8").splitlines()
+    line = next(i for i, text in enumerate(source, 1) if '.open("a")' in text)
+    prompt = await _prompt(
+        repo,
+        _DIRECT_WRITE,
+        [
+            _finding(
+                _DIRECT_WRITE,
+                "governance.mutation_surface.filehandler_required",
+                f"Direct write detected: 'open' (line {line}). Use FileHandler.",
+                line,
+            )
+        ],
+    )
 
-        assert "=== Call graph context ===" in result
-        assert "callers: foo -> bar" in result
-        assert "=== Semantic examples (correct implementations) ===" in result
-        assert "def good_impl():" in result
-        assert "def another_good_impl():" in result
+    shown = prompt["context_package"]
+    assert "# body.services.file_service.FileService" in shown
+    assert "def write(self, rel_path: str, content: str | bytes)" in shown
+    assert "file_service.write(" in shown  # the approved example
+    assert callable(FileService.write)
 
-        ctx_service.get_context_for_file.assert_awaited_once_with("src/pkg/module.py")
-        vector_store.search.assert_awaited_once_with(
-            collection="core-code",
-            query="unused import",
-            limit=3,
+
+def test_the_prompt_forbids_looking_names_up() -> None:
+    system = _ROOT / "src/shared/_prompts" / PROMPT_NAME / "system.txt"
+    text = system.read_text(encoding="utf-8")
+    assert "Never look a name up with `getattr` or `hasattr`" in text
+
+
+async def test_an_audit_that_fails_is_a_warning_and_said_in_the_prompt(
+    tmp_path: Path, monkeypatch, caplog
+) -> None:
+    async def _broken(*_: object) -> dict[str, list[str]]:
+        raise RuntimeError("no law here")
+
+    monkeypatch.setattr(context, "_clean_files", _broken)
+    host = SimpleNamespace(_examples=context.ContextMixin._examples)
+    with caplog.at_level(logging.WARNING):
+        found = await host._examples(
+            host, tmp_path, "src/will/x.py", "", [_finding("src/will/x.py", "r", "m")]
         )
 
-    asyncio.run(_run())
+    assert "no law here" in found["r"]
+    assert "no law here" in caplog.text
+
+
+async def test_a_rule_this_audit_cannot_judge_gives_no_example(
+    tmp_path: Path, monkeypatch, caplog
+) -> None:
+    async def _nothing_known(*_: object) -> dict[str, list[str]]:
+        return {}
+
+    monkeypatch.setattr(context, "_clean_files", _nothing_known)
+    host = SimpleNamespace(_examples=context.ContextMixin._examples)
+    with caplog.at_level(logging.WARNING):
+        found = await host._examples(
+            host, tmp_path, "src/will/x.py", "", [_finding("src/will/x.py", "r", "m")]
+        )
+
+    assert found["r"].startswith("(no example:")
+    assert "cannot be judged from the source alone" in caplog.text
