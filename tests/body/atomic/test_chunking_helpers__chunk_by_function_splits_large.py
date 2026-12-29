@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from will.workers.repo_embedding import helpers
+from body.atomic.sync_actions import chunking_helpers as helpers
 
 
 def _with_max_chunk_chars(monkeypatch, n: int) -> None:

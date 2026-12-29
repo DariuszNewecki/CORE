@@ -87,8 +87,8 @@ class VectorProvider:
     def _format_hit(self, hit: dict[str, Any]) -> dict[str, Any]:
         """Normalize a Qdrant hit into an evidence item.
 
-        Reads the payload fields written by RepoEmbedderWorker
-        (src/will/workers/repo_embedding/helpers.py): file_path, source,
+        Reads the payload fields written by the shared chunking code
+        (src/body/atomic/sync_actions/chunking_helpers.py): file_path, source,
         section, chunk_type, item_id, artifact_type. Older field names
         (source_path, symbol_path, symbol, chunk_id) are kept as fallback
         reads for any legacy points still in the index.

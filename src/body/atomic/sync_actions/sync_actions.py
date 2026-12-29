@@ -12,6 +12,7 @@ from shared.action_types import ActionImpact, ActionResult
 from shared.atomic_action import atomic_action
 from shared.context import CoreContext
 from shared.infrastructure.database.session_manager import get_session
+from shared.infrastructure.intent.law_roots import law_path
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.infrastructure.vector.adapters.constitutional_adapter import (
     ConstitutionalAdapter,
@@ -218,7 +219,7 @@ async def action_sync_code_vectors(
                 artifact_type = artifact["artifact_type"]
                 collection = artifact["qdrant_collection"]
 
-                full_path = repo_root / file_path_str
+                full_path = law_path(repo_root, file_path_str)
                 if not full_path.exists():
                     logger.warning(
                         "sync.vectors_code: file missing, marking permanently skipped: %s",
