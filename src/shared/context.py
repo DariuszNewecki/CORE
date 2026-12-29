@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from body.infrastructure.storage.file_handler import FileHandler
     from body.services.capability_tagging_dispatch import CapabilityTaggingService
     from body.services.file_service import FileService
+    from body.services.service_registry import ServiceRegistry
     from mind.governance.audit_context import AuditorContext
     from shared.infrastructure.clients.qdrant_client import QdrantService
     from shared.infrastructure.git_service import GitService
@@ -49,7 +50,7 @@ class CoreContext:
     """
 
     # The authoritative registry
-    registry: Any
+    registry: ServiceRegistry
 
     # --- Always-wired services (#643) ---
     # These are guaranteed at construction by every production path (bootstrap,

@@ -18,7 +18,7 @@ not override your obligation to satisfy the rule.
 Violations:
 {violations}
 
-Supplemental context:
+What exists, and how CORE does it:
 {context_package}
 
 Current source:
