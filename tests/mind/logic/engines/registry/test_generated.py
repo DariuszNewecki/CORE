@@ -304,3 +304,15 @@ def test_DuplicateRecordCatalogIdError():
     assert isinstance(err, RuntimeError)
     assert isinstance(err, DuplicateRecordCatalogIdError)
     assert str(err) == message
+
+
+# ID: 53afe032-817e-40c1-892e-7ad154f04542
+def test_EngineRegistry_record_catalog_engine():
+    with patch.object(
+        EngineRegistry,
+        "_record_catalog_index",
+        return_value={"cat-1": ("EngineA", "engine-a")},
+    ):
+        result = EngineRegistry.record_catalog_engine("cat-1")
+
+    assert result == "engine-a"
