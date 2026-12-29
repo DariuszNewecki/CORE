@@ -12,6 +12,9 @@
 # Never uses --force; touches nothing outside var/tmp/wt-*. Run from the
 # SessionEnd hook in .claude/settings.local.json, or by hand.
 #
+# With --clean-checkout <checkout> it runs checkout_cleaner.py beside it instead
+# (#1703): fixed rules for more groups, called by core-promote-daily.sh.
+#
 # Claude Code kills SessionEnd hooks after ~1.5s, and removing several
 # worktrees takes longer, so under the hook (CLAUDE_PROJECT_DIR set) the
 # script re-runs itself detached and logs to var/tmp/claude-worktree-reap.log.
@@ -22,6 +25,11 @@
 # so a merged branch tip sits off the first-parent line.
 
 set -euo pipefail
+
+if [[ "${1:-}" == "--clean-checkout" ]]; then
+    exec "${CORE_PYTHON:-/opt/core/current/venv/bin/python}" \
+        "$(dirname "${BASH_SOURCE[0]}")/checkout_cleaner.py" "${@:2}"
+fi
 
 repo="${CLAUDE_PROJECT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 cd "$repo"

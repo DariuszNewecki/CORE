@@ -65,7 +65,20 @@ deliver_tests() {
     echo "core-promote-daily: opened $url"
 }
 
+status=0
 if ! deliver_tests; then
     echo "core-promote-daily: delivering core/test-gen failed (#1252)" >&2
-    exit 1
+    status=1
 fi
+
+# The cleaning of the development checkout (#1703): once, in the plain daily
+# run. Script and settings come from the worktree at the live commit. It gets no
+# token, and nothing it does changes this script's exit code.
+if [[ $# -eq 0 ]]; then
+    env -u GH_TOKEN -u GITHUB_TOKEN -u CORE_GITHUB_TOKEN \
+        CORE_PYTHON="$current/venv/bin/python" \
+        timeout 900 bash "$wt/infra/scripts/claude-worktree-reap.sh" --clean-checkout "$repo" \
+        </dev/null || echo "core-promote-daily: cleaning the checkout failed (#1703)" >&2
+fi
+
+exit "$status"

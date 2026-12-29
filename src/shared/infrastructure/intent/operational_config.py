@@ -7,8 +7,10 @@ declared in operational_config.yaml; this module reads the file via
 IntentRepository and returns a tree of frozen dataclasses callers can
 consume. On any failure — missing file, parse error, malformed section —
 the loader logs a warning and falls back to defaults that match the
-shipped YAML values (repair_loss has none: its reader refuses, #1684). It never raises, so the daemon can boot and the
-remediation loop can keep running while a governor reviews the failure.
+shipped YAML values (repair_loss has none: its reader refuses, #1684;
+checkout_cleaner's defaults delete nothing, #1703). It never raises, so the
+daemon can boot and the remediation loop can keep running while a governor
+reviews the failure.
 
 Pattern mirrors src/will/workers/circuit_breaker.py: one frozen dataclass
 per top-level YAML section, plus a single public load_*_config function.
@@ -110,6 +112,21 @@ def _get_bool(sec: dict[str, Any], key: str, default: bool) -> bool:
         return val
     logger.warning(
         "operational_config: %s should be bool, got %r — using fallback %r.",
+        key,
+        val,
+        default,
+    )
+    return default
+
+
+def _get_str(sec: dict[str, Any], key: str, default: str) -> str:
+    val = sec.get(key)
+    if val is None:
+        return default
+    if isinstance(val, str):
+        return val
+    logger.warning(
+        "operational_config: %s should be text, got %r — using fallback %r.",
         key,
         val,
         default,
@@ -581,6 +598,21 @@ class StrategicAuditorConfig:
 
 
 @dataclass(frozen=True)
+# ID: ea7a4df6-2831-407f-aeeb-0938f03e69bc
+class CheckoutCleanerConfig:
+    """Rules of infra/scripts/checkout_cleaner.py (#1703). The defaults delete
+    nothing: a missing number means that the law does not say."""
+
+    mode: str = "report"
+    tmp_days: int | None = None
+    worktree_days: int | None = None
+    branch_days: int | None = None
+    coverage_days: int | None = None
+    dist_days: int | None = None
+    max_deletions_per_run: int | None = None
+
+
+@dataclass(frozen=True)
 # ID: 1db478c8-329c-401f-864c-c7a3982f22f4
 class MiscConfig:
     linelength_max_line_chars: int = 100
@@ -859,6 +891,9 @@ class OperationalConfig:
     validation_strategy: ValidationStrategyConfig = field(
         default_factory=ValidationStrategyConfig
     )
+    checkout_cleaner: CheckoutCleanerConfig = field(
+        default_factory=CheckoutCleanerConfig
+    )
     misc: MiscConfig = field(default_factory=MiscConfig)
 
 
@@ -886,6 +921,8 @@ def _load_from_sec[T](sec: dict[str, Any], cls: type[T]) -> T:
             kwargs[f.name] = _load_from_sec(_section(sec, f.name), typ)  # type: ignore[arg-type]
         elif typ is bool:
             kwargs[f.name] = _get_bool(sec, f.name, f.default)  # type: ignore[arg-type]
+        elif typ is str:
+            kwargs[f.name] = _get_str(sec, f.name, f.default)  # type: ignore[arg-type]
         elif typ == (int | None):
             kwargs[f.name] = _get_required(sec, f.name, whole=True)
         elif typ == (float | None):
