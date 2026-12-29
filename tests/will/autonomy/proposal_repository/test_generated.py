@@ -216,3 +216,22 @@ async def test_ProposalRepository_flow_targets():
     assert out == {("alpha", "beta"), ("gamma", "delta")}
     session.execute.assert_awaited_once()
     result_mock.all.assert_called_once()
+
+
+# ID: bb686477-2e28-45f2-9f97-23d222478357
+async def test_ProposalRepository_execution_queue():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalars.return_value.all.return_value = ["db_proposal_1", "db_proposal_2"]
+    session.execute = AsyncMock(return_value=result)
+
+    repo = ProposalRepository(session)
+
+    with patch(
+        "will.autonomy.proposal_repository.ProposalMapper.from_db_model",
+        side_effect=lambda p: f"mapped:{p}",
+    ):
+        proposals = await repo.execution_queue(limit=5)
+
+    assert proposals == ["mapped:db_proposal_1", "mapped:db_proposal_2"]
+    session.execute.assert_awaited_once()
