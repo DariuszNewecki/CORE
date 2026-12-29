@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 from body.atomic.sync_actions.sync_actions import action_sync_code_vectors
-from shared.config import settings
+from shared.config import Settings
 from shared.governance_token import authorize_execution
 from shared.infrastructure.bootstrap_registry import BootstrapRegistry
 
@@ -23,8 +23,8 @@ async def test_pending_law_file_beside_the_clone_is_embedded(
     clone.mkdir()
     (law / "rules").mkdir(parents=True)
     (law / "rules" / "one.yaml").write_text("rule: one\n", encoding="utf-8")
-    monkeypatch.setattr(settings, "REPO_PATH", clone)
-    monkeypatch.setattr(settings, "MIND", law)
+    # A new Settings, not a changed one: pydantic remembers which fields were set.
+    monkeypatch.setattr("shared.config.settings", Settings(REPO_PATH=clone, MIND=law))
     monkeypatch.setattr(BootstrapRegistry, "_repo_path", clone)
 
     artifact = {
