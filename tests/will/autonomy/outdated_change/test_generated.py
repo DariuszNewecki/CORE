@@ -18,3 +18,32 @@ def test_outdated_message():
     )
     assert validated_sha[:8] in result
     assert current_sha[:8] in result
+
+
+from unittest.mock import patch
+
+from will.autonomy.outdated_change import failed_outdated
+
+
+# ID: e7e4b70d-53db-4842-9f42-0749f89348f2
+def test_failed_outdated():
+    with patch(
+        "will.autonomy.outdated_change.outdated_message", return_value="outdated!"
+    ) as mock_msg:
+        results = {
+            "task1": {
+                "ok": False,
+                "data": {"validated_sha": "abc123", "executing_sha": "def456"},
+            }
+        }
+        # BASE_SHA_PARAMETER may be "validated_sha" or something else; patch accordingly
+        from will.autonomy.outdated_change import BASE_SHA_PARAMETER
+
+        results = {
+            "task1": {
+                "ok": False,
+                "data": {BASE_SHA_PARAMETER: "abc123", "executing_sha": "def456"},
+            }
+        }
+        assert failed_outdated(results) == "outdated!"
+        mock_msg.assert_called_once_with("abc123", "def456")
