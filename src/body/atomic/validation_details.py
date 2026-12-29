@@ -72,11 +72,22 @@ def nothing_executed(data: dict[str, Any]) -> bool:
     )
 
 
+# ID: e2345927-b1e8-4a12-afb6-1398c3c95ee6
+def passed_what_was_asked(data: dict[str, Any]) -> bool:
+    """Every test that ran passed, whether or not the sandbox left some out.
+
+    The sandbox service marks a run ``partial``, never ok, when integration
+    tests were left out. That is no failure where the caller's own marker
+    filter leaves out those same tests; only such a caller may ask this."""
+    return data.get("status") == "passed"
+
+
 # ID: 4598eecf-0405-4dee-9261-c8a4b70027dc
 def could_not_run(data: dict[str, Any]) -> bool:
     """A not-ok test run that says nothing about the change: the sandbox did
-    not start it, it timed out, or pytest itself broke. A test module that no
-    longer imports is a failure of the change, not one of these."""
+    not start it, it left tests out while the others passed, it timed out, or
+    pytest itself broke. A test module that no longer imports is a failure of
+    the change, not one of these."""
     return (
         data.get("status") == "timeout"
         or data.get("exit_code") not in _JUDGED_EXIT_CODES
