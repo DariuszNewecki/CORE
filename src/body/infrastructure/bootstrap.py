@@ -12,6 +12,8 @@ via DI, complying with the constitution.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from body.atomic.executor import ActionExecutor
 from body.infrastructure.storage.file_handler import FileHandler
 from body.services.file_service import FileService
@@ -25,9 +27,11 @@ from shared.models import PlannerConfig
 from shared.path_resolver import PathResolver
 
 
-def _build_context_service() -> ContextService:
+# ID: 8247281f-a997-456c-8aac-f0d0e9b60d74
+def build_context_service(repo_path: Path) -> ContextService:
     """
-    Factory for ContextService.
+    Factory for ContextService, shared by every CoreContext: the CLI, the API
+    and the daemon.
 
     CONSTITUTIONAL FIX:
     We no longer instantiate QdrantService or CognitiveService here.
@@ -37,7 +41,7 @@ def _build_context_service() -> ContextService:
     from body.services.service_registry import service_registry
 
     return ContextService(
-        project_root=str(settings.REPO_PATH),
+        project_root=str(repo_path),
         session_factory=service_registry.session,
         qdrant_client=None,
         cognitive_service=None,
@@ -84,6 +88,6 @@ def create_core_context(service_registry) -> CoreContext:
     core_context.action_executor = ActionExecutor(core_context)
 
     # 6. Attach the factories
-    core_context.context_service_factory = _build_context_service
+    core_context.context_service_factory = build_context_service
 
     return core_context

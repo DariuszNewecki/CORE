@@ -1,6 +1,6 @@
-# src/will/remediation/available_code.py
+# src/shared/infrastructure/context/providers/available_code.py
 """
-What a file can use from CORE's own source, as text for the repair prompt (#1690).
+What a file can use from CORE's own source, as text for a prompt (#1690, #1698).
 
 The repair AI guessed names that do not exist because it never saw what the
 imported classes offer. This reads that from the source with ``ast``: nothing is

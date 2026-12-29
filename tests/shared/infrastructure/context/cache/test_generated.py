@@ -11,9 +11,11 @@ def test_ContextCache(tmp_path):
     handler = MagicMock()
     cache = ContextCache(cache_dir=str(cache_dir), file_handler=handler)
 
-    # cache dir created on init
+    # The folder is only remembered here
     assert cache.cache_dir == cache_dir
-    assert cache_dir.exists()
+    # Nothing is made before the first write (#1698); that write is faked below.
+    assert not cache_dir.exists()
+    cache_dir.mkdir()
 
     packet = {"key": "value"}
     cache_file = cache_dir / "abc123.yaml"

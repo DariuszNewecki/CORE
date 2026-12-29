@@ -27,6 +27,7 @@ from .cache import ContextCache
 from .database import ContextDatabase
 from .models import ContextBuildRequest, ContextPacket
 from .providers.ast import ASTProvider
+from .providers.available_code import describe_available_code
 from .providers.db import DBProvider
 from .providers.vectors import VectorProvider
 from .redactor import ContextRedactor
@@ -108,6 +109,14 @@ class ContextService:
             self._qdrant_client = (
                 await self._brain_services_provider.get_qdrant_service()
             )
+
+    # ID: 6d7af32b-de80-4d4e-b720-a21ececeb424
+    def available_code(self, source: str) -> str:
+        """The CORE classes and functions *source* can use, with their interfaces.
+
+        Read from the source tree alone: no database, vector store or AI model.
+        Raises SyntaxError when *source* is not Python."""
+        return describe_available_code(self.project_root / "src", source)
 
     def _build_context_builder(self) -> ContextBuilder:
         db_provider = DBProvider(session_factory=self._session_factory)
