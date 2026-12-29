@@ -131,3 +131,36 @@ def test_EvidenceItem():
     assert default_item.relevance == 0.5
     assert default_item.authority is None
     assert default_item.cite == ""
+
+
+from unittest.mock import MagicMock, patch
+
+from shared.models.grc_verdict import RequirementVerdict
+
+
+# ID: 51bab1b4-8558-4a49-b9a0-3302a305253f
+def test_RequirementVerdict():
+    applicability = MagicMock()
+    status = MagicMock()
+    evidence_class = MagicMock()
+
+    with patch("shared.models.grc_verdict._GAP_STATUSES", frozenset({status})):
+        with patch("shared.models.grc_verdict._NON_VERDICT_STATUSES", frozenset()):
+            verdict = RequirementVerdict(
+                requirement_id="REQ-001",
+                applicability=applicability,
+                status=status,
+                evidence_class=evidence_class,
+                rationale="some rationale",
+                statement="The system shall do X",
+            )
+
+            assert verdict.requirement_id == "REQ-001"
+            assert verdict.applicability is applicability
+            assert verdict.status is status
+            assert verdict.evidence_class is evidence_class
+            assert verdict.rationale == "some rationale"
+            assert verdict.statement == "The system shall do X"
+            assert verdict.evidence == []
+            assert verdict.is_gap is True
+            assert verdict.is_verdict is True
