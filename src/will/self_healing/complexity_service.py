@@ -26,8 +26,9 @@ from typing import TYPE_CHECKING
 
 from body.analyzers.file_analyzer import FileAnalyzer
 from body.evaluators.clarity_evaluator import ClarityEvaluator
+from body.validators.code_loss import find_refactoring_losses
 from body.validators.logic_conservation_validator import LogicConservationValidator
-from shared.ai.prompt_model import PromptModel
+from shared.ai.prompt_model import OutputContractError, PromptModel
 from shared.infrastructure.context.limb_workspace import LimbWorkspace
 from shared.logger import getLogger
 from shared.models.workflow_models import DetailedPlan, DetailedPlanStep
@@ -126,14 +127,14 @@ class ComplexityRemediationService:
         deletions_authorized: bool = False,
     ) -> dict[str, str] | None:
         """
-        The 'Hand' Reflex: iteratively improves code until it passes both
-        the Clarity gate and the Logic Conservation gate.
+        The 'Hand' Reflex: iteratively improves code until it passes every gate.
 
-        Gate order (both must pass):
+        Gates (all must pass):
             1. ClarityEvaluator   — mathematical improvement (complexity reduction)
-            2. LogicConservationValidator — mass conservation (anti-lobotomy)
+            2. find_refactoring_losses — valid Python and nothing lost (#1696)
+            3. LogicConservationValidator — mass conservation (anti-lobotomy)
 
-        If either gate fires, the pain signal feeds back into the next attempt.
+        If a gate fires, the pain signal feeds back into the next attempt.
         After 3 failed attempts the loop yields None.
 
         Args:
@@ -146,10 +147,7 @@ class ComplexityRemediationService:
                                   conserve logic mass.
         """
         model = PromptModel.load("complexity_reflex_refactor")
-        current_prompt = (
-            f"Refactor {rel_path} to reduce complexity. "
-            f"Strategy: {strategy['instruction']}\n\nCODE:\n{original_code}"
-        )
+        refusals: list[str] = []
         conservation_validator = LogicConservationValidator()
 
         for attempt in range(3):
@@ -161,11 +159,21 @@ class ComplexityRemediationService:
             coder = await self.context.cognitive_service.aget_client_for_role(
                 model.manifest.role
             )
-            response = await model.invoke(
-                context={"current_prompt": current_prompt},
-                client=coder,
-                user_id="complexity_reflex",
-            )
+            try:
+                response = await model.invoke(
+                    context={
+                        "rel_path": rel_path,
+                        "strategy": strategy["instruction"],
+                        "original_code": original_code,
+                        "feedback": "\n".join(refusals),
+                    },
+                    client=coder,
+                    user_id="complexity_reflex",
+                )
+            except OutputContractError as exc:
+                refusals.append(f"Answer {attempt + 1} was refused: {exc}")
+                logger.warning("⚠️  %s", refusals[-1])
+                continue
 
             blocks = parse_write_blocks(response)
             proposed_map: dict[str, str] = (
@@ -192,20 +200,23 @@ class ComplexityRemediationService:
                 deletions_authorized=deletions_authorized,
             )
 
-            # ── DECIDE: pass both or feed pain signal ──────────────────────
+            # ── EVALUATE 3: valid Python, nothing lost, no other file hit ───
+            pain_parts = self._misplaced(rel_path, proposed_map)
+            pain_parts += find_refactoring_losses(original_code, proposed_map)
+
+            # ── DECIDE: pass all or feed pain signal ───────────────────────
             clarity_ok = clarity_verdict.ok and clarity_verdict.data.get("is_better")
             conservation_ok = conservation_verdict.ok
 
-            if clarity_ok and conservation_ok:
+            if clarity_ok and conservation_ok and not pain_parts:
                 logger.info(
-                    "✅ Reflex attempt %d passed both gates (ratio=%.2f).",
+                    "✅ Reflex attempt %d passed all gates (ratio=%.2f).",
                     attempt + 1,
                     conservation_verdict.data.get("ratio", 1.0),
                 )
                 return proposed_map
 
             # Build pain signal from whichever gate(s) fired.
-            pain_parts: list[str] = []
             if not clarity_ok:
                 pain_parts.append("code is still too complex")
             if not conservation_ok:
@@ -218,16 +229,27 @@ class ComplexityRemediationService:
 
             pain_signal = "; ".join(pain_parts)
             logger.warning("⚠️  Reflex attempt %d failed: %s", attempt + 1, pain_signal)
-            current_prompt += (
-                f"\n\n⚠️ PAIN SIGNAL (attempt {attempt + 1}): {pain_signal}"
-            )
+            refusals.append(f"Answer {attempt + 1} was refused: {pain_signal}")
 
         logger.error(
-            "❌ All 3 reflex attempts failed for %s. "
-            "Both ClarityEvaluator and LogicConservationValidator must pass.",
+            "❌ All 3 reflex attempts failed for %s; every gate must pass.",
             rel_path,
         )
         return None
+
+    def _misplaced(self, rel_path: str, proposed_map: dict[str, str]) -> list[str]:
+        """Files of the answer that would cost code when written: the original is
+        missing, or a new file would replace one that exists."""
+        problems = []
+        if rel_path not in proposed_map:
+            problems.append(f"the answer does not contain {rel_path}")
+        repo_root = Path(self.context.git_service.repo_path)
+        problems += [
+            f"{path} already exists; move code only to a new file"
+            for path in proposed_map
+            if path != rel_path and (repo_root / path).exists()
+        ]
+        return problems
 
     # ID: faec8ff7-83b8-47ca-bd69-f30b14d380b0
     def _build_execution_blueprint(
@@ -239,21 +261,14 @@ class ComplexityRemediationService:
         """
         Converts the reasoning result into a formal Construction Plan.
 
-        Rule: if splitting (creating new files), the monolith must be pruned
-        first to avoid duplicate symbols in the codebase.
+        Rule: if splitting (creating new files), the original is written last. A
+        step that fails before it leaves code twice, never nowhere.
         """
         steps: list[DetailedPlanStep] = []
 
-        if len(code_map) > 1 or original_path not in code_map:
-            steps.append(
-                DetailedPlanStep(
-                    action="file.delete",
-                    description=f"Pruning monolithic file: {original_path}",
-                    params={"file_path": original_path},
-                )
-            )
-
-        for path, code in code_map.items():
+        for path, code in sorted(
+            code_map.items(), key=lambda item: item[0] == original_path
+        ):
             steps.append(
                 DetailedPlanStep(
                     action="file.edit",

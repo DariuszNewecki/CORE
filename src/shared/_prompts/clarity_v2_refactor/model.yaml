@@ -1,14 +1,19 @@
 id: clarity_v2_refactor
-version: "0.1.0"
+version: "0.2.0"
 role: LocalCoder
-description: Generates code refactoring suggestions to reduce complexity by a specified percentage
+description: Returns a complete, simpler version of one Python file
 input:
   required:
     - original_code
     - strategy
     - instruction
+    - feedback
 output:
   format: raw_text
+  must_not_contain:
+    - "```"
+model:
+  max_tokens: 8192
 adr_anchor: "ADR-134:D8"
 
-success_criteria: Provides specific, actionable refactoring suggestions with concrete code examples that would reduce complexity by the target percentage
+success_criteria: Returns the complete file as valid Python, less complex than the original, with the same behavior and every existing class and function under its own name

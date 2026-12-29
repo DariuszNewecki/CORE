@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING
 
 from body.analyzers.file_analyzer import FileAnalyzer
 from body.evaluators.clarity_evaluator import ClarityEvaluator
+from body.validators.code_loss import find_refactoring_losses
+from body.validators.logic_conservation_validator import LogicConservationValidator
 from shared.ai.prompt_model import PromptModel
 from shared.logger import getLogger
 from shared.utils.parsing import extract_python_code_from_response
@@ -90,6 +92,8 @@ async def remediate_clarity_v2(
     attempt = 0
     final_code = None
     last_verdict = None
+    conservation = None
+    refusals: list[str] = []
 
     while attempt < max_attempts:
         attempt += 1
@@ -115,18 +119,8 @@ async def remediate_clarity_v2(
                 "strategy": strategy.data["strategy"],
                 "instruction": strategy.data["instruction"],
                 "original_code": original_code,
+                "feedback": "\n".join(refusals),
             }
-
-            if attempt > 1 and last_verdict:
-                if last_verdict.ok and not last_verdict.data.get("is_better", False):
-                    context_dict["feedback_type"] = "complexity_increased"
-                    context_dict["new_cc"] = last_verdict.data.get("new_cc")
-                    context_dict["original_cc"] = last_verdict.data.get("original_cc")
-                elif not last_verdict.ok:
-                    context_dict["feedback_type"] = "syntax_error"
-                    context_dict["error_msg"] = last_verdict.data.get(
-                        "error", "Syntax Error"
-                    )
 
             response_raw = await model.invoke(
                 context=context_dict, client=coder, user_id="clarity_v2"
@@ -139,26 +133,32 @@ async def remediate_clarity_v2(
                 original_code=original_code, new_code=new_code
             )
 
-            if last_verdict.ok:
-                if last_verdict.data.get("is_better", False):
-                    # SUCCESS: Code is valid and mathematically improved
-                    reduction = last_verdict.data.get("improvement_ratio", 0) * 100
-                    logger.info(
-                        "? Refactor successful! Complexity Reduction: %.1f%%",
-                        reduction,
-                    )
-                    final_code = new_code
-                    break
-                else:
-                    # FEEDBACK: Complexity increased
-                    logger.warning(
-                        "?? Refactor resulted in higher complexity (%s).",
-                        last_verdict.data.get("new_cc"),
-                    )
-            else:
-                # FEEDBACK: Syntax Error
-                error_msg = last_verdict.data.get("error", "Syntax Error")
-                logger.warning("? Syntax Error detected in AI output: %s", error_msg)
+            proposed = {Path(rel_path_str).name: new_code}
+            conservation = await LogicConservationValidator().evaluate(
+                original_code=original_code, proposed_map=proposed
+            )
+
+            problems = find_refactoring_losses(original_code, proposed)
+            if not conservation.ok:
+                problems.append(conservation.data["message"])
+            if not last_verdict.ok:
+                problems.append(last_verdict.data.get("error", "Analysis failed"))
+            elif not last_verdict.data.get("is_better", False):
+                problems.append(
+                    "the code did not become simpler: total complexity "
+                    f"{last_verdict.data.get('original_cc')} -> "
+                    f"{last_verdict.data.get('new_cc')}, most complex function "
+                    f"{last_verdict.data.get('original_peak')} -> "
+                    f"{last_verdict.data.get('new_peak')}"
+                )
+
+            if not problems:
+                logger.info("? Refactor successful on attempt %d.", attempt)
+                final_code = new_code
+                break
+
+            refusals.append(f"Answer {attempt} was refused: " + "; ".join(problems))
+            logger.warning("? %s", refusals[-1])
 
         except Exception as e:
             # RESILIENCE: Network/API Error
@@ -175,7 +175,7 @@ async def remediate_clarity_v2(
     # We pass the last evaluation results to the decider.
     # If the loop finished without break, last_verdict will reflect why.
     authorization = await decider.execute(
-        evaluation_results=[last_verdict] if last_verdict else [],
+        evaluation_results=[v for v in (last_verdict, conservation) if v],
         risk_tier="ELEVATED" if write else "ROUTINE",
     )
 
@@ -200,5 +200,9 @@ async def remediate_clarity_v2(
             )
     else:
         # Explain why we stopped
-        blockers = authorization.data.get("blockers", ["No valid refactor produced"])
+        blockers = (
+            authorization.data.get("blockers")
+            or refusals[-1:]
+            or ["No valid refactor produced"]
+        )
         logger.error("? EXECUTION HALTED: %s", ", ".join(blockers))

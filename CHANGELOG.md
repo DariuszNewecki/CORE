@@ -18,6 +18,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **`core-admin code clarity` and `core-admin code complexity` work again and refuse an answer that loses code (#1696).**
+  Both ask the AI for the complete file, compare the answer with the original, and tell the AI on the next try what was
+  wrong. An extracted helper now counts as simpler, and `code complexity` can split a file; before, it stopped at the
+  first step.
+
 - **Files are prepared for AI search by one piece of code.** The sync command and the background worker each had their
   own copy, and repairs reached only one of them. Now both split long test functions, skip empty files, and find law
   files that are kept beside the clone; before, `core-admin vectors rebuild --write` marked those law files as empty.
