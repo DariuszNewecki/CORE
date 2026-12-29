@@ -4,4 +4,7 @@ Instruction: {instruction}
 Source code to refactor:
 {original_code}
 
-Provide specific refactoring recommendations to achieve the complexity reduction target. Show before/after code examples where helpful.
+Problems with your earlier answers (empty on the first try). Start from the source code above and avoid all of them:
+{feedback}
+
+Return the complete refactored file.

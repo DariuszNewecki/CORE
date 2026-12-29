@@ -47,9 +47,12 @@ def loss_limits(config: RepairLossConfig) -> LossLimits | None:
 
 
 # ID: 55327111-38e9-4aba-b5b6-56a1de6d8904
-def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str]:
+def find_lost_code(
+    original: str, repaired: str, limits: LossLimits | None
+) -> list[str]:
     """What *repaired* lost against *original*, one sentence per loss; empty when
-    nothing was lost. Both texts must be valid Python."""
+    nothing was lost. Both texts must be valid Python. ``limits=None`` leaves out
+    the statement count: only for a refactoring, which may do the same with less."""
     before, after = ast.parse(original), ast.parse(repaired)
     losses = _removed(before, after)
     losses += [
@@ -61,6 +64,8 @@ def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str
     ]
     losses += [f"function emptied: {name}" for name in _emptied(before, after)]
 
+    if limits is None:
+        return losses
     had = _count_statements(before)
     removed = had - _count_statements(after)
     if removed > limits.statements and removed > had * limits.share:
@@ -69,6 +74,20 @@ def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str
             f"{limits.share:.0%} or {limits.statements} statements may go"
         )
     return losses
+
+
+# ID: 96d1ccea-e590-4c20-bde5-9c693b2ba13b
+def find_refactoring_losses(original: str, files: dict[str, str]) -> list[str]:
+    """Why the refactored *files* cannot replace *original* (#1696): a file that
+    is not valid Python, or lost code. The files are judged together, so code
+    that moved to another file is not lost."""
+    problems = []
+    for path, code in files.items():
+        try:
+            ast.parse(code)
+        except (SyntaxError, ValueError) as exc:
+            problems.append(f"{path} is not valid Python: {exc}")
+    return problems or find_lost_code(original, "\n".join(files.values()), None)
 
 
 def _removed(before: ast.Module, after: ast.Module) -> list[str]:

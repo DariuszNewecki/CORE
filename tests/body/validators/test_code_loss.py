@@ -3,7 +3,12 @@ from __future__ import annotations
 
 import pytest
 
-from body.validators.code_loss import LossLimits, find_lost_code, loss_limits
+from body.validators.code_loss import (
+    LossLimits,
+    find_lost_code,
+    find_refactoring_losses,
+    loss_limits,
+)
 from shared.infrastructure.intent.operational_config import RepairLossConfig
 
 
@@ -166,3 +171,19 @@ def test_a_deleted_init_and_class_attribute_are_not_hidden_by_new_code() -> None
 )
 def test_what_counts_as_removed(before: str, after: str, lost: list[str]) -> None:
     assert find_lost_code(before, after, _LIMITS) == lost
+
+
+def test_without_limits_only_the_statement_count_is_left_out() -> None:
+    before = _lines(20) + "def a():\n    return 1\n"
+    assert find_lost_code(before, "def a():\n    return 1\n", _LIMITS)
+    assert find_lost_code(before, "def a():\n    return 1\n", None) == []
+    assert find_lost_code(before, _lines(20), None) == ["function removed: a"]
+
+
+def test_refactored_files_are_judged_together() -> None:
+    before = "@register_action('a')\ndef a():\n    return 1\n\ndef b():\n    return 2\n"
+    a, b = before.split("\n\n")
+    assert find_refactoring_losses(before, {"x.py": b, "y.py": a}) == []
+    assert find_refactoring_losses(before, {"x.py": a}) == ["function removed: b"]
+    (broken,) = find_refactoring_losses(before, {"x.py": before, "y.py": "def ("})
+    assert broken.startswith("y.py is not valid Python")

@@ -2,3 +2,8 @@ Refactor {rel_path} to reduce complexity. Strategy: {strategy}
 
 CODE:
 {original_code}
+
+Problems with your earlier answers (empty on the first try). Start from the code above and avoid all of them:
+{feedback}
+
+Return the complete refactored file.
