@@ -4,7 +4,9 @@
 Real here: the prompt, the loop, the acceptance condition, the loss check, the
 staged file, its alignment, and the patch made in a git worktree. Fake: the AI
 client and the slow or database-bound checks (canary, assisted.validate_diff,
-candidate and proposal submission).
+candidate and proposal submission). The budget is set to three attempts: the
+law gives one for now (#1690, #1691), and the loop must keep working for when it
+gives more.
 """
 
 from __future__ import annotations
@@ -20,6 +22,10 @@ import pytest
 
 from body.infrastructure.storage.file_handler import FileHandler
 from shared.infrastructure.git_service import GitService
+from shared.infrastructure.intent.generation_budget import (
+    GenerationBudget,
+    TaskBudget,
+)
 from shared.models import AuditFinding, AuditSeverity
 from shared.path_resolver import PathResolver
 from will.remediation import ceremony as ceremony_module
@@ -81,7 +87,21 @@ _OK = SimpleNamespace(ok=True, data={})
 class _Run:
     """One ceremony on a real git repository, with what the fakes were asked."""
 
-    def __init__(self, tmp_path: Path, monkeypatch, replies, verdicts, canary=None):
+    def __init__(
+        self,
+        tmp_path: Path,
+        monkeypatch,
+        replies,
+        verdicts,
+        canary=None,
+        attempts: int | None = 3,
+    ):
+        if attempts is not None:  # None: what the law says
+            budget = GenerationBudget({"code_modification": TaskBudget(attempts, 600)})
+            monkeypatch.setattr(
+                "will.agents.prompt_model_iterative_agent.load_generation_budget",
+                lambda: budget,
+            )
         repo = tmp_path / "repo"
         (repo / "src/pkg").mkdir(parents=True)
         (repo / _FILE).write_text(_ORIGINAL, encoding="utf-8")
@@ -220,6 +240,26 @@ async def test_first_fix_fails_second_passes(tmp_path, monkeypatch) -> None:
     report = run.blackboard.post_report.await_args.kwargs["payload"]
     assert report["attempts"] == 2
     assert "print left" in report["refusals"][0]
+
+
+async def test_under_the_law_a_refused_fix_is_not_tried_again(
+    tmp_path, monkeypatch
+) -> None:
+    run = _Run(
+        tmp_path,
+        monkeypatch,
+        [_reply(_FIRST), _reply(_SECOND)],
+        [_refusal("the reason"), _OK],
+        attempts=None,
+    )
+
+    assert await run.go() is False
+
+    assert len(run.prompts) == 1
+    run.blackboard.mark_findings.assert_awaited_once_with(_FINDINGS, "abandoned")
+    assert "1 attempt(s)" in run.failure
+    assert "the reason" in run.failure
+    run.submit.assert_not_awaited()
 
 
 async def test_three_failed_attempts_abandon_once(tmp_path, monkeypatch) -> None:

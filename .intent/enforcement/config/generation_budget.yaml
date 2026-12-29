@@ -3,8 +3,10 @@ budgets:
     max_iterations: 5
     wall_clock_cap_secs: 600
     daily_spend_usd_max: 0.05
+  # The AI repair (#1684). One try until #1690 and #1691 are solved: fixes it
+  # corrected itself passed every check and did not work.
   code_modification:
-    max_iterations: 3
+    max_iterations: 1
     wall_clock_cap_secs: 600
   code_generation:
     max_iterations: 3

@@ -16,8 +16,16 @@ from shared.infrastructure.intent.generation_budget import (
 def test_default_budget_has_expected_task_types():
     budget = _default_budget()
     assert budget.for_task_type("test_generation").max_iterations == 5
-    assert budget.for_task_type("code_modification").max_iterations == 3
+    # The AI repair gets one try, with or without the law file (#1690, #1691).
+    assert budget.for_task_type("code_modification").max_iterations == 1
     assert budget.for_task_type("default").max_iterations == 3
+
+
+def test_the_law_gives_the_ai_repair_one_try():
+    load_generation_budget.cache_clear()
+    budget = load_generation_budget()
+    assert budget.for_task_type("code_modification").max_iterations == 1
+    assert budget.for_task_type("test_generation").max_iterations == 5
 
 
 def test_for_task_type_falls_back_to_default():
