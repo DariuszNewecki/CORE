@@ -180,3 +180,31 @@ def test_LawFacts_rule():
         assert answer.answer["mechanism"]["enforced_by"] == "ci"
         assert answer.sources
         mock_repo.get_rule.assert_called_once_with("rule_1")
+
+
+from shared.infrastructure.assistant_surface.law_facts import LAW
+
+
+# ID: 9af7ab9d-694d-4499-9dee-052cd05eb087
+def test_LawFacts_can_write(tmp_path):
+    with (
+        patch(
+            "shared.infrastructure.assistant_surface.law_facts.IntentRepository",
+            MagicMock(),
+        ),
+        patch(
+            "shared.infrastructure.assistant_surface.law_facts.intent_root_for",
+            MagicMock(return_value=tmp_path),
+        ),
+    ):
+        facts = LawFacts(tmp_path)
+
+    facts._repo_relative = MagicMock(return_value="src/app.py")
+    facts._rules_enforced_by = MagicMock(return_value=([], ()))
+    facts._floor_law_drift_source = MagicMock(return_value=None)
+
+    answer = facts.can_write("src/app.py")
+
+    assert answer.fact_class == LAW
+    assert answer.answer["path"] == "src/app.py"
+    assert answer.answer["law"] == "no location-based prohibition found"
