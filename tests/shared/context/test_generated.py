@@ -51,7 +51,7 @@ def test_CoreContext():
     service = ctx.context_service
     assert service == "context-service-instance"
     assert ctx.context_service is service
-    factory.assert_called_once_with()
+    factory.assert_called_once_with(git_service.repo_path)
 
     # db_available reflects whether a DATABASE_URL is configured
     assert ctx.db_available == bool(ctx.settings.DATABASE_URL)
@@ -75,12 +75,13 @@ def test_CoreContext_context_service():
     ctx = object.__new__(CoreContext)
     sentinel = object()
     ctx._context_service = None
+    ctx.git_service = MagicMock()
     ctx.context_service_factory = MagicMock(return_value=sentinel)
 
     result = ctx.context_service
 
     assert result is sentinel
-    ctx.context_service_factory.assert_called_once()
+    ctx.context_service_factory.assert_called_once_with(ctx.git_service.repo_path)
 
     result2 = ctx.context_service
     assert result2 is sentinel

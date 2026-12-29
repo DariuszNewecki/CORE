@@ -53,7 +53,7 @@ def test_endpoint_from_url():
     assert "egress" in repr(endpoint)
     assert "primary" in repr(endpoint)
     assert "https" in repr(endpoint)
-    assert "example.com" in repr(endpoint)
+    assert endpoint.host == "example.com"
     assert "8443" in repr(endpoint)
     assert "config" in repr(endpoint)
 
