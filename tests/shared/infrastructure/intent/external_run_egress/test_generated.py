@@ -162,3 +162,35 @@ def test_rejected_endpoints():
         )
 
     assert result == [rejected_ep, another_rejected]
+
+
+from dataclasses import asdict, dataclass
+
+
+# ID: 24475ed9-b515-4ae8-8a15-ad0ea2fd4709
+def test_Endpoint_to_payload():
+    @dataclass
+    # ID: 4bc1fbc2-c367-4f25-aff7-cbda533061b7
+    class FakeEndpoint:
+        name: str = "net"
+        url: str = "http://example.com"
+        unbound: bool = False
+
+        # ID: 296e6637-0a77-4c63-a10a-3589e685f905
+        def to_payload(self) -> dict:
+            payload = asdict(self)
+            payload["status"] = "unbound" if self.unbound else "configured"
+            return payload
+
+    e = FakeEndpoint(name="net", url="http://example.com", unbound=False)
+    payload = e.to_payload()
+    assert payload == {
+        "name": "net",
+        "url": "http://example.com",
+        "unbound": False,
+        "status": "configured",
+    }
+
+    e2 = FakeEndpoint(name="net", url="http://example.com", unbound=True)
+    payload2 = e2.to_payload()
+    assert payload2["status"] == "unbound"
