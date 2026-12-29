@@ -51,6 +51,7 @@ from body.validators.code_loss import loss_limits
 from shared.infrastructure.database.models.autonomous_proposals import (
     AutonomousProposal,
 )
+from shared.infrastructure.intent.intent_repository import get_intent_repository
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 from shared.models.validated_remediation_candidate import CandidateConstructionError
@@ -89,6 +90,19 @@ _NO_LIMITS = (
     "repair_loss.max_statements_removed in "
     ".intent/enforcement/config/operational_config.yaml. No repair without them."
 )
+
+
+def _rule_statement(rule_id: str | None) -> str:
+    """What the law says, so that the AI need not guess it from a rule id."""
+    try:
+        content = get_intent_repository().get_rule(str(rule_id)).content
+        statement = content.get("statement")
+    except Exception as exc:
+        logger.warning(
+            "RemediationCeremony: no statement of rule %s - %s", rule_id, exc
+        )
+        statement = None
+    return str(statement or "(not found in the law)")
 
 
 # ID: 295e67f1-bffc-4925-8d1c-161e0337d591
@@ -257,7 +271,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin):
         )
 
         violations_summary = self._build_violations_summary(findings)
-        context_text = await self._build_context(file_path, violations_summary)
+        context_text = await self._build_context(file_path, original_source, findings)
 
         return _RemediationPlan(
             file_path=file_path,
@@ -292,9 +306,11 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin):
         violations = []
         for finding in findings:
             payload = finding.get("payload") or {}
+            rule_id = payload.get("rule", self._target_rule)
             violations.append(
                 {
-                    "rule": payload.get("rule", self._target_rule),
+                    "rule": rule_id,
+                    "rule_statement": _rule_statement(rule_id),
                     "file_path": payload.get("file_path"),
                     "line_number": payload.get("line_number"),
                     "message": payload.get("message", ""),
@@ -406,6 +422,11 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin):
             logger.error("RemediationCeremony: %s", _NO_LIMITS)
             return False
 
+        cognitive_service = self._ctx.cognitive_service
+        if cognitive_service is None:
+            await self._abandon(file_path, findings, "This process has no AI service.")
+            return False
+
         # ADR-154 D1 / #1684: every check of an attempt sits in the acceptance
         # condition, fail-closed. A refused fix goes back to the AI with the
         # reason, within the code_modification budget; nothing below runs
@@ -419,7 +440,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin):
                 context=build_prompt_context(plan, self._target_rule),
                 target_path=file_path,
                 acceptance=acceptance,
-                cognitive_service=self._ctx.cognitive_service,
+                cognitive_service=cognitive_service,
                 step_ref=PROMPT_NAME,
                 task_type="code_modification",
                 reply_parser=parse_repair_reply,

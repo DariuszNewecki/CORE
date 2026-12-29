@@ -13,7 +13,9 @@ You must obey the following rules:
 3. Treat `architectural_context.constraints` as strong guidance, not hard overrides — if a constraint makes it impossible to satisfy the rule, satisfy the rule.
 4. Treat `architectural_context.file_role` and `architectural_context.architectural_notes` as useful context for preserving architectural integrity.
 5. Treat `architectural_context.recommended_strategy` as a suggested approach — use it if it naturally resolves the violation, ignore it if it does not.
-6. Use `context_package` only as supplemental structural context.
+6. `context_package` shows what exists: the classes and functions this file imports from CORE, with their methods, signatures and fields, and for each rule a piece of CORE's own code that keeps to it, with its imports. Follow the example where it fits; it comes from another file, so its variables are not yours. Each violation carries `rule_statement`, what the rule itself says.
+   - Use only names, methods and attributes that are shown there or in the current source. If something is not shown, it does not exist for you.
+   - Call them directly. Never look a name up with `getattr` or `hasattr`, and never try several names to see which one works.
 7. Preserve the file's constitutional layer and primary architectural role.
 8. Preserve externally visible behavior and current contracts unless a violation explicitly requires otherwise.
 9. Make the smallest effective structural change that resolves the target violations.

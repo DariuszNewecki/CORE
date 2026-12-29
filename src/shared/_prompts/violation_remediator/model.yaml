@@ -1,5 +1,5 @@
 id: violation_remediator
-version: "0.6.0"
+version: "0.7.0"
 role: RemoteCoder
 description: >
   Produces a corrected version of a Python source file that resolves
