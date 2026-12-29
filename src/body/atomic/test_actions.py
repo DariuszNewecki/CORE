@@ -15,11 +15,13 @@ D10.10): repository tests never run as the services account.
 from __future__ import annotations
 
 import uuid
+from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from body.atomic.registry import ActionCategory, register_action
 from body.atomic.tool_runner import ToolRunner
+from body.sandbox.break_proof import prove_on_breaks
 from body.sandbox.repo_tests import run_tests
 from shared.action_types import ActionImpact, ActionResult
 from shared.atomic_action import atomic_action
@@ -220,6 +222,8 @@ async def action_test_candidate_validate(
     target_path: str,
     candidate_content: str,
     core_context: CoreContext | None = None,
+    prove_symbol: str | None = None,
+    new_tests: Sequence[str] = (),
     **kwargs: Any,
 ) -> ActionResult:
     """Evaluate one generation candidate without ever touching production paths (#815).
@@ -241,6 +245,10 @@ async def action_test_candidate_validate(
     resolved by the caller (mirrors test.sandbox_validate's contract, which is
     invoked identically once a candidate is accepted) — it is threaded through only
     for traceability in the returned data.
+
+    With ``prove_symbol`` the candidate, which has passed already, is not checked
+    again. Its ``new_tests`` run on versions of that symbol in ``source_file``
+    that were broken on purpose, and it is ok when they notice enough (#1706).
     """
     if core_context is None or core_context.file_handler is None:
         return ActionResult(
@@ -260,6 +268,16 @@ async def action_test_candidate_validate(
     overlay = ((scratch_rel_path, candidate_content.encode("utf-8")),)
 
     repo_root = core_context.git_service.repo_path if core_context.git_service else None
+
+    if prove_symbol is not None:
+        return await prove_on_breaks(
+            source_file=source_file,
+            symbol_name=prove_symbol,
+            test_file=(scratch_rel_path, candidate_content.encode("utf-8")),
+            new_tests=new_tests,
+            repo_root=Path(repo_root or file_handler.repo_path),
+            action_id="test.candidate_validate",
+        )
 
     # CI's `ruff check` fails a candidate that passes pytest (#1365: E721 held
     # 104 generated tests back). Reject it here, where the generation loop

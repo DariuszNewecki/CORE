@@ -10,6 +10,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **A test that CORE writes must prove itself (#1706).** After it passes, it is run on versions of the function that were
+  broken on purpose, in the sandbox copy only. It is accepted when it notices at least two thirds of the breaks; otherwise
+  the next try is told which ones it missed. The prompts now ask for the failures too. The two numbers are `test_proof` in
+  `operational_config.yaml`; a project that has its own copy of that file must add them, or no generated test is accepted.
+
 - **The automatic test writer is shown what a function uses (#1698).** Its prompts now carry the import lines the
   function needs and the methods of the CORE classes behind them. The daily spending limit is unchanged.
 

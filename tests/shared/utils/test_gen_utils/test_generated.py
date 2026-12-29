@@ -51,7 +51,7 @@ def test_extract_referenced_module_constants():
     mock_path.__str__ = MagicMock(return_value="fake_module.py")
 
     with (
-        patch("shared.utils.test_gen_utils._find_node_for_symbol") as mock_find,
+        patch("shared.utils.test_gen_utils.find_symbol_node") as mock_find,
         patch(
             "shared.utils.test_gen_utils._referenced_names",
             return_value={"_ARTIFACT_TYPE"},

@@ -325,7 +325,13 @@ class ASTGateEngine(BaseEngine):
 
         elif check_type == "test_gen_acceptance_includes_pytest_gate":
             violations.extend(
-                TestGenAcceptanceCheck.check(tree=tree, file_path=file_path)
+                TestGenAcceptanceCheck.check(
+                    tree=tree,
+                    file_path=file_path,
+                    required=params.get(
+                        "required_conditions", ["PytestAcceptanceCondition"]
+                    ),
+                )
             )
 
         elif check_type == "schema_conformance":

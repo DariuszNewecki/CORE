@@ -76,6 +76,7 @@ async def run_tests(
     markers: str | None = None,
     timeout_sec: int = DEFAULT_TIMEOUT_SEC,
     overlay: Sequence[tuple[str, bytes]] = (),
+    record: bool = True,
 ) -> ActionResult:
     """Run pytest on the repository in the sandbox; one canonical ActionResult.
 
@@ -85,6 +86,8 @@ async def run_tests(
     ADR-106); it defaults to CORE's bound repository. ``markers`` is a pytest
     ``-m`` expression. ``overlay`` files (repo-relative path, bytes) are
     added to the sandbox copy only; a target may name one of them.
+    ``record=False`` keeps the run out of the test records: for a run on code
+    that was broken on purpose, which says nothing about the repository (#1706).
     """
     start = time.perf_counter()
     if not suppress_logging:
@@ -108,9 +111,10 @@ async def run_tests(
         suggestions=[] if result.ok else ["Run 'pytest --lf' to retry failed tests."],
     )
 
-    _log_test_result_to_file(data, file_handler)
-    _store_failure_artifact(data, file_handler)
-    await _persist_result_to_db(action_result)
+    if record:
+        _log_test_result_to_file(data, file_handler)
+        _store_failure_artifact(data, file_handler)
+        await _persist_result_to_db(action_result)
 
     if not suppress_logging:
         logger.info("Test run complete: %s", data["summary"])

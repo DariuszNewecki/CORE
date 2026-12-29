@@ -7,7 +7,8 @@ declared in operational_config.yaml; this module reads the file via
 IntentRepository and returns a tree of frozen dataclasses callers can
 consume. On any failure — missing file, parse error, malformed section —
 the loader logs a warning and falls back to defaults that match the
-shipped YAML values (repair_loss has none: its reader refuses, #1684;
+shipped YAML values (repair_loss and test_proof have none: their readers
+refuse, #1684 #1706;
 checkout_cleaner's defaults delete nothing, #1703). It never raises, so the
 daemon can boot and the remediation loop can keep running while a governor
 reviews the failure.
@@ -516,6 +517,17 @@ class RepairLossConfig:
 
 
 @dataclass(frozen=True)
+# ID: 4f55dfc2-0a3a-4874-8ba1-cc377b598378
+class GeneratedTestProofConfig:
+    """How a generated test proves itself on broken versions of its function
+    (#1706). No fallback, like RepairLossConfig: without both values no
+    generated test is accepted."""
+
+    max_breaks: int | None = None
+    min_share_noticed: float | None = None
+
+
+@dataclass(frozen=True)
 # ID: 4f332080-09c6-4ee6-b93b-41ab22095174
 class ActionConfig:
     max_data_size_bytes: int = 5_242_880
@@ -874,6 +886,9 @@ class OperationalConfig:
     parsing: ParsingConfig = field(default_factory=ParsingConfig)
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
     repair_loss: RepairLossConfig = field(default_factory=RepairLossConfig)
+    test_proof: GeneratedTestProofConfig = field(
+        default_factory=GeneratedTestProofConfig
+    )
     action: ActionConfig = field(default_factory=ActionConfig)
     prompt_pipeline: PromptPipelineConfig = field(default_factory=PromptPipelineConfig)
     validator: ValidatorConfig = field(default_factory=ValidatorConfig)

@@ -1,9 +1,9 @@
 id: context_aware_test_gen
-version: "1.1.0"
+version: "1.2.0"
 role: Coder
 description: >
   Generates a pytest test for a single Python symbol using rich context.
-  Produces one test function targeting the happy path.
+  Produces one test function for the normal case and each failure.
 
 input:
   required:

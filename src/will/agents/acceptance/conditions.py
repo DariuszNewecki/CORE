@@ -21,9 +21,11 @@ base_content).
 
 from __future__ import annotations
 
+import ast
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import Any, Protocol, runtime_checkable
 
 from shared.logger import getLogger
 from shared.utils.test_gen_utils import strip_leading_future_imports
@@ -44,6 +46,25 @@ def _pytest_failure_detail(data: object) -> str:
     if len(output) > _PYTEST_DETAIL_MAX_CHARS:
         output = "...\n" + output[-_PYTEST_DETAIL_MAX_CHARS:]
     return output
+
+
+def _candidate_file(base_content: str, code: str) -> str:
+    """The test file as it would be with the candidate *code* added to it."""
+    snippet = strip_leading_future_imports(code)
+    if base_content:
+        return base_content.rstrip() + "\n\n\n" + snippet + "\n"
+    return "from __future__ import annotations\n\n\n" + snippet + "\n"
+
+
+def _names_of_tests(code: str) -> list[str]:
+    """The tests *code* defines, by the names pytest looks for."""
+    functions = ast.FunctionDef | ast.AsyncFunctionDef
+    return [
+        node.name
+        for node in ast.parse(code).body
+        if (isinstance(node, functions) and node.name.startswith("test"))
+        or (isinstance(node, ast.ClassDef) and node.name.startswith("Test"))
+    ]
 
 
 @dataclass
@@ -175,13 +196,7 @@ class PytestAcceptanceCondition:
                 violation_summary="PytestAcceptanceCondition: executor not wired",
             )
 
-        snippet_body = strip_leading_future_imports(code)
-        if self._base_content:
-            full_content = self._base_content.rstrip() + "\n\n\n" + snippet_body + "\n"
-        else:
-            full_content = (
-                "from __future__ import annotations\n\n\n" + snippet_body + "\n"
-            )
+        full_content = _candidate_file(self._base_content, code)
 
         try:
             result = await self._executor.execute(
@@ -217,6 +232,76 @@ class PytestAcceptanceCondition:
             accepted=False,
             violation_summary=summary,
             violations=[summary],
+        )
+
+
+# ID: c230e8c0-1a70-4e8d-aec2-c97dec63ddbe
+class BreakProofAcceptanceCondition:
+    """
+    AcceptanceCondition that asks whether the test would notice a fault (#1706).
+
+    A test can pass and prove nothing. This runs a candidate that passes already
+    on versions of the function that were broken on purpose, again through
+    test.candidate_validate (Body), and accepts it when it fails on enough of
+    them. A refusal names every break that went unnoticed. Goes after
+    PytestAcceptanceCondition: a test that fails on the real code would seem to
+    notice everything.
+
+    ``on_result`` gets the numbers of every candidate that was tried.
+    """
+
+    def __init__(
+        self,
+        executor: object,
+        source_file: str,
+        symbol_name: str,
+        target_path: str,
+        base_content: str,
+        on_result: Callable[[dict[str, Any]], None],
+    ) -> None:
+        self._executor = executor
+        self._source_file = source_file
+        self._symbol_name = symbol_name
+        self._target_path = target_path
+        self._base_content = base_content
+        self._on_result = on_result
+
+    # ID: 8351aa4f-a701-481b-8986-9a8d4c3ca562
+    async def evaluate(self, code: str) -> AcceptanceResult:
+        from shared.protocols.executor import ActionExecutorProtocol
+
+        if not isinstance(self._executor, ActionExecutorProtocol):
+            return AcceptanceResult(
+                accepted=False,
+                violation_summary="BreakProofAcceptanceCondition: executor not wired",
+            )
+        try:
+            result = await self._executor.execute(
+                "test.candidate_validate",
+                write=False,
+                source_file=self._source_file,
+                target_path=self._target_path,
+                candidate_content=_candidate_file(self._base_content, code),
+                prove_symbol=self._symbol_name,
+                new_tests=_names_of_tests(code),
+            )
+        except Exception as exc:
+            logger.error("BreakProofAcceptanceCondition: raised: %s", exc)
+            return AcceptanceResult(
+                accepted=False,
+                violation_summary=f"test.candidate_validate raised: {exc}",
+                violations=[str(exc)],
+            )
+        data = result.data if isinstance(result.data, dict) else {}
+        self._on_result(dict(data.get("proof") or {}))
+        if result.ok:
+            return AcceptanceResult(accepted=True, violation_summary="")
+        summary = str(data.get("error") or "the test could not be proven")
+        return AcceptanceResult(
+            accepted=False,
+            violation_summary=summary,
+            violations=[summary],
+            retryable=bool(data.get("retryable", True)),
         )
 
 

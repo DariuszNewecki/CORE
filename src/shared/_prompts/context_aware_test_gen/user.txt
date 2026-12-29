@@ -11,6 +11,6 @@ Module path: {module_path}
 Requirements:
 Write ONE test function named: test_{symbol_name}
 Import like: from {module_path} import {symbol_name}
-Test the happy path (basic functionality)
+Test the normal case and each failure the symbol can produce (an exception, an early return, an error it catches), all in this ONE function
 Use mocks for external I/O or DB
 Output ONLY the test function inside a ```python code block
