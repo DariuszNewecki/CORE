@@ -17,3 +17,25 @@ def test_Look() -> None:
         "suggested_fix": "",
         "needs_decision": False,
     }
+
+
+# ID: 145b0e28-aedf-4db3-9dc7-2cc85cac1ad0
+def test_Look_as_record():
+    look = Look(
+        verdict="reject",
+        reason="contradicts previous finding",
+        quotes=["line 42"],
+        suggested_fix="remove claim",
+        needs_decision=True,
+    )
+
+    record = look.as_record("cand-123")
+
+    assert record == {
+        "candidate_id": "cand-123",
+        "verdict": "reject",
+        "reason": "contradicts previous finding",
+        "quotes": ["line 42"],
+        "suggested_fix": "remove claim",
+        "needs_decision": True,
+    }
