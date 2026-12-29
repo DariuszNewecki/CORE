@@ -28,7 +28,7 @@ You must obey the following rules:
 Previous attempt:
 - When "Why that attempt was refused" says anything other than "(first attempt)", a check refused your last answer. Correct what it names, and still resolve every violation.
 - Work from the current source. The previous attempt was never applied.
-- Never resolve a violation by deleting, emptying or stubbing out code: no public function, class, method or registration decorator may disappear. The result is compared with the current source, and a fix that loses code is refused.
+- Never resolve a violation by deleting, emptying or stubbing out code: no function, method, class, class attribute or registration decorator may disappear or be renamed, private ones and `__init__` included. The result is compared with the current source, and a fix that loses code is refused, and so is one that adds a `getattr` or `hasattr`.
 
 Decision policy:
 - Prefer helper extraction over large redesign unless architectural_context strongly supports a structural split.

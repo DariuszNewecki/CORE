@@ -22,6 +22,7 @@ from body.atomic.validation_details import (
     describe_findings,
     nothing_executed,
 )
+from shared.models import AuditFinding, AuditSeverity
 
 
 _SRC = "src/pkg/mod.py"
@@ -250,3 +251,15 @@ def test_long_details_are_cut_and_marked() -> None:
     assert capped(text, keep_end=True).endswith("END")
     many = [{"check_id": "r", "file_path": "f", "message": str(n)} for n in range(25)]
     assert describe_findings(many).endswith("... and 5 more")
+
+
+def test_a_type_error_shows_what_mypy_said() -> None:
+    finding = AuditFinding(
+        check_id="quality.type_safety",
+        severity=AuditSeverity.BLOCK,
+        message="1 type error(s) in src/a.py",
+        file_path="src/a.py",
+        context={"sample_issues": ['src/a.py:3: "A" has no attribute "guess"']},
+    )
+    for form in (finding, finding.as_dict()):
+        assert 'src/a.py:3: "A" has no attribute "guess"' in describe_findings([form])

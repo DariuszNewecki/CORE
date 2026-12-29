@@ -446,7 +446,7 @@ _LESS = _ORIGINAL.replace(
 @pytest.mark.parametrize(
     ("cheat", "told"),
     [
-        (_REMOVED, "public symbol removed: report"),
+        (_REMOVED, "function removed: report"),
         (_EMPTIED, "function emptied: report"),
         (_LESS, "4 of 16 statements removed (25%)"),
     ],
@@ -462,6 +462,18 @@ async def test_deleting_code_is_refused_and_named(
     assert told in run.prompts[1]
     assert run.patches == []
     run.submit.assert_not_awaited()
+
+
+async def test_a_guessed_name_is_refused_before_the_crate_and_told(
+    tmp_path, monkeypatch
+) -> None:
+    guess = _ORIGINAL.replace('print("debug")', 'getattr(values, "log", None)')
+    run = _Run(tmp_path, monkeypatch, [_reply(guess), _reply(_SECOND)], [_OK])
+
+    assert await run.go() is True
+    assert run._crates == 1
+    assert "getattr(values, 'log', None)" in run.prompts[1]
+    assert "Call the member directly" in run.prompts[1]
 
 
 async def test_a_little_lost_per_attempt_does_not_get_through(
