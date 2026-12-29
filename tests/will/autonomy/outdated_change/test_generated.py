@@ -1,0 +1,20 @@
+from __future__ import annotations
+
+from will.autonomy.outdated_change import outdated_message
+
+
+# ID: 258224de-1e51-4583-9ef9-86df9dfc4967
+def test_outdated_message():
+    validated_sha = "abcdef1234567890"
+    current_sha = "1234567890abcdef"
+
+    result = outdated_message(validated_sha, current_sha)
+
+    assert result == (
+        "This change can no longer run: it was checked on commit "
+        "abcdef12, and another commit landed since (now at "
+        "12345678). What to do next: have the change checked again on "
+        "the current code and submitted as a new proposal, then approve that one."
+    )
+    assert validated_sha[:8] in result
+    assert current_sha[:8] in result
