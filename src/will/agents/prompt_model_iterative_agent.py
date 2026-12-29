@@ -326,11 +326,13 @@ class PromptModelIterativeAgent:
                 )
 
             logger.info(
-                "PromptModelIterativeAgent[%s]: attempt %d/%d — %d violation(s), retrying",
+                "PromptModelIterativeAgent[%s]: attempt %d/%d — %d violation(s), "
+                "retrying with this feedback:\n%s",
                 step_ref,
                 attempt + 1,
                 max_iterations,
                 len(last_violations),
+                last_violation_summary,
             )
 
         # Should not reach here (loop always breaks or raises), but satisfy type checker.
