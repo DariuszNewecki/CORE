@@ -16,6 +16,7 @@ def test_build_assisted_lane_proposal():
     candidate.validated_base_sha = "deadbeef"
     candidate.isolation = "local"
     candidate.isolation_note = "ran as owner"
+    candidate.tests_note = "No test covers this file: src/foo.py"
     candidate.created_at = datetime(2025, 1, 1, tzinfo=UTC)
     candidate.patch = "--- a\n+++ b\n"
     candidate.production_set = ["src/foo.py"]
@@ -35,6 +36,7 @@ def test_build_assisted_lane_proposal():
     # The remark is shown to the approver and never lifts the approval.
     assert proposal.approval_required is True
     assert "ran as owner" in proposal.risk.risk_factors
+    assert "No test covers this file: src/foo.py" in proposal.risk.risk_factors
 
     constraints = proposal.constitutional_constraints
     assert constraints["finding_ids"] == ["finding-1"]

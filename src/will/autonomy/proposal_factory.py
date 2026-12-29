@@ -32,17 +32,18 @@ from will.autonomy.proposal import (
 )
 
 
-def _isolation_constraints(
+def _check_notes(
     candidate: ValidatedRemediationCandidate,
 ) -> dict[str, str]:
-    """How the change's code ran while it was checked, kept on the proposal.
+    """How the change was checked, kept on the proposal.
 
-    ``isolation_note`` is what ``Proposal.compute_risk`` puts in front of the
-    approver; ``isolation`` is what ``assisted.apply_diff`` checks again.
+    ``isolation_note`` (how its code ran) and ``tests_note`` (files no test
+    covers) are what ``Proposal.compute_risk`` puts in front of the approver; ``isolation`` is what ``assisted.apply_diff`` checks again.
     """
     record = {
         "isolation": candidate.isolation,
         "isolation_note": candidate.isolation_note,
+        "tests_note": candidate.tests_note,
     }
     return {key: value for key, value in record.items() if value}
 
@@ -74,7 +75,7 @@ def build_assisted_lane_proposal(
         "patch_digest": candidate.patch_digest,
         "validated_base_sha": candidate.validated_base_sha,
         "candidate_created_at": candidate.created_at.isoformat(),
-        **_isolation_constraints(candidate),
+        **_check_notes(candidate),
     }
     constraints.update(extra_constraints or {})
 
@@ -116,8 +117,8 @@ def build_assisted_lane_proposal(
         constitutional_constraints=constraints,
         provenance=provenance,
     )
-    if candidate.isolation_note:
-        # The approval view prints the risk factors, so the remark goes there;
+    if candidate.isolation_note or candidate.tests_note:
+        # The approval view prints the risk factors, so the remarks go there;
         # approval stays required whatever the computed risk is.
         proposal.compute_risk()
         proposal.approval_required = True
@@ -171,7 +172,7 @@ def build_general_proposal(
             "patch_digest": candidate.patch_digest,
             "validated_base_sha": candidate.validated_base_sha,
             "candidate_created_at": candidate.created_at.isoformat(),
-            **_isolation_constraints(candidate),
+            **_check_notes(candidate),
             "step_zero": step_zero,
         },
         provenance=provenance,

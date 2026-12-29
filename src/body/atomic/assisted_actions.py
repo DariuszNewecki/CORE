@@ -46,6 +46,14 @@ from typing import TYPE_CHECKING, Any, NamedTuple
 
 from body.atomic.registry import ActionCategory, register_action
 from body.atomic.tool_runner import ToolRunner
+from body.atomic.validation_details import (
+    capped,
+    could_not_run,
+    describe_findings,
+    describe_test_failure,
+    failure_message,
+    nothing_executed,
+)
 from shared.action_types import ActionImpact, ActionResult
 from shared.atomic_action import atomic_action
 from shared.logger import getLogger
@@ -62,6 +70,16 @@ def _norm_path(path: str | None) -> str:
     """Normalize a repo-relative path to POSIX for set comparison."""
     p = (path or "").replace("\\", "/")
     return p[2:] if p.startswith("./") else p
+
+
+def _still_flagged(
+    findings: list[dict[str, Any]],
+    subject_files: list[str] | None,
+    touched_py: list[str],
+) -> list[dict[str, Any]]:
+    """The findings on the work's guarded files; see ``_rule_cleared``."""
+    guarded = {_norm_path(p) for p in (*(subject_files or []), *touched_py)}
+    return [f for f in findings if _norm_path(f.get("file_path")) in guarded]
 
 
 def _rule_cleared(
@@ -82,11 +100,7 @@ def _rule_cleared(
     finding's subject (e.g. a detector-bug fix) against the subject itself,
     not merely against the edited file.
     """
-    guarded = {_norm_path(p) for p in (*(subject_files or []), *touched_py)}
-    if not guarded:
-        return True
-    flagged = {_norm_path(f.get("file_path")) for f in findings}
-    return not (guarded & flagged)
+    return not _still_flagged(findings, subject_files, touched_py)
 
 
 def _finding_base_rule(check_id: str) -> str:
@@ -233,6 +247,13 @@ async def action_assisted_validate_diff(
     individual rule clearing, not just an aggregate. ``data['production_set']``
     lists the touched repo-relative paths (the eventual commit set, ADR-101 D2).
 
+    A failed run also says why (#1684): ``data['failure_details']`` holds, per
+    failed check, the findings that remain, ruff's output or pytest's report,
+    and ``data['checks_not_run']`` names the failed checks that could not run,
+    which say nothing about the change. ``data['tests_note']`` names the
+    touched source files no test covers; with no test run at all there is no
+    ``tests`` check to report.
+
     Engine-touching diffs (ADR-141):
     - Graph-dependent engine touch (knowledge_gate.py): ``not_graph_engine=False``,
       immediate refusal.
@@ -277,6 +298,8 @@ async def action_assisted_validate_diff(
     # assisted.apply_diff must later match before it is allowed to apply.
     validated_base_sha = worktree.get_current_commit()
     checks: dict[str, bool] = {}
+    details: dict[str, str] = {}
+    checks_not_run: list[str] = []
     touched: list[str] = []
     subprocess_error: str | None = None
     audit_isolation: str | None = None
@@ -351,6 +374,8 @@ async def action_assisted_validate_diff(
         # 2. ruff must pass on the touched Python files.
         # (deleted files are touched but gone; run_ruff_paths skips them)
         checks["ruff"] = ToolRunner.run_ruff_paths(wt_path, touched_py)
+        if not checks["ruff"]:
+            details["ruff"] = capped(ToolRunner.ruff_report(wt_path, touched_py))
 
         # 3a. Graph-independent engine touch → the patched engine judges the
         #     patch (ADR-141 D3/D4): candidate code, so it runs as a sandbox
@@ -367,9 +392,20 @@ async def action_assisted_validate_diff(
                 (sub_audit or {}).get("findings") or [], rule_ids
             )
             for rid in rule_ids:
-                checks[f"subprocess_audit:{rid}"] = sub_audit is not None and (
+                key = f"subprocess_audit:{rid}"
+                checks[key] = sub_audit is not None and (
                     _rule_cleared(sub_by_rule[rid], subject_files, touched_py)
                 )
+                if sub_audit is None:
+                    checks_not_run.append(key)
+                    details[key] = capped(subprocess_error or "the audit did not run")
+                elif not checks[key]:
+                    _explain_flagged(
+                        key,
+                        _still_flagged(sub_by_rule[rid], subject_files, touched_py),
+                        details,
+                        checks_not_run,
+                    )
 
         else:
             # 3b. No engine touch → in-process audit (original ADR-109 path).
@@ -393,29 +429,28 @@ async def action_assisted_validate_diff(
                 )
                 by_rule = _findings_by_rule(findings, rule_ids)
                 for rid in rule_ids:
-                    checks[f"audit_rule_cleared:{rid}"] = _rule_cleared(
-                        by_rule[rid], subject_files, touched_py
-                    )
+                    key = f"audit_rule_cleared:{rid}"
+                    checks[key] = _rule_cleared(by_rule[rid], subject_files, touched_py)
+                    if not checks[key]:
+                        _explain_flagged(
+                            key,
+                            _still_flagged(by_rule[rid], subject_files, touched_py),
+                            details,
+                            checks_not_run,
+                        )
             else:
                 for rid in rule_ids:
                     checks[f"audit_rule_cleared:{rid}"] = True
 
-        # 4. Mapped tests for the touched sources must pass (when they exist).
-        from body.sandbox.repo_tests import run_tests
-        from shared.infrastructure.intent.test_coverage_paths import (
-            source_to_test_path,
-        )
-
-        test_targets = {source_to_test_path(p) for p in touched_py}
-        existing_tests = [t for t in test_targets if t and (wt_path / t).is_file()]
-        tests_pass = True
-        test_isolation: str | None = None
-        for t in existing_tests:
-            r = await run_tests(target=t, action_id=aid, repo_root=wt_path)
-            test_isolation = r.data.get("isolation")
-            if not r.ok:
-                tests_pass = False
-        checks["tests"] = tests_pass
+        # 4. The tests of the touched sources must pass (when they exist):
+        #    the governed file and every other test of the same module (#1684).
+        tests = await _run_finding_tests(aid, wt_path, touched_py)
+        if tests.run or tests.failures:
+            checks["tests"] = not tests.failures
+        if tests.failures:
+            details["tests"] = capped("\n\n".join(tests.failures), keep_end=True)
+            if tests.could_not_run:
+                checks_not_run.append("tests")
 
         verdict = all(checks.values())
         result_data: dict[str, Any] = {
@@ -427,7 +462,9 @@ async def action_assisted_validate_diff(
             # verify a caller's asserted subject_files against what was
             # actually validated, the same way it already verifies rule_ids.
             "subject_files": subject_files or [],
-            "tests_run": existing_tests,
+            "tests_run": tests.run,
+            "tests_not_run_markers": _GENERAL_TEST_MARKERS,
+            "tests_note": _uncovered_note(wt_path, touched_py, tests.run),
             # Bind this verdict to the exact bytes validated. `lane propose`
             # re-checks this hash against the patch it submits, so an agent
             # who edits the diff after validating cannot ride a stale PASS
@@ -437,8 +474,12 @@ async def action_assisted_validate_diff(
             # against — assisted.apply_diff fails closed unless the
             # executing repository's HEAD still equals this value.
             "validated_base_sha": validated_base_sha,
-            **_isolation_record(audit_isolation, test_isolation),
+            **_isolation_record(audit_isolation, tests.isolation),
         }
+        if not verdict:
+            result_data["failure_details"] = details
+            result_data["checks_not_run"] = checks_not_run
+            result_data["error"] = failure_message(details)
         if subprocess_error is not None:
             result_data["subprocess_error"] = subprocess_error
         return ActionResult(
@@ -450,6 +491,97 @@ async def action_assisted_validate_diff(
         )
     finally:
         worktree.cleanup()
+
+
+def _explain_flagged(
+    key: str,
+    flagged: list[dict[str, Any]],
+    details: dict[str, str],
+    checks_not_run: list[str],
+) -> None:
+    """Record why *key* failed. A rule that crashed judged nothing."""
+    details[key] = describe_findings(flagged)
+    if all(
+        str(f.get("check_id") or "") != _finding_base_rule(str(f.get("check_id") or ""))
+        for f in flagged
+    ):
+        checks_not_run.append(key)
+
+
+class _FindingTests(NamedTuple):
+    """What the tests of a finding's fix did."""
+
+    run: list[str]
+    failures: list[str]
+    could_not_run: bool
+    isolation: str | None
+
+
+async def _run_finding_tests(
+    aid: str, wt_path: Path, touched_py: list[str]
+) -> _FindingTests:
+    """Run every existing test of the touched files.
+
+    The governed ``test_generated.py`` files run as they always did, one job
+    each. The other tests of the same modules run together in one job, without
+    those that need shared live state; when that filter leaves nothing, they
+    count as not run, never as passed or failed.
+    """
+    from body.sandbox.repo_tests import run_tests
+    from shared.infrastructure.intent.test_coverage_paths import (
+        load_test_coverage_config,
+    )
+
+    targets = _general_test_targets(wt_path, touched_py)
+    suffix = load_test_coverage_config().get("test_file_suffix", "/test_generated.py")
+    governed = [t for t in targets if t.endswith(suffix)]
+    others = [t for t in targets if not t.endswith(suffix)]
+    jobs: list[tuple[list[str], str | None]] = [([t], None) for t in governed]
+    if others:
+        jobs.append((others, _GENERAL_TEST_MARKERS))
+
+    run: list[str] = []
+    failures: list[str] = []
+    broken = False
+    isolation: str | None = None
+    for files, markers in jobs:
+        result = await run_tests(
+            target=files[0],
+            extra_targets=files[1:],
+            action_id=aid,
+            repo_root=wt_path,
+            markers=markers,
+        )
+        isolation = result.data.get("isolation")
+        if markers is not None and not result.ok and nothing_executed(result.data):
+            continue
+        run.extend(files)
+        if not result.ok:
+            failures.append(describe_test_failure(result.data))
+            broken = broken or could_not_run(result.data)
+    return _FindingTests(run, failures, broken, isolation)
+
+
+def _uncovered_note(
+    wt_path: Path, touched_py: list[str], tests_run: list[str]
+) -> str | None:
+    """What the approver is told when no test ran for a touched source file."""
+    from shared.infrastructure.intent.test_coverage_paths import (
+        load_test_coverage_config,
+    )
+
+    test_prefix = f"{load_test_coverage_config().get('test_root', 'tests')}/"
+    ran = set(tests_run)
+    uncovered = [
+        path
+        for path in touched_py
+        if not path.startswith(test_prefix)
+        and (wt_path / path).is_file()
+        and not ran.intersection(_general_test_targets(wt_path, [path]))
+    ]
+    if not uncovered:
+        return None
+    return f"No test covers this file: {', '.join(uncovered)}"
 
 
 # The CI gate's acceptance terms for the full audit (#907):

@@ -7,10 +7,12 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from will.remediation.ceremony import RemediationCeremony
+from will.remediation.crate_canary import CanaryVerdict
 from will.remediation.models import _RemediationPlan
 
 
 _WORKER_UUID = uuid.uuid4()
+_PASSED = CanaryVerdict(passed=True)
 
 
 def _make_ceremony(worker_uuid: uuid.UUID | None = None) -> RemediationCeremony:
@@ -93,7 +95,7 @@ async def test_execute_file_blocks_on_failed_validation() -> None:
         patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
-        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=True)),
+        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
         patch.object(
             ceremony,
             "_generate_patch",
@@ -126,7 +128,7 @@ async def test_execute_file_empty_patch_fails_without_calling_validate_diff() ->
         patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
-        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=True)),
+        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
         patch.object(ceremony, "_generate_patch", new=AsyncMock(return_value=None)),
         patch(
             "will.remediation.ceremony.submit_and_persist_fix", new=AsyncMock()
@@ -152,7 +154,7 @@ async def test_execute_file_missing_rule_id_fails_without_generating_patch() -> 
         patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
-        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=True)),
+        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
         patch.object(
             ceremony, "_generate_patch", new=AsyncMock(return_value="patch")
         ) as gen_patch,
@@ -188,7 +190,7 @@ async def test_execute_file_validate_diff_called_with_baseline_sha_and_rule_ids(
         patch.object(ceremony, "_invoke_llm", new=AsyncMock(return_value="fixed")),
         patch.object(ceremony, "_pack_crate", new=AsyncMock(return_value="crate-1")),
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None)),
-        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=True)),
+        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED)),
         patch.object(
             ceremony, "_generate_patch", new=AsyncMock(return_value="patch-text")
         ),
@@ -258,7 +260,7 @@ def _enter_passing_mocks(
         patch.object(ceremony, "_align_staged_file", new=AsyncMock(return_value=None))
     )
     stack.enter_context(
-        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=True))
+        patch.object(ceremony, "_run_canary", new=AsyncMock(return_value=_PASSED))
     )
     stack.enter_context(
         patch.object(

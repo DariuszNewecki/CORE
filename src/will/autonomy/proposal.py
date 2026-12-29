@@ -543,6 +543,10 @@ class Proposal:
         isolation_note = self.constitutional_constraints.get("isolation_note")
         if isolation_note:
             risk_factors.append(isolation_note)
+        # ... and what was not checked: no test ran for a changed file (#1684).
+        tests_note = self.constitutional_constraints.get("tests_note")
+        if tests_note:
+            risk_factors.append(tests_note)
 
         # Determine mitigations
         mitigation = []
