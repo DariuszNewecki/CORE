@@ -29,6 +29,7 @@ from .models import ContextBuildRequest, ContextPacket
 from .providers.ast import ASTProvider
 from .providers.available_code import describe_available_code
 from .providers.db import DBProvider
+from .providers.used_imports import select_used_imports
 from .providers.vectors import VectorProvider
 from .redactor import ContextRedactor
 from .serializers import ContextSerializer
@@ -117,6 +118,15 @@ class ContextService:
         Read from the source tree alone: no database, vector store or AI model.
         Raises SyntaxError when *source* is not Python."""
         return describe_available_code(self.project_root / "src", source)
+
+    # ID: 3c7d1f58-2a94-4e6b-8f03-b15e9a6c4d72
+    def used_imports(self, source: str, code: str) -> str:
+        """The import lines of *source* that *code*, a part of it, uses.
+
+        For a prompt that shows one function and not its file; followed by *code*
+        itself, it is what ``available_code`` needs. Raises SyntaxError when one of
+        them is not Python."""
+        return select_used_imports(source, code)
 
     def _build_context_builder(self) -> ContextBuilder:
         db_provider = DBProvider(session_factory=self._session_factory)

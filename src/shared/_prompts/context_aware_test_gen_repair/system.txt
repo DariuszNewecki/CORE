@@ -12,7 +12,7 @@ Rules (same as before, now strictly enforced):
 
 Import constraints (CRITICAL — violations cause hard rejection):
 - Use ONLY absolute imports. Relative imports (from .foo, from ..pkg) are FORBIDDEN.
-- Import ONLY from modules that appear in the provided symbol code or module path. Do not invent module paths.
+- Import ONLY from modules that appear in the provided symbol code, module path or the section "What this code uses". Do not invent module paths.
 - The first line of the ```python block MUST be: from __future__ import annotations
 - Every name used in the test MUST be either imported or defined in the test function.
 
