@@ -316,3 +316,43 @@ def test_EngineRegistry_record_catalog_engine():
         result = EngineRegistry.record_catalog_engine("cat-1")
 
     assert result == "engine-a"
+
+
+# ID: 9c5e1095-99c9-489c-ae58-c09cbf69300a
+def test_EngineRegistry_plugin_of():
+    from mind.logic.engines.registry import EngineRegistry
+
+    # ID: 1bb267e1-5a74-497f-90e1-4e2d32b21601
+    class FakeEngine:
+        pass
+
+    # ID: e43c9faa-6324-4f7a-8473-2039c2db874b
+    class FakePlugin:
+        def __init__(self, engines):
+            self.engines = engines
+
+    plugin = FakePlugin(engines=[FakeEngine])
+    MagicMock()
+
+    with (
+        patch.object(
+            EngineRegistry,
+            "_discover_engines",
+            classmethod(lambda cls: None),
+        ),
+        patch.object(
+            EngineRegistry,
+            "_engine_classes",
+            {"fake-engine": FakeEngine},
+            create=True,
+        ),
+        patch.object(
+            EngineRegistry,
+            "_plugins",
+            [plugin],
+            create=True,
+        ),
+    ):
+        result = EngineRegistry.plugin_of("fake-engine")
+
+    assert result is plugin
