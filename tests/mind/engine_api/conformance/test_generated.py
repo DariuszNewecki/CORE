@@ -88,3 +88,19 @@ def test_engine_id_collisions():
 
     assert result == ["duplicate engine id: foo"]
     mock_discover.assert_called_once()
+
+
+from mind.engine_api.conformance import record_catalog_collisions
+
+
+# ID: 6ad67175-0b7e-4714-8b13-3480979d298a
+def test_record_catalog_collisions():
+    from mind.logic.engines.registry import DuplicateRecordCatalogIdError
+
+    with patch(
+        "mind.logic.engines.registry.EngineRegistry.record_catalogs",
+        side_effect=DuplicateRecordCatalogIdError("duplicate record catalog id"),
+    ):
+        result = record_catalog_collisions()
+
+    assert result == ["duplicate record catalog id"]
