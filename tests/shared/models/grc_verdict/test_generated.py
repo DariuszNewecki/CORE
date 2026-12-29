@@ -164,3 +164,17 @@ def test_RequirementVerdict():
             assert verdict.evidence == []
             assert verdict.is_gap is True
             assert verdict.is_verdict is True
+
+
+from shared.models.grc_verdict import _GAP_STATUSES
+
+
+# ID: df038aa1-b30a-4107-94d5-f2e55389573c
+def test_RequirementVerdict_is_gap():
+    gap_status = next(iter(_GAP_STATUSES))
+
+    verdict = MagicMock()
+    verdict.status = gap_status
+
+    result = RequirementVerdict.is_gap.fget(verdict)
+    assert result is True
