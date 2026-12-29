@@ -234,3 +234,30 @@ def test_RunRecordPoster() -> None:
     result_report = asyncio.run(fake.post_report("goal-run:subject", payload={"x": 1}))
     assert result_report == "report-ok"
     fake.post_report.assert_awaited_once_with("goal-run:subject", payload={"x": 1})
+
+
+import dataclasses
+
+from will.orchestration.goal_run_records import planner_decisions
+
+
+# ID: e3695e11-6e01-4944-8eda-7065fd853256
+def test_planner_decisions():
+    @dataclasses.dataclass
+    # ID: 92e88b34-01dd-4ed9-b904-55953440bce4
+    class Decision:
+        rationale: str
+        confidence: float
+
+    planner = MagicMock()
+    planner.tracer.decisions = [
+        Decision(rationale="chose A", confidence=0.9),
+        "plain-string-decision",
+    ]
+
+    result = planner_decisions(planner)
+
+    assert result == [
+        {"rationale": "chose A", "confidence": 0.9},
+        {"decision": "plain-string-decision"},
+    ]

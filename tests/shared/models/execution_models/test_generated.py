@@ -148,3 +148,72 @@ class TestTaskParams:
         assert params.code is None
         assert params.symbol_name is None
         assert params.justification is None
+
+
+# ID: e80c8a11-903d-4c44-b3f7-41aa62cc2e41
+def test_TaskParams():
+    params = TaskParams(
+        file_path="src/shared/models/execution_models.py",
+        code="print('hello')",
+        symbol_name="TaskParams",
+        justification="test justification",
+        tag="unit",
+    )
+
+    assert params.file_path == "src/shared/models/execution_models.py"
+    assert params.code == "print('hello')"
+    assert params.symbol_name == "TaskParams"
+    assert params.justification == "test justification"
+    assert params.tag == "unit"
+
+    defaults = TaskParams()
+    assert defaults.file_path is None
+    assert defaults.code is None
+    assert defaults.symbol_name is None
+    assert defaults.justification is None
+    assert defaults.tag is None
+
+
+from unittest.mock import patch
+
+
+# ID: 38fbae55-a6b1-4e61-b261-cb1a4d04a258
+def test_ExecutionTask():
+    with patch(
+        "shared.models.execution_models._get_allowed_task_types",
+        return_value={"code_generation"},
+    ):
+        task = ExecutionTask(
+            step="generate code",
+            action="write_file",
+            params={},
+        )
+
+    assert task.step == "generate code"
+    assert task.action == "write_file"
+    assert task.params is not None
+    assert task.task_type == "code_generation"
+
+
+# ID: e6937d41-63ea-4735-9430-cbd87960e941
+def test_PlannerConfig():
+    config = PlannerConfig()
+    assert config.task_timeout > 0
+    assert config.rollback_on_failure is True
+    assert config.auto_commit is True
+
+    custom = PlannerConfig(
+        task_timeout=42, rollback_on_failure=False, auto_commit=False
+    )
+    assert custom.task_timeout == 42
+    assert custom.rollback_on_failure is False
+    assert custom.auto_commit is False
+
+
+# ID: 14fc933f-5e40-4685-83e6-dc560ff93a6e
+def test_PlanExecutionError():
+    error = PlanExecutionError("execution failed")
+
+    assert isinstance(error, Exception)
+    assert str(error) == "execution failed"
+    assert error.violations == []

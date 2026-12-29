@@ -180,3 +180,64 @@ def test_LawFacts_rule():
         assert answer.answer["mechanism"]["enforced_by"] == "ci"
         assert answer.sources
         mock_repo.get_rule.assert_called_once_with("rule_1")
+
+
+from shared.infrastructure.assistant_surface.law_facts import LAW
+
+
+# ID: 9af7ab9d-694d-4499-9dee-052cd05eb087
+def test_LawFacts_can_write(tmp_path):
+    with (
+        patch(
+            "shared.infrastructure.assistant_surface.law_facts.IntentRepository",
+            MagicMock(),
+        ),
+        patch(
+            "shared.infrastructure.assistant_surface.law_facts.intent_root_for",
+            MagicMock(return_value=tmp_path),
+        ),
+    ):
+        facts = LawFacts(tmp_path)
+
+    facts._repo_relative = MagicMock(return_value="src/app.py")
+    facts._rules_enforced_by = MagicMock(return_value=([], ()))
+    facts._floor_law_drift_source = MagicMock(return_value=None)
+
+    answer = facts.can_write("src/app.py")
+
+    assert answer.fact_class == LAW
+    assert answer.answer["path"] == "src/app.py"
+    assert answer.answer["law"] == "no location-based prohibition found"
+
+
+from shared.infrastructure.assistant_surface.law_facts import (
+    DECISION_HISTORY,
+)
+
+
+# ID: 37b57fd8-17eb-4422-afe0-2608274f2512
+def test_LawFacts_adr(tmp_path: Path) -> None:
+    fake_path = tmp_path / "docs" / "adr" / "ADR-168.md"
+    fake_path.parent.mkdir(parents=True, exist_ok=True)
+    fake_path.write_text(
+        "# ADR-168: Some Decision\n\n## Decision\nUse X.\n", encoding="utf-8"
+    )
+
+    meta = {"number": 168, "id": "ADR-168", "status": "Accepted"}
+    text = "# ADR-168: Some Decision\n\n## Decision\nUse X.\n"
+
+    with patch(
+        "shared.infrastructure.assistant_surface.law_facts.IntentRepository",
+        MagicMock(),
+    ):
+        facts = LawFacts(tmp_path)
+
+    facts._adr_records = MagicMock(return_value=[(fake_path, meta, text)])
+
+    answer = facts.adr("ADR-168")
+
+    assert answer.question == "What is ADR-168?"
+    assert DECISION_HISTORY in answer.as_dict().values() or DECISION_HISTORY in str(
+        answer
+    )
+    assert "168" in str(answer) or "ADR-168" in str(answer)

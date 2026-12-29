@@ -447,3 +447,69 @@ async def test_revive_findings_for_rejected_proposal_patch_unique() -> None:
         proposal_id="prop-456",
         reason="not aligned",
     )
+
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: ad8d7604-8309-42cf-9400-799524c82e84
+async def test_ProposalService_reject_finding_wrong():
+    from will.autonomy.proposal_service import ProposalService
+
+    session = MagicMock()
+    service = ProposalService(session)
+
+    # Mock the internal state manager (constructor-created attribute)
+    service._state_manager = MagicMock()
+    service._state_manager.reject = AsyncMock(return_value=None)
+
+    bb_service = MagicMock()
+    bb_service.suppress_findings_for_rejected_proposal = AsyncMock(
+        return_value=["finding-1", "finding-2"]
+    )
+
+    with patch(
+        "body.services.service_registry.service_registry.get_blackboard_service",
+        new=AsyncMock(return_value=bb_service),
+    ):
+        suppressed = await service.reject_finding_wrong(
+            "prop-123",
+            "not a problem",
+            resolved_by="user-a",
+            resolution_authority="governor",
+            resolved_by_original="user-b",
+        )
+
+    service._state_manager.reject.assert_awaited_once_with("prop-123", "not a problem")
+    bb_service.suppress_findings_for_rejected_proposal.assert_awaited_once_with(
+        proposal_id="prop-123",
+        reason="not a problem",
+        resolved_by="user-a",
+        resolution_authority="governor",
+        resolved_by_original="user-b",
+    )
+    assert suppressed == ["finding-1", "finding-2"]
+
+
+from datetime import UTC, datetime
+
+
+# ID: 8c9aae03-574c-4904-8b06-efd158ca3020
+async def test_ProposalService_submitted_changes_failed_since():
+    session = MagicMock()
+    since = datetime(2024, 1, 1, tzinfo=UTC)
+    expected = [MagicMock(name="proposal_1"), MagicMock(name="proposal_2")]
+
+    with (
+        patch("will.autonomy.proposal_service.ProposalRepository") as mock_repo_cls,
+        patch("will.autonomy.proposal_service.ProposalStateManager"),
+    ):
+        mock_repo = mock_repo_cls.return_value
+        mock_repo.submitted_changes_failed_since = AsyncMock(return_value=expected)
+
+        service = ProposalService(session)
+        result = await service.submitted_changes_failed_since(since)
+
+    assert result == expected
+    mock_repo.submitted_changes_failed_since.assert_awaited_once_with(since)
