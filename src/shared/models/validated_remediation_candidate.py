@@ -80,6 +80,8 @@ class ValidatedRemediationCandidate:
         isolation: How the audit ran the candidate's own code (``service`` or
             ``local``), or None when it ran none.
         isolation_note: What the approver must be told about that, or None.
+        tests_note: The touched source files no test covers, as the approver is
+            told it, or None.
     """
 
     candidate_id: str
@@ -95,6 +97,7 @@ class ValidatedRemediationCandidate:
     _construction_token: object = field(repr=False, compare=False)
     isolation: str | None = None
     isolation_note: str | None = None
+    tests_note: str | None = None
 
     def __post_init__(self) -> None:
         if self._construction_token is not _CONSTRUCTOR_TOKEN:

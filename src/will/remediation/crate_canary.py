@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from body.atomic.tool_runner import ToolRunner
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
+from shared.models import AuditFinding, AuditSeverity
 from shared.path_resolver import PathResolver
 from shared.utils.subprocess_utils import run_command_async
 
@@ -24,6 +27,24 @@ from ._host import HostBase
 logger = getLogger(__name__)
 
 _CFG = load_operational_config().workers.violation_remediator
+
+
+# The checks CrateProcessingService reports when the trial itself did not run.
+_INFRA_PREFIX = "infra."
+
+
+@dataclass(frozen=True)
+# ID: 49c92e25-f432-434f-afbf-e8d8ff1481ad
+class CanaryVerdict:
+    """The canary's answer, with what it found (#1684).
+
+    ``ran`` is False when the trial broke down: then ``blocking`` says why,
+    and nothing was learned about the change.
+    """
+
+    passed: bool
+    blocking: list[Any] = field(default_factory=list)
+    ran: bool = True
 
 
 # ID: 9a5ed353-7e72-46cb-a892-01a913e49844
@@ -124,8 +145,8 @@ class CrateCanaryMixin(HostBase):
                     exc,
                 )
 
-    async def _run_canary(self, crate_id: str) -> bool:
-        """Run canary validation on the crate. Returns True if passed."""
+    async def _run_canary(self, crate_id: str) -> CanaryVerdict:
+        """Run canary validation on the crate; the verdict and its reasons."""
         try:
             from body.services.crate_processing_service import CrateProcessingService
 
@@ -137,10 +158,24 @@ class CrateCanaryMixin(HostBase):
                     crate_id,
                     len(findings),
                 )
-            return passed
+            return CanaryVerdict(
+                passed=passed,
+                blocking=[f for f in findings if f.severity == AuditSeverity.BLOCK],
+                ran=not any(f.check_id.startswith(_INFRA_PREFIX) for f in findings),
+            )
         except Exception as exc:
             logger.warning("RemediationCeremony: Canary error - %s", exc)
-            return False
+            return CanaryVerdict(
+                passed=False,
+                blocking=[
+                    AuditFinding(
+                        check_id=f"{_INFRA_PREFIX}canary_error",
+                        severity=AuditSeverity.BLOCK,
+                        message=str(exc),
+                    )
+                ],
+                ran=False,
+            )
 
     async def _generate_patch(
         self, file_path: str, crate_id: str, baseline_sha: str
