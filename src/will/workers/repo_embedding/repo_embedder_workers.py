@@ -8,14 +8,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from body.atomic.sync_actions.chunking_helpers import _chunk_file, _embed_and_upsert
 from shared.infrastructure.intent.law_roots import law_path
 from shared.logger import getLogger
 from shared.workers.scheduled_worker import ScheduledWorker
 
 
 logger = getLogger(__name__)
-
-from .helpers import _chunk_file, _embed_and_upsert
 
 
 # ID: 1f09a2d8-0307-4172-b1b0-e3f14a918e00
