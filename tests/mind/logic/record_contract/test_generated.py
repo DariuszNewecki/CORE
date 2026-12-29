@@ -437,3 +437,32 @@ def test_verdict_to_dict():
     assert out_finding["blocking"] is True
     assert out_finding["carried"] is False
     assert out_finding["details"] == {"key": "value"}
+
+
+from mind.logic.record_contract import VerdictBasis
+
+
+# ID: 030e93a9-8854-42a2-8a7b-b7299161f2e2
+def test_VerdictBasis():
+    plugins = ({"name": "plugin_a", "version": "1.0.0", "fingerprint": "abc123"},)
+    basis = VerdictBasis(
+        core_version="2.4.1",
+        catalog_id="default-catalog",
+        catalog_version="1.2.0",
+        catalog_sha256="deadbeef",
+        plugins=plugins,
+    )
+
+    assert basis.core_version == "2.4.1"
+    assert basis.catalog_id == "default-catalog"
+    assert basis.catalog_version == "1.2.0"
+    assert basis.catalog_sha256 == "deadbeef"
+    assert basis.plugins == plugins
+
+    default_basis = VerdictBasis(
+        core_version="2.4.1",
+        catalog_id="default-catalog",
+        catalog_version=None,
+        catalog_sha256="deadbeef",
+    )
+    assert default_basis.plugins == ()
