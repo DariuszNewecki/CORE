@@ -109,7 +109,7 @@ def _default_budget() -> GenerationBudget:
     return GenerationBudget(
         _budgets={
             "test_generation": TaskBudget(5, 600),
-            "code_modification": TaskBudget(3, 600),
+            "code_modification": TaskBudget(1, 600),
             "code_generation": TaskBudget(3, 600),
             "default": TaskBudget(3, 600),
         }
