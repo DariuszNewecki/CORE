@@ -147,3 +147,26 @@ def test_Settings_get_path():
 
     settings.paths.policy.assert_called_once_with("data/raw")
     assert result == expected
+
+
+# ID: f966d3c2-27e3-4f4d-a840-a3d47bd53b8e
+def test_Settings_roots_follow_explicit_repo_path():
+    from shared.config import Settings
+
+    repo = Path("/tmp/explicit-repo")
+    mock_instance = MagicMock()
+    mock_instance.logs_dir = repo / "logs"
+
+    with patch(
+        "shared.path_resolver.PathResolver.from_repo", return_value=mock_instance
+    ):
+        settings = Settings(
+            REPO_PATH=str(repo),
+            MIND=str(repo / "custom-mind"),
+        )
+        result = settings.roots_follow_explicit_repo_path()
+
+    assert result is settings
+    assert Path(result.MIND) == repo / "custom-mind"
+    assert Path(result.SPECS) == repo / ".specs"
+    assert Path(result.CORE_ACTION_LOG_PATH) == repo / "logs" / "actions.jsonl"
