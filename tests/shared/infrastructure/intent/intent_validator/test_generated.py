@@ -50,3 +50,21 @@ def test_validate_intent_tree(tmp_path: Path):
     assert report.errors == []
     assert report.warnings == []
     assert report.documents_validated == 1
+
+
+from shared.infrastructure.intent.intent_validator import ValidationReport
+
+
+# ID: a76b6eed-b3d9-4ae3-9756-be0ecfb46072
+def test_ValidationReport():
+    report = ValidationReport(
+        schemas_loaded=3,
+        documents_validated=5,
+        errors=[],
+        warnings=["minor warning"],
+    )
+
+    assert report.schemas_loaded == 3
+    assert report.documents_validated == 5
+    assert report.errors == []
+    assert report.warnings == ["minor warning"]

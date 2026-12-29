@@ -250,3 +250,19 @@ async def test_config_service():
 
     mock_create.assert_awaited_once_with(db)
     assert result is expected
+
+
+# ID: 8cc83b6d-81e5-4294-b869-4f0101295067
+async def test_ConfigService_reload():
+    db = MagicMock()
+    cache: dict = {"old": "value"}
+    service = ConfigService(db=db, cache=cache)
+
+    loaded = {"key": "value"}
+    service._load_from_typed_tables = AsyncMock(return_value=loaded)
+
+    result = await service.reload()
+
+    assert result is None
+    service._load_from_typed_tables.assert_awaited_once_with(db)
+    assert service._cache == loaded

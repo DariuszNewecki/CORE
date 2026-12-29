@@ -216,3 +216,48 @@ async def test_ProposalRepository_flow_targets():
     assert out == {("alpha", "beta"), ("gamma", "delta")}
     session.execute.assert_awaited_once()
     result_mock.all.assert_called_once()
+
+
+# ID: bb686477-2e28-45f2-9f97-23d222478357
+async def test_ProposalRepository_execution_queue():
+    session = MagicMock()
+    result = MagicMock()
+    result.scalars.return_value.all.return_value = ["db_proposal_1", "db_proposal_2"]
+    session.execute = AsyncMock(return_value=result)
+
+    repo = ProposalRepository(session)
+
+    with patch(
+        "will.autonomy.proposal_repository.ProposalMapper.from_db_model",
+        side_effect=lambda p: f"mapped:{p}",
+    ):
+        proposals = await repo.execution_queue(limit=5)
+
+    assert proposals == ["mapped:db_proposal_1", "mapped:db_proposal_2"]
+    session.execute.assert_awaited_once()
+
+
+from datetime import UTC, datetime
+
+
+# ID: f2da0948-c324-40d7-b425-095a3a2d72b1
+async def test_ProposalRepository_submitted_changes_failed_since():
+    session = MagicMock()
+    result = MagicMock()
+    db_model = MagicMock()
+    result.scalars.return_value.all.return_value = [db_model]
+    session.execute = AsyncMock(return_value=result)
+
+    mapped = MagicMock()
+    repo = ProposalRepository(session)
+
+    with patch(
+        "will.autonomy.proposal_repository.ProposalMapper.from_db_model",
+        return_value=mapped,
+    ) as mock_from_db_model:
+        since = datetime(2024, 1, 1, tzinfo=UTC)
+        proposals = await repo.submitted_changes_failed_since(since)
+
+    assert proposals == [mapped]
+    mock_from_db_model.assert_called_once_with(db_model)
+    session.execute.assert_awaited_once()

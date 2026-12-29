@@ -437,3 +437,70 @@ def test_verdict_to_dict():
     assert out_finding["blocking"] is True
     assert out_finding["carried"] is False
     assert out_finding["details"] == {"key": "value"}
+
+
+from mind.logic.record_contract import VerdictBasis
+
+
+# ID: 030e93a9-8854-42a2-8a7b-b7299161f2e2
+def test_VerdictBasis():
+    plugins = ({"name": "plugin_a", "version": "1.0.0", "fingerprint": "abc123"},)
+    basis = VerdictBasis(
+        core_version="2.4.1",
+        catalog_id="default-catalog",
+        catalog_version="1.2.0",
+        catalog_sha256="deadbeef",
+        plugins=plugins,
+    )
+
+    assert basis.core_version == "2.4.1"
+    assert basis.catalog_id == "default-catalog"
+    assert basis.catalog_version == "1.2.0"
+    assert basis.catalog_sha256 == "deadbeef"
+    assert basis.plugins == plugins
+
+    default_basis = VerdictBasis(
+        core_version="2.4.1",
+        catalog_id="default-catalog",
+        catalog_version=None,
+        catalog_sha256="deadbeef",
+    )
+    assert default_basis.plugins == ()
+
+
+from types import SimpleNamespace
+
+from mind.logic.record_contract import plugins_used
+
+
+# ID: 6b5347a5-5f25-4ec0-b7ee-5bd16d31e491
+def test_plugins_used():
+    # ID: 8b8d1c2b-444b-45a6-918c-92d8ff2d15c8
+    def make_plugin(name: str, version: str, fingerprint: str):
+        return SimpleNamespace(name=name, version=version, fingerprint=fingerprint)
+
+    alpha = make_plugin("alpha", "1.0.0", "fp-alpha")
+    cat = make_plugin("cat", "2.1.0", "fp-cat")
+    zero = make_plugin("zero", "0.9.0", "fp-zero")
+
+    engine_registry = SimpleNamespace(
+        record_catalog_engine=lambda catalog_id: "cat",
+        plugin_of=lambda engine_id: {
+            "alpha": alpha,
+            "cat": cat,
+            "zero": zero,
+            "missing": None,
+        }.get(engine_id),
+    )
+
+    with patch(
+        "mind.logic.engines.registry.EngineRegistry",
+        engine_registry,
+    ):
+        result = plugins_used("catalog-1", ["zero", "alpha", "missing"])
+
+    assert result == [
+        {"name": "alpha", "version": "1.0.0", "fingerprint": "fp-alpha"},
+        {"name": "cat", "version": "2.1.0", "fingerprint": "fp-cat"},
+        {"name": "zero", "version": "0.9.0", "fingerprint": "fp-zero"},
+    ]
