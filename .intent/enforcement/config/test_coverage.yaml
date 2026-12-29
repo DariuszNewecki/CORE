@@ -10,13 +10,30 @@ excluded_filenames:
 # The scope rule (ADR-172 item 4, #1325, 2026-10-29): every public symbol in
 # these paths must have a test; CORE writes the missing ones. A path ending in
 # "/" is a directory. It replaced the hand-kept include_files list of 134 files,
-# all of which stay in scope; the scope grows to every file under src/mind/,
-# src/will/ and src/api/. exclude_paths names exceptions (none yet).
+# all of which stay in scope. Since 2026-12-29 (governor, #1698) src/body/ is in
+# too: every file under src/mind/, src/will/, src/api/, src/shared/ and
+# src/body/, except those under exclude_paths.
 include_paths:
   - "src/mind/"
   - "src/will/"
   - "src/api/"
   - "src/shared/"
-  # The pure-function file that proves the generator's success path (#638).
-  - "src/body/self_healing/placeholder_fixer_service.py"
-exclude_paths: []
+  - "src/body/"
+# Accepted tests also run outside the sandbox, in CI and in a development
+# checkout. CORE writes no tests for this code, because it changes the law,
+# pushes, resets, commits, or is the sandbox itself. A file that is only hard to
+# test does not belong here.
+exclude_paths:
+  - "src/body/sandbox/"
+  - "src/body/governance/law_custody/"
+  - "src/body/project_lifecycle/"
+  - "src/body/infrastructure/repo_sync.py"
+  - "src/body/infrastructure/delivery_branch.py"
+  # Runs any git command in the folder it is given.
+  - "src/body/atomic/tool_runner.py"
+  # Makes the sandbox worktree; copies its files into the checkout or undoes them.
+  - "src/body/atomic/sandbox_lifecycle.py"
+  # Creates and deletes promotion branches, opens and closes their pull requests.
+  - "src/body/services/promotion.py"
+  # Rewrites source files and commits them.
+  - "src/body/workers/call_site_rewriter.py"

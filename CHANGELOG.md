@@ -13,6 +13,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **The automatic test writer is shown what a function uses (#1698).** Its prompts now carry the import lines the
   function needs and the methods of the CORE classes behind them. The daily spending limit is unchanged.
 
+- **CORE writes tests for `src/body/` too (#1698).** Left out is the code that changes the law, pushes, resets, commits,
+  or is the sandbox itself: `test_coverage.yaml` names those paths.
+
 ### Fixed
 
 - **Files are prepared for AI search by one piece of code.** The sync command and the background worker each had their

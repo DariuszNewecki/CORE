@@ -32,6 +32,17 @@ def test_a_config_that_still_lists_files_keeps_working():
     assert in_test_scope("src/y.py", {})
 
 
+def test_body_is_in_scope_except_the_code_that_is_dangerous_to_run():
+    config = yaml.safe_load(
+        (_REPO / ".intent/enforcement/config/test_coverage.yaml").read_text()
+    )
+    assert in_test_scope("src/body/services/file_service.py", config)
+    assert not in_test_scope("src/body/sandbox/runner.py", config)
+    assert not in_test_scope("src/body/infrastructure/repo_sync.py", config)
+    # An exclusion that names nothing would let the moved file back in.
+    assert [p for p in config["exclude_paths"] if not (_REPO / p).exists()] == []
+
+
 def test_every_file_of_the_retired_list_stays_in_scope():
     """The 134 files of include_files at 1d20c476 are all inside the rule."""
     shown = subprocess.run(
