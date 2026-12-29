@@ -53,6 +53,7 @@ from body.atomic.validation_details import (
     describe_test_failure,
     failure_message,
     nothing_executed,
+    passed_what_was_asked,
 )
 from shared.action_types import ActionImpact, ActionResult
 from shared.atomic_action import atomic_action
@@ -556,6 +557,8 @@ async def _run_finding_tests(
         if markers is not None and not result.ok and nothing_executed(result.data):
             continue
         run.extend(files)
+        if markers is not None and passed_what_was_asked(result.data):
+            continue
         if not result.ok:
             failures.append(describe_test_failure(result.data))
             broken = broken or could_not_run(result.data)

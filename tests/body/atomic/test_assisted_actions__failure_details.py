@@ -186,6 +186,30 @@ async def test_tests_all_left_out_by_the_filter_count_as_no_test(
     assert result.data["tests_note"] == f"No test covers this file: {_SRC}"
 
 
+async def test_passing_tests_beside_left_out_ones_are_a_pass(tmp_path: Path) -> None:
+    """The sandbox service calls this run partial, so not ok; the validation
+    asked for exactly that and every test that ran passed."""
+    partial = _run(False, status="passed", exit_code=0, completeness="partial")
+    result, _ = await _validate(
+        _repo(tmp_path, _HAND_WRITTEN), runs={_HAND_WRITTEN: partial}
+    )
+
+    assert result.ok is True, result.data
+    assert result.data["tests_run"] == [_HAND_WRITTEN]
+    assert result.data["validation_results"]["tests"] is True
+
+
+async def test_a_governed_test_left_out_by_the_sandbox_is_not_the_changes_fault(
+    tmp_path: Path,
+) -> None:
+    """No filter was asked for here: not a pass, but no reason to retry."""
+    partial = _run(False, status="passed", exit_code=0, completeness="partial")
+    result, _ = await _validate(_repo(tmp_path, _GENERATED), runs={_GENERATED: partial})
+
+    assert result.ok is False
+    assert result.data["checks_not_run"] == ["tests"]
+
+
 async def test_a_sandbox_that_did_not_start_is_named_as_not_run(
     tmp_path: Path,
 ) -> None:
