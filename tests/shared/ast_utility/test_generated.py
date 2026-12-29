@@ -317,3 +317,25 @@ def test_find_untagged_public_symbols():
         ("public_func", 1),
         ("PublicClass.method", 8),
     ]
+
+
+from shared.ast_utility import insert_id_tag
+
+
+# ID: e2d2525e-de23-49bb-8d41-30948329c536
+def test_insert_id_tag():
+    lines = [
+        "def foo():",
+        "    return 1",
+        "    def bar():",
+        "        return 2",
+    ]
+
+    with patch("shared.ast_utility.uuid.uuid4", return_value="test-uuid"):
+        insert_id_tag(lines, 3)
+
+    assert len(lines) == 5
+    assert lines[2] == "    # ID: test-uuid"
+    assert lines[3] == "    def bar():"
+    assert lines[0] == "def foo():"
+    assert lines[1] == "    return 1"
