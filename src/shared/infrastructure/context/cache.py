@@ -25,7 +25,11 @@ _CFG = load_operational_config().context
 
 # ID: 53829663-9f4a-40ff-b425-837b872e5c45
 class ContextCache:
-    """Manages packet caching and retrieval."""
+    """Manages packet caching and retrieval.
+
+    The folder is made by the FileHandler on the first write, not here: a working
+    directory that cannot be written to must not take the context away (#1698).
+    """
 
     def __init__(
         self,
@@ -33,7 +37,6 @@ class ContextCache:
         file_handler: FileHandler | None = None,
     ) -> None:
         self.cache_dir = Path(cache_dir)
-        self.cache_dir.mkdir(parents=True, exist_ok=True)
         self.ttl_hours = _CFG.cache_ttl_hours
         self._file_handler = file_handler
 

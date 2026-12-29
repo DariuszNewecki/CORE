@@ -17,7 +17,6 @@ from shared.logger import getLogger
 
 from ._host import HostBase
 from .approved_example import find_example
-from .available_code import describe_available_code
 
 
 if TYPE_CHECKING:
@@ -42,7 +41,7 @@ class ContextMixin(HostBase):
         """What the file can use, then the approved examples."""
         repo_root = self._ctx.git_service.repo_path
         try:
-            available = describe_available_code(repo_root / "src", source)
+            available = self._ctx.context_service.available_code(source)
         except Exception as exc:
             logger.warning(
                 "RemediationCeremony: cannot tell what %s can use - %s", file_path, exc

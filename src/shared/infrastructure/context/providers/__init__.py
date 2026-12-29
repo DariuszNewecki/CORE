@@ -6,6 +6,7 @@ Data sources for context building:
 - DB: Symbol metadata from PostgreSQL
 - Vectors: Semantic search via Qdrant
 - AST: Lightweight signature extraction
+- Available code: the interfaces a source file can use, read with ast
 """
 
 from __future__ import annotations

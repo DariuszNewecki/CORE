@@ -8,6 +8,7 @@ real CoreContext, FileService and ServiceRegistry, on a copy of CORE's own sourc
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import shutil
@@ -17,10 +18,16 @@ from types import SimpleNamespace
 
 import pytest
 
+from body.infrastructure.bootstrap import build_context_service
 from body.infrastructure.storage.file_handler import FileHandler
 from body.services.file_service import FileService
 from body.services.service_registry import ServiceRegistry
+from cli.commands import daemon
 from shared.context import CoreContext
+from shared.infrastructure.bootstrap_registry import BootstrapRegistry
+from shared.infrastructure.context.providers.available_code import (
+    describe_available_code,
+)
 from shared.infrastructure.git_service import GitService
 from will.remediation import RemediationCeremony, context
 from will.remediation.blackboard import NullRemediationBlackboard
@@ -79,6 +86,7 @@ def _core_context(root: Path) -> CoreContext:
         knowledge_service=None,  # type: ignore[arg-type]
         file_handler=FileHandler(str(root)),
         file_service=FileService(root),
+        context_service_factory=build_context_service,
     )
 
 
@@ -94,10 +102,12 @@ def _finding(path: str, rule: str, message: str, line: int | None = None) -> dic
     }
 
 
-async def _prompt(root: Path, path: str, findings: list[dict]) -> dict[str, str]:
+async def _prompt(
+    root: Path, path: str, findings: list[dict], ctx: CoreContext | None = None
+) -> dict[str, str]:
     """What the ceremony would send to the AI, through its own planning step."""
     ceremony = RemediationCeremony(
-        _core_context(root), "file-audit", NullRemediationBlackboard()
+        ctx or _core_context(root), "file-audit", NullRemediationBlackboard()
     )
     plan = await ceremony._plan_file(path, findings)
     assert plan is not None
@@ -151,6 +161,36 @@ async def test_direct_write_is_shown_the_file_services_write(repo: Path) -> None
     assert "def write(self, rel_path: str, content: str | bytes)" in shown
     assert "file_service.write(" in shown  # the approved example
     assert callable(FileService.write)
+
+
+async def test_the_daemons_context_gives_the_repair_its_interfaces(
+    repo: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The repair runs in the daemon, which builds its own CoreContext (#1698)."""
+    monkeypatch.setattr(BootstrapRegistry, "_repo_path", repo)
+    ctx = daemon._build_core_context(ServiceRegistry(repo_path=repo))
+
+    prompt = await _prompt(repo, _DIRECT_WRITE, [], ctx)
+
+    source = (repo / _DIRECT_WRITE).read_text(encoding="utf-8")
+    interfaces = describe_available_code(repo / "src", source)
+    assert "# body.services.file_service.FileService" in interfaces
+    assert interfaces in prompt["context_package"]
+
+
+async def test_a_context_scoped_to_a_sandbox_reads_the_sandbox(
+    repo: Path, tmp_path: Path
+) -> None:
+    (tmp_path / "src" / "shared").mkdir(parents=True)
+    (tmp_path / "src/shared/only_here.py").write_text("class OnlyHere: ...\n")
+    main = _core_context(repo)
+    assert main.context_service.project_root == repo
+
+    scoped = dataclasses.replace(main, git_service=SimpleNamespace(repo_path=tmp_path))
+
+    importing = "from shared.only_here import OnlyHere\n"
+    assert "class OnlyHere" in scoped.context_service.available_code(importing)
+    assert main.context_service.available_code(importing) == ""
 
 
 def test_the_prompt_forbids_looking_names_up() -> None:

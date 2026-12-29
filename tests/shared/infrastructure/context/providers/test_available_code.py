@@ -1,4 +1,4 @@
-# tests/will/remediation/test_available_code.py
+# tests/shared/infrastructure/context/providers/test_available_code.py
 """What a file can use from CORE, read from the source (#1690)."""
 
 from __future__ import annotations
@@ -7,8 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from will.remediation import available_code
-from will.remediation.available_code import describe_available_code
+from shared.infrastructure.context.providers import available_code
+from shared.infrastructure.context.providers.available_code import (
+    describe_available_code,
+)
 
 
 _FILES = {
