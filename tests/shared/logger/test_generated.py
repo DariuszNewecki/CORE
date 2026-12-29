@@ -190,3 +190,23 @@ def test_reconfigure_log_level():
         assert result.ok is True
         assert result.action_id == "logging.reconfigure"
         assert result.data["new_level"] == "DEBUG"
+
+
+# ID: aefb860a-2e52-4ba3-84bc-fe3a4c442279
+def test_HumanFormatter_formatTime():
+    from shared.logger import HumanFormatter
+
+    formatter = HumanFormatter()
+
+    timestamp = 1700000000.123
+    record = MagicMock(spec=logging.LogRecord)
+    record.created = timestamp
+    record.msecs = 123.0
+
+    result = formatter.formatTime(record)
+    expected_stamp = datetime.fromtimestamp(timestamp, tz=UTC)
+    expected = f"{expected_stamp.strftime(formatter.default_time_format)}.123Z"
+    assert result == expected
+
+    custom = formatter.formatTime(record, datefmt="%Y-%m-%d")
+    assert custom == expected_stamp.strftime("%Y-%m-%d")
