@@ -47,3 +47,34 @@ def test_failed_outdated():
         }
         assert failed_outdated(results) == "outdated!"
         mock_msg.assert_called_once_with("abc123", "def456")
+
+
+from unittest.mock import MagicMock
+
+from will.autonomy.outdated_change import proposal_notice
+
+
+# ID: 7b40bbec-506b-4e3b-8dea-824658345c2c
+def test_proposal_notice():
+    import will.autonomy.outdated_change as oc
+
+    action = MagicMock()
+    action.parameters = {oc.BASE_SHA_PARAMETER: "oldsha"}
+    proposal = MagicMock()
+    proposal.status = oc.ProposalStatus.PENDING
+    proposal.actions = [action]
+
+    with (
+        patch.object(oc, "GitService") as mock_git_cls,
+        patch.object(oc, "BootstrapRegistry") as mock_registry,
+        patch.object(
+            oc, "outdated_message", return_value="outdated message"
+        ) as mock_msg,
+    ):
+        mock_registry.get_repo_path.return_value = "/tmp/repo"
+        mock_git_cls.return_value.get_current_commit.return_value = "newsha"
+
+        result = proposal_notice(proposal)
+
+        assert result == "outdated message"
+        mock_msg.assert_called_once_with("oldsha", "newsha")
