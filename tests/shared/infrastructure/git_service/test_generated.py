@@ -1237,3 +1237,25 @@ def test_ScopedGitService_cleanup(tmp_path):
         ["worktree", "remove", "--force", "--force", str(worktree)]
     )
     assert service._cleaned_up is True
+
+
+# ID: 6a697d1f-0da8-428f-84f3-11cb22d840c7
+def test_git_service_resolve_commit(tmp_path):
+    service = GitService(tmp_path)
+
+    service._run_raw = MagicMock(
+        return_value="abc1234def567890abc1234def567890abc12345\n"
+    )
+
+    result = service.resolve_commit("main")
+
+    assert result == "abc1234def567890abc1234def567890abc12345"
+    service._run_raw.assert_called_once_with(
+        [
+            "rev-parse",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            "main^{commit}",
+        ]
+    )
