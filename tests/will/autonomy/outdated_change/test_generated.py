@@ -78,3 +78,31 @@ def test_proposal_notice():
 
         assert result == "outdated message"
         mock_msg.assert_called_once_with("oldsha", "newsha")
+
+
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
+
+import pytest
+
+from will.autonomy.outdated_change import recently_failed
+
+
+UTC = UTC
+
+
+@pytest.mark.asyncio
+# ID: 3032e733-7a37-4d18-a805-430938b7456e
+async def test_recently_failed():
+    expected = [object(), object()]
+    service = AsyncMock()
+    service.submitted_changes_failed_since = AsyncMock(return_value=expected)
+
+    before = datetime.now(UTC) - timedelta(hours=72)
+    result = await recently_failed(service)
+    after = datetime.now(UTC) - timedelta(hours=72)
+
+    assert result is expected
+    service.submitted_changes_failed_since.assert_awaited_once()
+    called_since = service.submitted_changes_failed_since.await_args.args[0]
+    assert before <= called_since <= after
