@@ -276,3 +276,44 @@ def test_normalize_ast():
 
     # Original node is not mutated (deep copy inside)
     assert any(isinstance(n, ast.Name) and n.id == "z" for n in ast.walk(tree))
+
+
+from types import SimpleNamespace
+
+from shared.ast_utility import find_untagged_public_symbols
+
+
+# ID: cc0cfe2c-1eef-4d0d-9912-f6da12cba587
+def test_find_untagged_public_symbols():
+    source = (
+        "def public_func():\n"
+        "    pass\n"
+        "\n"
+        "def _private_func():\n"
+        "    pass\n"
+        "\n"
+        "class PublicClass:\n"
+        "    def method(self):\n"
+        "        pass\n"
+    )
+
+    # ID: a0c66649-9fb1-4a34-bea0-53e3d5aee534
+    def fake_find_symbol_id_and_def_line(node, lines):
+        if getattr(node, "name", "") == "public_func":
+            return SimpleNamespace(has_id=False, definition_line_num=1)
+        if getattr(node, "name", "") == "method":
+            return SimpleNamespace(has_id=False, definition_line_num=8)
+        if getattr(node, "name", "") == "PublicClass":
+            return SimpleNamespace(has_id=True, definition_line_num=7)
+        return SimpleNamespace(has_id=True, definition_line_num=0)
+
+    with patch(
+        "shared.ast_utility.find_symbol_id_and_def_line",
+        side_effect=fake_find_symbol_id_and_def_line,
+    ):
+        result = find_untagged_public_symbols(source)
+
+    assert result == [
+        ("public_func", 1),
+        ("PublicClass.method", 8),
+    ]
