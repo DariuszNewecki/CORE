@@ -273,6 +273,13 @@ sync:
 authority_package:
   search_limit: 10
 
+# #1684: an AI repair is refused when it removes more than BOTH limits from the
+# original file (imports, comments and docstrings not counted). No fallback in
+# code: without both values the repair refuses to run.
+repair_loss:
+  max_share_removed: 0.10
+  max_statements_removed: 3
+
 validation_strategy:
   minimal_threshold: 0.7
   standard_threshold: 0.8

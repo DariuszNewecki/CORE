@@ -1,114 +1,65 @@
 # src/will/remediation/llm.py
 """
-LLM invocation for RemediationCeremony.
+What RemediationCeremony sends to RemoteCoder, and how it reads the reply.
 
-Responsibility: invoke RemoteCoder via PromptModel, parse and validate
-the response. No file writes. No Blackboard writes.
+The call itself, and asking again after a refused fix, belong to
+PromptModelIterativeAgent (#1684). No file writes. No Blackboard writes.
 """
 
 from __future__ import annotations
 
+import ast
 import json
 from typing import Any
 
-from shared.logger import getLogger
+from shared.ai.response_parser import extract_json
 
-from ._host import HostBase
-
-
-logger = getLogger(__name__)
+from .models import _RemediationPlan
 
 
-# ID: e37e1395-d07a-4d2a-b9ec-7d6ae0b97ec2
-class LLMMixin(HostBase):
+PROMPT_NAME = "violation_remediator"
+
+_FIRST_ATTEMPT = "(first attempt)"
+
+
+# ID: ec3cb865-1457-4410-b10c-96b1dcbb60d7
+def build_prompt_context(
+    plan: _RemediationPlan, target_rule: str | None
+) -> dict[str, Any]:
+    """The inputs of the ``violation_remediator`` prompt for the first attempt.
+
+    architectural_context is advisory evidence: it describes the detected file
+    role and candidate strategies. It is NOT a planning directive. The fix
+    must satisfy the violated rule; the context informs, not commands.
     """
-    Mixin providing LLM invocation for RemediationCeremony.
+    return {
+        "file_path": plan.file_path,
+        "source_code": plan.original_source,
+        "context_package": plan.context_text or "(no additional context)",
+        "violations": plan.violations_summary,
+        "architectural_context": json.dumps(plan.architectural_context, indent=2),
+        "rule_id": target_rule,
+        "previous_code": _FIRST_ATTEMPT,
+        "violations_summary": _FIRST_ATTEMPT,
+    }
 
-    Requires self._ctx and self._target_rule to be set by the host class.
-    """
 
-    async def _invoke_llm(
-        self,
-        file_path: str,
-        source_code: str,
-        context_text: str,
-        violations_summary: str,
-        architectural_context: dict[str, Any],
-    ) -> str | None:
-        """
-        Invoke RemoteCoder (Grok) via PromptModel to produce a fix.
+# ID: f225bd9e-e9c4-4497-8305-7fd1db7d5a3b
+def parse_repair_reply(reply: str) -> str:
+    """The repaired file from the reply's ``code`` field. Raises ValueError,
+    worded for the model, when the reply holds no valid Python file."""
+    try:
+        parsed = extract_json(reply)
+    except ValueError as exc:  # json.JSONDecodeError is one
+        raise ValueError(f"The reply is not a valid JSON object: {exc}") from exc
 
-        architectural_context is passed as advisory evidence under the key
-        'architectural_context'. The prompt template must treat it as
-        context, not as a directive. The LLM's obligation is to satisfy
-        the violated rule, not to execute the recommended strategy.
-        """
-        import ast as _ast
-
-        from shared.ai.prompt_model import PromptModel
-        from shared.ai.response_parser import extract_json
-
-        try:
-            model = PromptModel.load("violation_remediator")
-            client = await self._ctx.cognitive_service.aget_client_for_role(
-                model.manifest.role
-            )
-            result = await model.invoke(
-                context={
-                    "file_path": file_path,
-                    "source_code": source_code,
-                    "context_package": context_text or "(no additional context)",
-                    "violations": violations_summary,
-                    # NOTE: architectural_context is advisory evidence only.
-                    # It describes detected file role and candidate strategies.
-                    # It is NOT a planning directive. The fix must satisfy
-                    # the violated rule; the context informs, not commands.
-                    "architectural_context": json.dumps(
-                        architectural_context, indent=2
-                    ),
-                    "rule_id": self._target_rule,
-                },
-                client=client,
-                user_id="violation_remediator",
-            )
-
-            try:
-                parsed = extract_json(result)
-            except (json.JSONDecodeError, ValueError) as parse_exc:
-                logger.warning(
-                    "RemediationCeremony: JSON parse failed for %s - %s\nRaw: %s",
-                    file_path,
-                    parse_exc,
-                    (result or "")[:500],
-                )
-                return None
-
-            code = parsed.get("code") or ""
-            if not code:
-                logger.warning(
-                    "RemediationCeremony: LLM response missing 'code' field for %s",
-                    file_path,
-                )
-                return None
-
-            try:
-                _ast.parse(code)
-            except SyntaxError as syn_exc:
-                logger.warning(
-                    "RemediationCeremony: LLM produced invalid Python for %s - %s\n"
-                    "First 200 chars: %s",
-                    file_path,
-                    syn_exc,
-                    code[:200],
-                )
-                return None
-
-            return code
-
-        except Exception as exc:
-            logger.warning(
-                "RemediationCeremony: LLM invocation failed for %s - %s",
-                file_path,
-                exc,
-            )
-            return None
+    code = parsed.get("code") if isinstance(parsed, dict) else None
+    if not isinstance(code, str) or not code.strip():
+        raise ValueError(
+            'The reply has no "code" field with the complete Python file in it.'
+        )
+    try:
+        ast.parse(code)
+    except SyntaxError as exc:
+        raise ValueError(f'The "code" field is not valid Python: {exc}') from exc
+    return code

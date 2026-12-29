@@ -202,10 +202,9 @@ class CrateCanaryMixin(HostBase):
 
         Returns None if the staged file is missing, if *file_path* does not
         exist at *baseline_sha* (ceremony only ever remediates pre-existing
-        files, so this should not occur in practice), or if the resulting
-        diff is empty (the fix produced no byte change) — callers must treat
-        an empty patch as a no-op validation failure, not as an implicit
-        success or an implicit abandon.
+        files, so this should not occur in practice), or if git fails: the
+        patch could not be made. Returns ``""`` when the fix changes no byte,
+        which is the author's mistake and not a broken tool (#1684).
         """
         staged = (
             PathResolver(self._ctx.git_service.repo_path).workflows_dir
@@ -256,6 +255,13 @@ class CrateCanaryMixin(HostBase):
                 )
                 return None
             result = ToolRunner.run_git(wt_path, "diff", "--", file_path)
-            return result.stdout or None
+            if result.returncode != 0:
+                logger.warning(
+                    "RemediationCeremony: git diff failed for %s - %s",
+                    file_path,
+                    (result.stderr or "")[:300],
+                )
+                return None
+            return result.stdout
         finally:
             worktree.cleanup()

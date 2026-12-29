@@ -7,7 +7,7 @@ declared in operational_config.yaml; this module reads the file via
 IntentRepository and returns a tree of frozen dataclasses callers can
 consume. On any failure — missing file, parse error, malformed section —
 the loader logs a warning and falls back to defaults that match the
-shipped YAML values. It never raises, so the daemon can boot and the
+shipped YAML values (repair_loss has none: its reader refuses, #1684). It never raises, so the daemon can boot and the
 remediation loop can keep running while a governor reviews the failure.
 
 Pattern mirrors src/will/workers/circuit_breaker.py: one frozen dataclass
@@ -84,6 +84,24 @@ def _get_float(sec: dict[str, Any], key: str, default: float) -> float:
 
 
 # ID: 4d2a8e4c-1a8b-4b6e-9c2a-3f0e7a8b5d11
+def _get_required(sec: dict[str, Any], key: str, *, whole: bool) -> int | float | None:
+    """The number the law gives, or None. For a setting without a fallback:
+    its reader refuses to act on None."""
+    val = sec.get(key)
+    if val is None:
+        return None
+    usable = isinstance(val, int) or (isinstance(val, float) and not whole)
+    if isinstance(val, bool) or not usable:
+        logger.warning(
+            "operational_config: %s is not a usable number: %r — treated as missing.",
+            key,
+            val,
+        )
+        return None
+    number: int | float = val
+    return number
+
+
 def _get_bool(sec: dict[str, Any], key: str, default: bool) -> bool:
     val = sec.get(key)
     if val is None:
@@ -471,6 +489,16 @@ class ValidationStrategyConfig:
 
 
 @dataclass(frozen=True)
+# ID: c3693878-da32-4eab-a89e-3e4f87327c9a
+class RepairLossConfig:
+    """How much code an AI repair may remove (#1684). Deliberately without a
+    fallback: None means that the law does not say, and the repair refuses."""
+
+    max_share_removed: float | None = None
+    max_statements_removed: int | None = None
+
+
+@dataclass(frozen=True)
 # ID: 4f332080-09c6-4ee6-b93b-41ab22095174
 class ActionConfig:
     max_data_size_bytes: int = 5_242_880
@@ -813,6 +841,7 @@ class OperationalConfig:
     complexity: ComplexityConfig = field(default_factory=ComplexityConfig)
     parsing: ParsingConfig = field(default_factory=ParsingConfig)
     execution: ExecutionConfig = field(default_factory=ExecutionConfig)
+    repair_loss: RepairLossConfig = field(default_factory=RepairLossConfig)
     action: ActionConfig = field(default_factory=ActionConfig)
     prompt_pipeline: PromptPipelineConfig = field(default_factory=PromptPipelineConfig)
     validator: ValidatorConfig = field(default_factory=ValidatorConfig)
@@ -857,6 +886,10 @@ def _load_from_sec[T](sec: dict[str, Any], cls: type[T]) -> T:
             kwargs[f.name] = _load_from_sec(_section(sec, f.name), typ)  # type: ignore[arg-type]
         elif typ is bool:
             kwargs[f.name] = _get_bool(sec, f.name, f.default)  # type: ignore[arg-type]
+        elif typ == (int | None):
+            kwargs[f.name] = _get_required(sec, f.name, whole=True)
+        elif typ == (float | None):
+            kwargs[f.name] = _get_required(sec, f.name, whole=False)
         elif typ is int:
             kwargs[f.name] = _get_int(sec, f.name, f.default)  # type: ignore[arg-type]
         elif typ is float:

@@ -1,7 +1,7 @@
 # src/will/remediation/_host.py
 """Typing-only host contract for the RemediationCeremony mixins.
 
-The mixins in this package (CrateCanary, Context, LLM) are only ever
+The mixins in this package (CrateCanary, Context) are only ever
 combined into :class:`RemediationCeremony`, which sets ``_ctx`` /
 ``_target_rule`` in ``__init__``. This module gives mypy a static view of
 that host surface so each mixin type-checks in isolation instead of

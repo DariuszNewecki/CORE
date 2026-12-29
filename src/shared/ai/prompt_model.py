@@ -52,6 +52,18 @@ logger = getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
+# ID: c49fdaae-0cd2-42a0-a84a-60cc12be1fff
+class OutputContractError(ValueError):
+    """The AI answered, and the answer breaks the prompt's output contract.
+
+    Carries the answer, so a caller that can ask again can say what was wrong.
+    """
+
+    def __init__(self, message: str, response: str) -> None:
+        super().__init__(message)
+        self.response = response
+
+
 @dataclass
 # ID: 0e5e4048-5e19-4120-b5f5-b9b4d9838f77
 class PromptModelManifest:
@@ -545,13 +557,13 @@ class PromptModel:
             - must_contain patterns
             - must_not_contain patterns
 
-        Returns cleaned response or raises ValueError on contract violation.
+        Returns cleaned response or raises OutputContractError (a ValueError).
         """
         cleaned = response.strip()
 
         if not cleaned:
-            raise ValueError(
-                f"PromptModel '{manifest.id}': AI returned empty response."
+            raise OutputContractError(
+                f"PromptModel '{manifest.id}': AI returned empty response.", response
             )
 
         if manifest.output_max_length > 0 and len(cleaned) > manifest.output_max_length:
@@ -565,9 +577,10 @@ class PromptModel:
 
         for pattern in manifest.output_must_contain:
             if pattern not in cleaned:
-                raise ValueError(
+                raise OutputContractError(
                     f"PromptModel '{manifest.id}': output missing required pattern "
-                    f"'{pattern}'. Success criteria: {manifest.success_criteria}"
+                    f"'{pattern}'. Success criteria: {manifest.success_criteria}",
+                    response,
                 )
 
         for pattern in manifest.output_must_not_contain:
