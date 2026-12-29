@@ -3,6 +3,11 @@ Generate a pytest test for this Python symbol from {file_path}.
 {symbol_code}
 ```
 Module path: {module_path}
+
+=== What this code uses ===
+{used_code}
+=== End of what this code uses ===
+
 Requirements:
 Write ONE test function named: test_{symbol_name}
 Import like: from {module_path} import {symbol_name}

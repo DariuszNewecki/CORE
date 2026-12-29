@@ -4,7 +4,8 @@ TestGenCognitiveDelegate — Will-tier CognitiveFlowDelegate for flow.build_test
 
 Implements shared.protocols.CognitiveFlowDelegate for the "test_generation" cognitive
 capability. Handles the "generate.test_snippet" cognitive step by:
-  1. Extracting symbol source code via AST (prompt-grounding context)
+  1. Extracting symbol source code via AST (prompt-grounding context), and from
+     ContextService what that code uses: its imports and their interfaces (#1698)
   2. Deriving the importable module path
   3. Computing the target test file path
   4. Running PromptModelIterativeAgent with the iterative generate → validate → repair loop
@@ -137,6 +138,8 @@ class TestGenCognitiveDelegate:
                 f"{symbol_code}"
             )
 
+        used_code = self._used_code(source_path, symbol_name, symbol_code)
+
         module_path = derive_module_path(source_file)
 
         # Acquire cognitive service (prefer pre-warmed; fall back to registry).
@@ -157,6 +160,7 @@ class TestGenCognitiveDelegate:
             "symbol_name": symbol_name,
             "symbol_code": symbol_code,
             "module_path": module_path,
+            "used_code": used_code,
         }
 
         # Capture the target test file's pre-loop content once (ADR-140 Amendment
@@ -199,6 +203,7 @@ class TestGenCognitiveDelegate:
                 task_type="test_generation",
             )
         except GenerationFailedError as exc:
+            self._log_outcome("not accepted", source_file, symbol_name, used_code)
             logger.error(
                 "TestGenCognitiveDelegate: generation failed for %s::%s — %s "
                 "(%d attempt(s), %d violations)",
@@ -214,9 +219,46 @@ class TestGenCognitiveDelegate:
                 details=exc.violations,
             ) from exc
 
+        self._log_outcome("accepted", source_file, symbol_name, used_code)
+        # The flow passes on only what it declares; the other two stay in the
+        # proposal's record, where the effect of used_code can be counted (#1698).
+        return {
+            "generated_code": generated_code,
+            "attempts": self._agent.attempts,
+            "used_code_chars": len(used_code),
+        }
+
+    def _used_code(self, source_path: Path, symbol_name: str, code: str) -> str:
+        """The imports *code* uses and what they offer, as text for the prompt.
+        Context that cannot be made is a WARNING, and the prompt says so too."""
+        try:
+            service = self._core_context.context_service
+            imports = service.used_imports(
+                source_path.read_text(encoding="utf-8"), code
+            )
+            interfaces = service.available_code(f"{imports}\n{code}")
+        except Exception as exc:
+            logger.warning(
+                "TestGenCognitiveDelegate: cannot tell what %s::%s uses - %s",
+                source_path,
+                symbol_name,
+                exc,
+            )
+            return f"(could not be read: {exc})"
+        parts = [f"Imports at the top of its file:\n{imports or '(none)'}"]
+        if interfaces:
+            parts.append(f"What these offer, from CORE's own source:\n{interfaces}")
+        return "\n\n".join(parts)
+
+    def _log_outcome(
+        self, outcome: str, source_file: str, symbol_name: str, used_code: str
+    ) -> None:
         logger.info(
-            "TestGenCognitiveDelegate: generated test snippet for %s::%s",
+            "TestGenCognitiveDelegate: %s::%s %s after %d attempt(s), "
+            "%d characters on what it uses",
             source_file,
             symbol_name,
+            outcome,
+            self._agent.attempts,
+            len(used_code),
         )
-        return {"generated_code": generated_code}

@@ -7,6 +7,10 @@ Symbol source:
 
 Module path: {module_path}
 
+=== What this code uses ===
+{used_code}
+=== End of what this code uses ===
+
 VIOLATIONS FROM PREVIOUS ATTEMPT (fix all of these):
 {violations_summary}
 

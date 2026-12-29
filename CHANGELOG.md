@@ -8,6 +8,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Changed
+
+- **The automatic test writer is shown what a function uses (#1698).** Its prompts now carry the import lines the
+  function needs and the methods of the CORE classes behind them. The daily spending limit is unchanged.
+
 ### Fixed
 
 - **Files are prepared for AI search by one piece of code.** The sync command and the background worker each had their

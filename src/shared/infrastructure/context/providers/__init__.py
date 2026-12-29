@@ -7,6 +7,7 @@ Data sources for context building:
 - Vectors: Semantic search via Qdrant
 - AST: Lightweight signature extraction
 - Available code: the interfaces a source file can use, read with ast
+- Used imports: the import lines of a file that one function in it uses
 """
 
 from __future__ import annotations

@@ -93,5 +93,5 @@ def test_TestGenCognitiveDelegate():
             delegate.execute_cognitive_step("generate.test_snippet", params)
         )
 
-    assert result == {"generated_code": "def test_x():\n    assert True"}
+    assert result["generated_code"] == "def test_x():\n    assert True"
     delegate._agent.generate.assert_awaited_once()
