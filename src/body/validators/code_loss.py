@@ -18,7 +18,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from body.atomic.modularity_fix import _check_decorator_conservation
-from shared.utils.lost_symbols import lost_public_symbols
 
 
 if TYPE_CHECKING:
@@ -51,10 +50,8 @@ def loss_limits(config: RepairLossConfig) -> LossLimits | None:
 def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str]:
     """What *repaired* lost against *original*, one sentence per loss; empty when
     nothing was lost. Both texts must be valid Python."""
-    losses = [
-        f"public symbol removed: {name}"
-        for name in lost_public_symbols(original, repaired)
-    ]
+    before, after = ast.parse(original), ast.parse(repaired)
+    losses = _removed(before, after)
     losses += [
         f"registration decorator removed: {missing}"
         # A neutral path: the check skips files named __init__.py.
@@ -62,7 +59,6 @@ def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str
             original, [{"path": "repaired.py", "content": repaired}]
         )
     ]
-    before, after = ast.parse(original), ast.parse(repaired)
     losses += [f"function emptied: {name}" for name in _emptied(before, after)]
 
     had = _count_statements(before)
@@ -73,6 +69,45 @@ def find_lost_code(original: str, repaired: str, limits: LossLimits) -> list[str
             f"{limits.share:.0%} or {limits.statements} statements may go"
         )
     return losses
+
+
+def _removed(before: ast.Module, after: ast.Module) -> list[str]:
+    """Every class, function and class attribute that is gone, private ones and
+    ``__init__`` included, by qualified name (#1691). Counted per name, so that a
+    setter is missed beside its property."""
+    had, has = _definitions(before), _definitions(after)
+    left = Counter(name for _, name in has.elements())
+    return [
+        f"{kind} removed: {name}"
+        for (kind, name), count in sorted(had.items(), key=lambda item: item[0][1])
+        # An attribute that became a property, or the reverse, is still there.
+        if left[name] < (1 if kind == "class attribute" else count)
+    ]
+
+
+def _definitions(tree: ast.Module) -> Counter[tuple[str, str]]:
+    """(kind, qualified name) of what *tree* defines."""
+    found: Counter[tuple[str, str]] = Counter()
+
+    def _collect(node: ast.AST, prefix: str, in_class: bool) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                is_class = isinstance(child, ast.ClassDef)
+                found["class" if is_class else "function", prefix + child.name] += 1
+                _collect(child, f"{prefix}{child.name}.", is_class)
+                continue
+            if in_class and isinstance(child, (ast.Assign, ast.AnnAssign)):
+                targets = (
+                    child.targets if isinstance(child, ast.Assign) else [child.target]
+                )
+                for target in targets:
+                    for name in ast.walk(target):
+                        if isinstance(name, ast.Name):
+                            found["class attribute", prefix + name.id] += 1
+            _collect(child, prefix, in_class)
+
+    _collect(tree, "", False)
+    return found
 
 
 def _emptied(before: ast.Module, after: ast.Module) -> list[str]:

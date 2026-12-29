@@ -25,7 +25,7 @@ def test_lost_method_is_not_hidden_by_the_same_name_elsewhere() -> None:
         "class A:\n    def run(self):\n        return 1\n\ndef run():\n    return 2\n"
     )
     after = "class A:\n    x = 1\n\ndef run():\n    return 2\n"
-    assert find_lost_code(before, after, _LIMITS) == ["public symbol removed: A.run"]
+    assert find_lost_code(before, after, _LIMITS) == ["function removed: A.run"]
 
 
 def test_lost_registration_decorator() -> None:
@@ -106,3 +106,63 @@ def test_limits_come_from_the_law() -> None:
     from shared.infrastructure.intent.operational_config import load_operational_config
 
     assert loss_limits(load_operational_config().repair_loss) == _LIMITS
+
+
+def test_a_deleted_init_and_class_attribute_are_not_hidden_by_new_code() -> None:
+    """#1691: attempt 3 on commit_reachability_auditor.py. More statements than
+    before, so the count alone says that nothing is gone."""
+    before = (
+        "class Auditor(Worker):\n"
+        '    declaration_name = "commit_reachability_auditor"\n\n'
+        "    def __init__(self, core_context):\n"
+        "        super().__init__()\n"
+        "        self._core_context = core_context\n\n"
+        "    async def run(self):\n"
+        "        await self.post_heartbeat()\n"
+    )
+    after = (
+        "class Auditor(Worker):\n"
+        "    async def _head_commit(self, git_service):\n"
+        "        try:\n"
+        "            head = git_service.head()\n"
+        "        except TypeError:\n"
+        '            return ""\n'
+        "        if isinstance(head, str):\n"
+        "            return head\n"
+        '        return ""\n\n'
+        "    async def run(self):\n"
+        "        await self.post_heartbeat()\n"
+        "        await self._head_commit(self.git)\n"
+    )
+    assert find_lost_code(before, after, _LIMITS) == [
+        "function removed: Auditor.__init__",
+        "class attribute removed: Auditor.declaration_name",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "lost"),
+    [
+        ("def _a():\n    return 1\n", "x = 1\n", ["function removed: _a"]),
+        (
+            "class _A:\n    x: int\n",
+            "y = 1\n",
+            ["class removed: _A", "class attribute removed: _A.x"],
+        ),
+        (
+            "class A:\n    x = y = 1\n",
+            "class A:\n    x = 1\n",
+            ["class attribute removed: A.y"],
+        ),
+        # The attribute became a property: still there.
+        (
+            "class A:\n    x = 1\n",
+            "class A:\n    @property\n    def x(self):\n        return 1\n",
+            [],
+        ),
+        # A module-level name is no class attribute.
+        ("x = 1\n", "y = 1\n", []),
+    ],
+)
+def test_what_counts_as_removed(before: str, after: str, lost: list[str]) -> None:
+    assert find_lost_code(before, after, _LIMITS) == lost

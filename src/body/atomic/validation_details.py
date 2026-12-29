@@ -40,8 +40,9 @@ def capped(text: str, *, keep_end: bool = False) -> str:
 
 # ID: abe916c4-5943-44a5-9db0-bafef7a198f5
 def describe_findings(findings: list[Any]) -> str:
-    """One line per finding: ``path:line [rule] message``. Takes the audit's
-    dicts and ``AuditFinding`` objects alike."""
+    """One line per finding, ``path:line [rule] message``, and below it what the
+    tool behind it reported. Takes the audit's dicts and ``AuditFinding`` objects
+    alike."""
 
     def _get(finding: Any, name: str) -> Any:
         if isinstance(finding, dict):
@@ -57,6 +58,10 @@ def describe_findings(findings: list[Any]) -> str:
         lines.append(
             f"{where} [{_get(finding, 'check_id')}] {_get(finding, 'message')}"
         )
+        # A tool's finding counts ("1 type error(s) in x.py"); what the tool said
+        # is in its context, and without it nobody can act on it (#1690).
+        issues = (_get(finding, "context") or {}).get("sample_issues") or []
+        lines += [f"  {issue}" for issue in issues]
     if len(findings) > _MAX_FINDINGS:
         lines.append(f"... and {len(findings) - _MAX_FINDINGS} more")
     return capped("\n".join(lines))
