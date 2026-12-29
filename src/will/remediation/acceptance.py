@@ -2,7 +2,7 @@
 """
 Decides whether one attempt at a repair is good enough (#1684).
 
-The ceremony's checks in their fixed order: lost code, Crate, alignment, Canary,
+The ceremony's checks in their fixed order: lost code and guessed names, Crate, alignment, Canary,
 patch, assisted.validate_diff. A refusal says whether another attempt can help.
 It cannot when the check itself broke down, or when the cause lies outside the
 file under repair.
@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from body.atomic.validation_details import describe_findings, failure_message
 from body.services.fix_run_service import submit_and_persist_fix
 from body.validators.code_loss import LossLimits, find_lost_code
+from body.validators.guessed_names import find_new_lookups
 from will.agents.acceptance.conditions import AcceptanceResult
 
 from .models import _RemediationPlan
@@ -73,14 +74,9 @@ class RepairAcceptanceCondition:
         if code.strip() == plan.original_source.strip():
             return _refused(_NO_CHANGE)
 
-        losses = find_lost_code(plan.original_source, code, self._limits)
-        if losses:
-            return _refused(
-                "The fix removes code that must stay:\n"
-                + "\n".join(f"- {loss}" for loss in losses)
-                + "\nStart from the current source, keep all of this code, and "
-                "resolve the violations without deleting it."
-            )
+        problems = self._lost_or_guessed(code)
+        if problems:
+            return _refused("\n\n".join(problems))
 
         crate_id = await self._steps._pack_crate(plan.file_path, code)
         if crate_id is None:
@@ -100,6 +96,29 @@ class RepairAcceptanceCondition:
             return _refused(_NO_CHANGE)
 
         return await self._validate(patch)
+
+    def _lost_or_guessed(self, code: str) -> list[str]:
+        """What the text of the fix alone shows to be wrong, all of it at once."""
+        original = self._plan.original_source
+        problems = []
+        losses = find_lost_code(original, code, self._limits)
+        if losses:
+            problems.append(
+                "The fix removes code that must stay:\n"
+                + "\n".join(f"- {loss}" for loss in losses)
+                + "\nStart from the current source, keep all of this code under the "
+                "same names, and resolve the violations without deleting it."
+            )
+        lookups = find_new_lookups(original, code)
+        if lookups:
+            problems.append(
+                "The fix looks names up instead of calling them:\n"
+                + "\n".join(f"- {lookup}" for lookup in lookups)
+                + "\nCall the member directly, as in object.member(...). Use only "
+                "members that the context shows or the current source uses; if it "
+                "shows none that fits, the object does not have it."
+            )
+        return problems
 
     async def _canary_refusal(self, crate_id: str) -> AcceptanceResult | None:
         canary = await self._steps._run_canary(crate_id)
