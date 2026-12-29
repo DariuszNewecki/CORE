@@ -26,13 +26,15 @@ import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
-from shared.ai.prompt_model import PromptModel
+from shared.ai.prompt_model import OutputContractError, PromptModel
 from shared.infrastructure.intent.generation_budget import load_generation_budget
 from shared.logger import getLogger
 from shared.utils.test_gen_utils import extract_from_fences
 
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from shared.protocols.cognitive import CognitiveProtocol
     from will.agents.acceptance.conditions import AcceptanceCondition
 
@@ -75,7 +77,14 @@ class PromptModelIterativeAgent:
     Accepts pre-built context dicts — context preparation (symbol extraction,
     module path derivation) is the caller's responsibility. This agent only
     drives the generate → validate → repair loop.
+
+    ``attempts`` and ``refusals`` describe the latest ``generate`` call: how often
+    the model was asked, and what it was told after each refused attempt.
     """
+
+    def __init__(self) -> None:
+        self.attempts = 0
+        self.refusals: list[str] = []
 
     # ID: 5658a1c0-597f-47f0-a43e-6af718c497d1
     async def generate(
@@ -88,6 +97,7 @@ class PromptModelIterativeAgent:
         cognitive_service: CognitiveProtocol,
         step_ref: str = "generate",
         task_type: str = "test_generation",
+        reply_parser: Callable[[str], str] | None = None,
     ) -> str:
         """
         Run the iterative generate → validate → repair loop.
@@ -111,6 +121,10 @@ class PromptModelIterativeAgent:
             cognitive_service:   CognitiveProtocol instance for LLM calls.
             step_ref:            Identifier for logging/error attribution.
             task_type:           Budget lookup key in generation_budget.yaml.
+            reply_parser:        Reads the code out of a reply that is not fenced
+                                 Python. Raises ValueError with a reason the model
+                                 can act on; that reason is the next attempt's
+                                 feedback. Default: the first ```python fence.
 
         Returns:
             The first generated code string the acceptance condition accepts.
@@ -118,8 +132,11 @@ class PromptModelIterativeAgent:
         Raises:
             GenerationFailedError: If the governed budget is exhausted without
                                    an accepted result, or if the wall-clock cap
-                                   is hit.
+                                   is hit, or if the acceptance condition says
+                                   that another attempt cannot help.
         """
+        self.attempts = 0
+        self.refusals = []
         start = time.time()
         budget = load_generation_budget().for_task_type(task_type)
         max_iterations = budget.max_iterations
@@ -157,6 +174,8 @@ class PromptModelIterativeAgent:
 
         for attempt in range(max_iterations):
             is_repair = attempt > 0
+            self.attempts = attempt + 1
+            unusable: str | None = None
 
             # Invoke LLM — initial or repair prompt.
             try:
@@ -199,40 +218,57 @@ class PromptModelIterativeAgent:
                     reason="wall_clock_cap_exceeded",
                 )
             except Exception as exc:
-                logger.error(
-                    "PromptModelIterativeAgent[%s]: LLM invocation failed on attempt %d: %s",
-                    step_ref,
-                    attempt + 1,
-                    exc,
-                )
-                raise GenerationFailedError(
-                    step_ref=step_ref,
-                    attempts=attempt + 1,
-                    violations=last_violations,
-                    reason=f"llm_invocation_failed: {exc}",
-                ) from exc
-
-            # Extract code from fences.
-            generated_code = extract_from_fences(raw_response)
-            if not generated_code:
-                if attempt < max_iterations - 1:
-                    last_violation_summary = (
-                        "LLM response contained no ```python fences"
+                if reply_parser is not None and isinstance(exc, OutputContractError):
+                    raw_response, unusable = exc.response, str(exc)
+                else:
+                    logger.error(
+                        "PromptModelIterativeAgent[%s]: LLM invocation failed on "
+                        "attempt %d: %s",
+                        step_ref,
+                        attempt + 1,
+                        exc,
                     )
-                    last_violations = ["output.no_code_fence"]
-                    previous_code = raw_response[:500]
+                    raise GenerationFailedError(
+                        step_ref=step_ref,
+                        attempts=attempt + 1,
+                        violations=last_violations,
+                        reason=f"llm_invocation_failed: {exc}",
+                    ) from exc
+
+            # Read the code out of the reply.
+            generated_code = ""
+            unusable_id = "output.unusable_reply"
+            if reply_parser is None:
+                generated_code = extract_from_fences(raw_response) or ""
+                if not generated_code:
+                    unusable = "LLM response contained no ```python fences"
+                    unusable_id = "output.no_code_fence"
+            elif unusable is None:
+                try:
+                    generated_code = reply_parser(raw_response)
+                except ValueError as exc:
+                    unusable = str(exc)
+
+            if unusable is not None:
+                last_violation_summary = unusable
+                last_violations = [unusable_id if reply_parser is None else unusable]
+                previous_code = raw_response[:500]
+                self.refusals.append(unusable)
+                if attempt < max_iterations - 1:
                     logger.warning(
-                        "PromptModelIterativeAgent[%s]: no fences on attempt %d/%d — retrying",
+                        "PromptModelIterativeAgent[%s]: unusable reply on attempt "
+                        "%d/%d (%s) — retrying",
                         step_ref,
                         attempt + 1,
                         max_iterations,
+                        unusable,
                     )
                     continue
                 raise GenerationFailedError(
                     step_ref=step_ref,
                     attempts=attempt + 1,
-                    violations=["output.no_code_fence"],
-                    reason="no_code_fence",
+                    violations=last_violations,
+                    reason=unusable_id.removeprefix("output."),
                 )
 
             # Acceptance evaluation (ADR-140 Amendment 2026-07-14, later).
@@ -270,6 +306,16 @@ class PromptModelIterativeAgent:
                 acceptance_result.violation_summary
             ]
             previous_code = generated_code
+            self.refusals.append(last_violation_summary)
+
+            # A condition that says nothing about it means yes.
+            if not getattr(acceptance_result, "retryable", True):
+                raise GenerationFailedError(
+                    step_ref=step_ref,
+                    attempts=attempt + 1,
+                    violations=last_violations,
+                    reason="acceptance_stopped",
+                )
 
             if attempt == max_iterations - 1:
                 raise GenerationFailedError(
@@ -280,11 +326,13 @@ class PromptModelIterativeAgent:
                 )
 
             logger.info(
-                "PromptModelIterativeAgent[%s]: attempt %d/%d — %d violation(s), retrying",
+                "PromptModelIterativeAgent[%s]: attempt %d/%d — %d violation(s), "
+                "retrying with this feedback:\n%s",
                 step_ref,
                 attempt + 1,
                 max_iterations,
                 len(last_violations),
+                last_violation_summary,
             )
 
         # Should not reach here (loop always breaks or raises), but satisfy type checker.

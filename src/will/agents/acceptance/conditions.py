@@ -58,6 +58,10 @@ class AcceptanceResult:
     violations: list[str] = field(default_factory=list)
     """Detailed list stored in execution_results for diagnostics."""
 
+    retryable: bool = True
+    """False: another attempt cannot help (the check itself broke down, or the
+    cause is outside the code under repair). Ends the loop at once (#1684)."""
+
 
 @runtime_checkable
 # ID: c972117d-49b0-4843-b96e-ca8a9f30ddba

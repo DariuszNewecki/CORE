@@ -139,9 +139,9 @@ async def test_generate_patch_reproduces_aligned_bytes_via_git_apply(tmp_path) -
 
 @pytest.mark.asyncio
 # ID: 6a2b8e4f-7c1d-4e9a-9b3f-1d8c6a4e2f0b
-async def test_generate_patch_empty_diff_returns_none(tmp_path) -> None:
-    """No byte change (aligned == baseline) must yield an empty diff, and the
-    method must surface that as None — never a falsely 'successful' patch."""
+async def test_generate_patch_empty_diff_is_an_empty_text(tmp_path) -> None:
+    """No byte change (aligned == baseline) gives an empty text; None means that
+    the patch could not be made (#1684)."""
     file_path = "pkg/mod.py"
     same = "x = 1\n"
 
@@ -160,7 +160,7 @@ async def test_generate_patch_empty_diff_returns_none(tmp_path) -> None:
 
     patch_text = await mixin._generate_patch(file_path, "crate-1", "baseline-sha")
 
-    assert patch_text is None
+    assert patch_text == ""
     worktree_mock.cleanup.assert_called_once()
 
 

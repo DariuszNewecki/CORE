@@ -23,3 +23,9 @@ Supplemental context:
 
 Current source:
 {source_code}
+
+Your previous attempt at this file:
+{previous_code}
+
+Why that attempt was refused:
+{violations_summary}

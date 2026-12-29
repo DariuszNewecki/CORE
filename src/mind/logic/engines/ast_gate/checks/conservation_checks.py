@@ -14,11 +14,11 @@ CONSTITUTIONAL ALIGNMENT:
 
 from __future__ import annotations
 
-import ast
 from pathlib import Path
 from typing import Any
 
 from shared.logger import getLogger
+from shared.utils.lost_symbols import lost_public_symbols
 
 
 logger = getLogger(__name__)
@@ -79,14 +79,9 @@ class ConservationChecks:
         # We must ensure public symbols haven't vanished.
 
         try:
-            orig_symbols = ConservationChecks._extract_public_symbols(original_source)
-            new_symbols = ConservationChecks._extract_public_symbols(current_source)
+            missing_list = lost_public_symbols(original_source, current_source)
 
-            missing_symbols = orig_symbols - new_symbols
-
-            if missing_symbols:
-                # We sort them for deterministic error messages
-                missing_list = sorted(list(missing_symbols))
+            if missing_list:
                 violations.append(
                     f"SYMBOL LOSS DETECTED: The following public symbols were deleted: {', '.join(missing_list)}. "
                     "Refactoring must preserve existing public interfaces unless explicitly deprecated."
@@ -103,24 +98,3 @@ class ConservationChecks:
             logger.warning("Conservation Gate Triggered for %s", file_path.name)
 
         return violations
-
-    @staticmethod
-    def _extract_public_symbols(source: str) -> set[str]:
-        """
-        Parses source and returns a set of public class/function names.
-        """
-        symbols = set()
-        try:
-            tree = ast.parse(source)
-            for node in ast.walk(tree):
-                if isinstance(
-                    node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-                ):
-                    # Ignore private symbols and dunder methods
-                    if not node.name.startswith("_"):
-                        symbols.add(node.name)
-        except SyntaxError:
-            # Let the caller handle syntax errors or ignore
-            raise
-
-        return symbols
