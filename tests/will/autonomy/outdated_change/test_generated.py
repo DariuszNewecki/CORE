@@ -106,3 +106,51 @@ async def test_recently_failed():
     service.submitted_changes_failed_since.assert_awaited_once()
     called_since = service.submitted_changes_failed_since.await_args.args[0]
     assert before <= called_since <= after
+
+
+from datetime import UTC
+
+from will.autonomy.outdated_change import list_notices
+
+
+# ID: f595662b-8b60-4b5c-8c2b-b0464e6c1e7e
+def test_list_notices():
+    from will.autonomy.outdated_change import ProposalStatus
+
+    now = datetime(2024, 1, 10, tzinfo=UTC)
+
+    active = MagicMock()
+    active.proposal_id = "P-1"
+    active.goal = "Some goal that is long enough to be truncated"
+    active.status = ProposalStatus.APPROVED
+    active.execution_completed_at = None
+
+    failed_recent = MagicMock()
+    failed_recent.proposal_id = "P-2"
+    failed_recent.goal = "Recent failed proposal"
+    failed_recent.status = ProposalStatus.FAILED
+    failed_recent.execution_completed_at = now - timedelta(hours=1)
+
+    failed_old = MagicMock()
+    failed_old.proposal_id = "P-3"
+    failed_old.goal = "Old failed proposal"
+    failed_old.status = ProposalStatus.FAILED
+    failed_old.execution_completed_at = now - timedelta(hours=100)
+
+    # ID: e7251755-dfb0-46d8-a1d1-7de7469ffa53
+    def fake_notice(p):
+        if p is failed_old:
+            return "should not be called"
+        return f"notice for {p.proposal_id}"
+
+    with patch(
+        "will.autonomy.outdated_change.proposal_notice", side_effect=fake_notice
+    ):
+        lines = list_notices([active, failed_recent, failed_old], now=now)
+
+    assert len(lines) == 2
+    assert "P-1" in lines[0]
+    assert "approved" in lines[0]
+    assert "P-2" in lines[1]
+    assert "approved, but NOT carried out" in lines[1]
+    assert all("P-3" not in line for line in lines)
