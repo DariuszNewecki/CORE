@@ -39,3 +39,30 @@ async def test_has_test_generation_model():
 
     assert result is True
     mock_select.assert_called_once()
+
+
+import pytest
+
+from will.autonomy.test_generation_model import refuse_when_no_model
+
+
+@pytest.mark.asyncio
+# ID: b5565695-af73-4eca-8678-e721de72e537
+async def test_refuse_when_no_model():
+    session = MagicMock()
+    actions = MagicMock()
+
+    with (
+        patch(
+            "will.autonomy.test_generation_model.is_test_generation",
+            return_value=True,
+        ),
+        patch(
+            "will.autonomy.test_generation_model.has_test_generation_model",
+            new=AsyncMock(return_value=False),
+        ),
+    ):
+        with pytest.raises(Exception) as exc_info:
+            await refuse_when_no_model(session, actions)
+
+    assert exc_info.value is not None
