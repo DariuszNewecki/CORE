@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Files are prepared for AI search by one piece of code.** The sync command and the background worker each had their
+  own copy, and repairs reached only one of them. Now both split long test functions, skip empty files, and find law
+  files that are kept beside the clone; before, `core-admin vectors rebuild --write` marked those law files as empty.
+
 ## [3.4.6] — 2026-12-29
 
 Patch release for plug-ins that bring their own record format: `core-admin record check` now judges them. No database
