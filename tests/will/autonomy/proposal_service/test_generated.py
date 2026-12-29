@@ -490,3 +490,26 @@ async def test_ProposalService_reject_finding_wrong():
         resolved_by_original="user-b",
     )
     assert suppressed == ["finding-1", "finding-2"]
+
+
+from datetime import UTC, datetime
+
+
+# ID: 8c9aae03-574c-4904-8b06-efd158ca3020
+async def test_ProposalService_submitted_changes_failed_since():
+    session = MagicMock()
+    since = datetime(2024, 1, 1, tzinfo=UTC)
+    expected = [MagicMock(name="proposal_1"), MagicMock(name="proposal_2")]
+
+    with (
+        patch("will.autonomy.proposal_service.ProposalRepository") as mock_repo_cls,
+        patch("will.autonomy.proposal_service.ProposalStateManager"),
+    ):
+        mock_repo = mock_repo_cls.return_value
+        mock_repo.submitted_changes_failed_since = AsyncMock(return_value=expected)
+
+        service = ProposalService(session)
+        result = await service.submitted_changes_failed_since(since)
+
+    assert result == expected
+    mock_repo.submitted_changes_failed_since.assert_awaited_once_with(since)
