@@ -170,3 +170,28 @@ def test_Settings_roots_follow_explicit_repo_path():
     assert Path(result.MIND) == repo / "custom-mind"
     assert Path(result.SPECS) == repo / ".specs"
     assert Path(result.CORE_ACTION_LOG_PATH) == repo / "logs" / "actions.jsonl"
+
+
+import json
+
+
+# ID: 6256985a-c080-45b2-b39b-7f468c487237
+def test_Settings_load():
+    settings = object.__new__(Settings)
+
+    json_file = MagicMock()
+    json_file.exists.return_value = True
+    json_file.suffix = ".json"
+    json_file.read_text.return_value = json.dumps({"key": "value"})
+
+    paths = MagicMock()
+    paths.policy.return_value = json_file
+
+    with patch.object(
+        Settings, "paths", new_callable=lambda: property(lambda self: paths)
+    ):
+        result = Settings.load(settings, "some/logical/path.json")
+
+    paths.policy.assert_called_once_with("some/logical/path.json")
+    json_file.read_text.assert_called_once_with(encoding="utf-8")
+    assert result == {"key": "value"}
