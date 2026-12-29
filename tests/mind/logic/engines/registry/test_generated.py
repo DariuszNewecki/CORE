@@ -291,3 +291,16 @@ def test_EngineRegistry_engine_class():
         if hasattr(EngineRegistry.engine_class, "__func__")
         else True
     )
+
+
+from mind.logic.engines.registry import DuplicateRecordCatalogIdError
+
+
+# ID: d39d2765-d946-4e7d-9b47-81d0f366c6fc
+def test_DuplicateRecordCatalogIdError():
+    message = "duplicate record catalog id: core"
+    err = DuplicateRecordCatalogIdError(message)
+
+    assert isinstance(err, RuntimeError)
+    assert isinstance(err, DuplicateRecordCatalogIdError)
+    assert str(err) == message
