@@ -42,6 +42,7 @@ import json
 import uuid
 from typing import Any
 
+from body.atomic.validation_details import describe_findings
 from body.services.fix_run_service import submit_and_persist_fix
 from body.services.proposal_submission_service import (
     ProposalSubmissionError,
@@ -395,14 +396,15 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin, LLMMixin):
 
         await self._align_staged_file(crate_id, file_path)
 
-        canary_passed = await self._run_canary(crate_id)
-        if not canary_passed:
+        canary = await self._run_canary(crate_id)
+        if not canary.passed:
             await self._blackboard.mark_findings(findings, "abandoned")
             await self._blackboard.post_failed(
                 file_path,
                 findings,
                 self._target_rule,
-                f"Canary failed for crate {crate_id}",
+                f"Canary failed for crate {crate_id}: "
+                f"{describe_findings(canary.blocking)}",
             )
             return False
 

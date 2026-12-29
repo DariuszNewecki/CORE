@@ -122,3 +122,20 @@ class ToolRunner:
         """
         present = [f for f in files if (worktree / f).is_file()]
         return ToolRunner.run_ruff(worktree, present) if present else True
+
+    @staticmethod
+    # ID: 1d964076-348c-4db6-8936-4cefa951228b
+    def ruff_report(worktree: Path, files: list[str]) -> str:
+        """What ``ruff check`` says about *files*, one line per error, for a
+        check that ``run_ruff_paths`` has already failed."""
+        present = [f for f in files if (worktree / f).is_file()]
+        if not present:
+            return ""
+        proc = subprocess.run(
+            ["ruff", "check", "--output-format", "concise", *present],
+            cwd=str(worktree),
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        return proc.stdout.strip() or proc.stderr.strip()

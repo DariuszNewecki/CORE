@@ -2,11 +2,12 @@ from __future__ import annotations
 
 import subprocess
 from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
 from body.infrastructure.storage.file_handler import FileOpResult
+from shared.models import AuditFinding, AuditSeverity
 from will.remediation.crate_canary import CrateCanaryMixin
 
 
@@ -201,3 +202,44 @@ async def test_generate_patch_missing_baseline_file_returns_none(tmp_path) -> No
 
     assert patch_text is None
     worktree_mock.cleanup.assert_called_once()
+
+
+# --- _run_canary keeps its reasons (#1684) ---
+
+
+async def _canary(findings=None, error: Exception | None = None):
+    mixin = ConcreteCrateCanaryMixin()
+    service = MagicMock()
+    service.validate_crate_by_id = AsyncMock(
+        return_value=(False, findings), side_effect=error
+    )
+    with patch(
+        "body.services.crate_processing_service.CrateProcessingService",
+        return_value=service,
+    ):
+        return await mixin._run_canary("crate-1")
+
+
+def _finding(check_id: str, severity: AuditSeverity) -> AuditFinding:
+    return AuditFinding(check_id=check_id, severity=severity, message="why")
+
+
+# ID: 5b0f6f0e-0d0b-4d8e-8b5a-6a5a0c5f1e21
+async def test_run_canary_returns_the_blocking_findings_only() -> None:
+    block = _finding("rule.a", AuditSeverity.BLOCK)
+    verdict = await _canary([block, _finding("rule.b", AuditSeverity.HIGH)])
+
+    assert verdict.passed is False
+    assert verdict.ran is True
+    assert verdict.blocking == [block]
+
+
+# ID: 0e9d1f7a-7c55-4c0a-9a35-1f0f4a7a2b62
+async def test_run_canary_says_when_the_trial_itself_broke() -> None:
+    crash = _finding("infra.canary_crash", AuditSeverity.BLOCK)
+    assert (await _canary([crash])).ran is False
+
+    raised = await _canary(error=RuntimeError("disk full"))
+    assert raised.passed is False
+    assert raised.ran is False
+    assert "disk full" in raised.blocking[0].message

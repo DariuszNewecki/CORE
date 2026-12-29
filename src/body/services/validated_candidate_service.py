@@ -89,13 +89,11 @@ async def build_validated_candidate(
         row = (
             (
                 await session.execute(
-                    text(
-                        """
+                    text("""
                     SELECT fix_id, status, result
                       FROM core.fix_runs
                      WHERE id = cast(:rid as uuid)
-                    """
-                    ),
+                    """),
                     {"rid": validation_run_id},
                 )
             )
@@ -197,4 +195,5 @@ async def build_validated_candidate(
         _construction_token=_CONSTRUCTOR_TOKEN,
         isolation=isolation,
         isolation_note=data.get("isolation_note"),
+        tests_note=data.get("tests_note"),
     )
