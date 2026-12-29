@@ -297,3 +297,17 @@ def test_ConstitutionalBatchValidationResult_has_errors():
 
     batch.results = []
     assert batch.has_errors() is False
+
+
+# ID: 22b4bc3a-905f-45a1-99a6-6f61ed64520d
+def test_ConstitutionalBatchValidationResult_all_violations():
+    result_a = MagicMock()
+    result_a.violations = ["violation_1", "violation_2"]
+    result_b = MagicMock()
+    result_b.violations = ["violation_3"]
+
+    batch = ConstitutionalBatchValidationResult(results=[result_a, result_b])
+
+    violations = batch.all_violations
+
+    assert violations == ["violation_1", "violation_2", "violation_3"]
