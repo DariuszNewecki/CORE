@@ -37,7 +37,7 @@ import signal
 import socket
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import typer
 from rich.console import Console
@@ -56,6 +56,10 @@ from shared.utils.subprocess_utils import (
 )
 from shared.workers.launch import LAUNCH_ON_DEMAND, resolve_launch
 
+
+if TYPE_CHECKING:
+    from body.services.service_registry import ServiceRegistry
+    from shared.context import CoreContext
 
 logger = getLogger(__name__)
 console = Console()
@@ -886,6 +890,30 @@ def _record_loaded_code(lock_fd: int) -> None:
     os.fsync(lock_fd)
 
 
+def _build_core_context(service_registry: ServiceRegistry) -> CoreContext:
+    """The CoreContext every worker of the daemon gets.
+
+    git_service, knowledge_service and file_handler are mandatory (#643): a
+    failure here ends the start. The services that may be missing (cognitive,
+    qdrant, auditor) are added by the caller, each in its own try/except."""
+    from body.infrastructure.bootstrap import build_context_service
+    from body.services.file_service import FileService
+    from shared.context import CoreContext
+    from shared.infrastructure.bootstrap_registry import BootstrapRegistry
+    from shared.infrastructure.git_service import GitService
+    from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
+
+    repo_path = BootstrapRegistry.get_repo_path()
+    return CoreContext(
+        registry=service_registry,
+        git_service=GitService(repo_path=repo_path),
+        knowledge_service=KnowledgeService(repo_path=repo_path),
+        file_handler=service_registry.get_file_handler(),
+        file_service=FileService(repo_path),
+        context_service_factory=build_context_service,
+    )
+
+
 # ID: be19aae3-d399-4955-8ff7-f65aa5267aaf
 async def _run_daemon_locked(only: str | None = None, sensors: bool = False) -> None:
     """Body of _run_daemon, executed under the singleton lock.
@@ -899,10 +927,8 @@ async def _run_daemon_locked(only: str | None = None, sensors: bool = False) -> 
     import yaml
 
     from body.services.service_registry import service_registry
-    from shared.context import CoreContext
     from shared.infrastructure.bootstrap_registry import BootstrapRegistry
     from shared.infrastructure.intent.law_roots import intent_root_for
-    from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
 
     logger.info("CORE daemon starting...")
 
@@ -938,22 +964,7 @@ async def _run_daemon_locked(only: str | None = None, sensors: bool = False) -> 
     except SchemaGateRefusal as exc:
         raise typer.Exit(code=exc.exit_code) from exc
 
-    # git_service, knowledge_service and file_handler are mandatory (#643) —
-    # construct them up front so CoreContext is fully wired. These were already
-    # wired unconditionally (no try/except) further down; moving them into the
-    # constructor keeps the same fail-fast behaviour and satisfies the required
-    # fields. The genuinely-degradable services (cognitive/qdrant/auditor) stay
-    # post-construction in try/except below.
-    from body.services.file_service import FileService
-    from shared.infrastructure.git_service import GitService
-
-    ctx = CoreContext(
-        registry=service_registry,
-        git_service=GitService(repo_path=BootstrapRegistry.get_repo_path()),
-        knowledge_service=KnowledgeService(repo_path=BootstrapRegistry.get_repo_path()),
-        file_handler=service_registry.get_file_handler(),
-        file_service=FileService(BootstrapRegistry.get_repo_path()),
-    )
+    ctx = _build_core_context(service_registry)
 
     cog_svc: Any = None
     try:

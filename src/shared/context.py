@@ -17,6 +17,8 @@ from shared.config import settings
 
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from body.infrastructure.storage.file_handler import FileHandler
     from body.services.capability_tagging_dispatch import CapabilityTaggingService
     from body.services.file_service import FileService
@@ -98,8 +100,9 @@ class CoreContext:
 
     _is_test_mode: bool = False
 
-    # Factory used to create a ContextService instance.
-    context_service_factory: Callable[[], Any] | None = field(
+    # Creates the ContextService for a repository root. It is given the root of
+    # git_service, so a context scoped to a sandbox reads the sandbox (#1698).
+    context_service_factory: Callable[[Path], Any] | None = field(
         default=None,
         repr=False,
     )
@@ -127,6 +130,8 @@ class CoreContext:
                     "ContextService factory is not configured on CoreContext. "
                     "This should be wired in the composition root (CLI/API).",
                 )
-            self._context_service = self.context_service_factory()
+            self._context_service = self.context_service_factory(
+                self.git_service.repo_path
+            )
 
         return self._context_service
