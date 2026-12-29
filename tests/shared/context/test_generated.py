@@ -66,3 +66,22 @@ def test_CoreContext_db_available():
         mock_settings.DATABASE_URL = "postgresql://user:pass@localhost/db"
         ctx = object.__new__(CoreContext)
         assert CoreContext.db_available.fget(ctx) is True
+
+
+# ID: 74bb9e7a-091d-4dda-8c3e-055d725bbe89
+def test_CoreContext_context_service():
+    from shared.context import CoreContext
+
+    ctx = object.__new__(CoreContext)
+    sentinel = object()
+    ctx._context_service = None
+    ctx.context_service_factory = MagicMock(return_value=sentinel)
+
+    result = ctx.context_service
+
+    assert result is sentinel
+    ctx.context_service_factory.assert_called_once()
+
+    result2 = ctx.context_service
+    assert result2 is sentinel
+    ctx.context_service_factory.assert_called_once()
