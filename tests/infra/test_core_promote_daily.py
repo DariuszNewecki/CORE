@@ -179,3 +179,67 @@ def test_a_failed_test_delivery_never_stops_the_promotion(host: dict) -> None:
     assert result.returncode == 1
     assert "delivering core/test-gen failed" in result.stderr
     assert "args=--readonly promote propose" in host["record"].read_text()
+
+
+# -- #1703: the cleaning of the development checkout -----------------------------
+
+FAKE_REAPER = """#!/bin/bash
+{
+  echo "args=$*"
+  echo "tokens=${GH_TOKEN:-}${GITHUB_TOKEN:-}${CORE_GITHUB_TOKEN:-}"
+  echo "commit=$(git -C "$(dirname "$0")" rev-parse HEAD)"
+  echo "python=$CORE_PYTHON"
+} >> "$RECORD.cleaning"
+exit "${FAKE_CLEANING_EXIT:-0}"
+"""
+
+
+@pytest.fixture
+def cleaning_host(host: dict, tmp_path: Path) -> dict:
+    """The host with a live commit that has the cleaner; main has another one."""
+    repo = host["repo"]
+    script = repo / "infra/scripts/claude-worktree-reap.sh"
+    script.parent.mkdir(parents=True)
+    for text, message in ((FAKE_REAPER, "live"), ("exit 99", "not approved")):
+        script.write_text(text)
+        _git(repo, "add", ".")
+        _commit(repo, message)
+    live = _git(repo, "rev-parse", "HEAD~1")
+    release = tmp_path / "releases" / live
+    host["current"].resolve().rename(release)
+    host["current"].unlink()
+    host["current"].symlink_to(release)
+    return {**host, "live": live, "cleaning": tmp_path / "record.cleaning"}
+
+
+def test_the_daily_run_cleans_once_with_live_code_and_no_token(
+    cleaning_host: dict,
+) -> None:
+    result = _run(cleaning_host, GH_TOKEN="secret", CORE_GITHUB_TOKEN="secret")
+    assert result.returncode == 0, result.stderr
+    assert cleaning_host["cleaning"].read_text().splitlines() == [
+        f"args=--clean-checkout {cleaning_host['repo']}",
+        "tokens=",
+        f"commit={cleaning_host['live']}",
+        f"python={cleaning_host['current']}/venv/bin/python",
+    ]
+
+
+def test_an_urgent_promotion_does_not_clean(cleaning_host: dict) -> None:
+    assert _run(cleaning_host, "--urgent").returncode == 0
+    assert not cleaning_host["cleaning"].exists()
+
+
+def test_a_failed_cleaning_changes_nothing_else(cleaning_host: dict) -> None:
+    _test_gen(cleaning_host)
+    result = _run(cleaning_host, FAKE_CLEANING_EXIT="1")
+    assert result.returncode == 0
+    assert "cleaning the checkout failed" in result.stderr
+    assert "args=--readonly promote propose" in cleaning_host["record"].read_text()
+    assert [c for c in _gh_calls(cleaning_host) if c.startswith("pr create")]
+
+
+def test_a_failed_test_delivery_does_not_stop_the_cleaning(cleaning_host: dict) -> None:
+    _test_gen(cleaning_host)
+    assert _run(cleaning_host, FAKE_CREATE_FAIL="1").returncode == 1
+    assert cleaning_host["cleaning"].exists()

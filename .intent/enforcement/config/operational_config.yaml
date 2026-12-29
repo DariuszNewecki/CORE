@@ -292,6 +292,17 @@ strategic_auditor:
   commit_lookback: 15
   compact_max_chars: 1500
 
+# #1703: the daily cleaning of the development checkout. "report" only writes the
+# list, "delete" also deletes. Without these values nothing is deleted.
+checkout_cleaner:
+  mode: report
+  tmp_days: 7
+  worktree_days: 7
+  branch_days: 7
+  coverage_days: 14
+  dist_days: 30
+  max_deletions_per_run: 200
+
 misc:
   linelength_max_line_chars: 100
   enrichment_description_max_chars: 500
