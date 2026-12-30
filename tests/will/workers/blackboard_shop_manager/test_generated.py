@@ -43,7 +43,6 @@ def test_BlackboardShopManager_run() -> None:
     worker._sweep_resolved_stale_alerts = AsyncMock(return_value=0)
     worker._sweep_telemetry_keep_last_n = AsyncMock(return_value=0)
     worker._sweep_terminal_history = AsyncMock(return_value=0)
-    worker._sweep_delegate_findings_ttl = AsyncMock(return_value=0)
     worker._sweep_orphaned_claims = AsyncMock(
         return_value={"released": [], "abandoned": [], "skipped": False}
     )
@@ -107,7 +106,6 @@ async def test_BlackboardShopManager() -> None:
     worker._sweep_resolved_stale_alerts = AsyncMock(return_value=0)
     worker._sweep_telemetry_keep_last_n = AsyncMock(return_value=0)
     worker._sweep_terminal_history = AsyncMock(return_value=0)
-    worker._sweep_delegate_findings_ttl = AsyncMock(return_value=0)
     worker._sweep_orphaned_claims = AsyncMock(
         return_value={"skipped": False, "released": [], "abandoned": []}
     )
@@ -156,7 +154,6 @@ async def test_blackboard_shop_manager_run():
     worker._sweep_resolved_stale_alerts = AsyncMock(return_value=0)
     worker._sweep_telemetry_keep_last_n = AsyncMock(return_value=0)
     worker._sweep_terminal_history = AsyncMock(return_value=0)
-    worker._sweep_delegate_findings_ttl = AsyncMock(return_value=0)
     worker._sweep_orphaned_claims = AsyncMock(
         return_value={"skipped": False, "released": [], "abandoned": []}
     )
@@ -184,7 +181,6 @@ async def test_blackboard_shop_manager_run():
     worker.post_heartbeat.assert_awaited_once()
     worker._sweep_resolved_stale_alerts.assert_awaited_once()
     worker._sweep_telemetry_keep_last_n.assert_awaited_once()
-    worker._sweep_delegate_findings_ttl.assert_awaited_once()
     worker._sweep_orphaned_claims.assert_awaited_once()
     worker._sweep_retired_rule_findings.assert_awaited_once()
     worker._fetch_stale_entries.assert_awaited_once()

@@ -10,6 +10,14 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **CORE no longer closes an open finding because time passed (#1712).** The busy signal of the violation executor
+  closes when a later cycle sees the whole queue and it fits; the crawler's safety stop closes when a later crawl completes
+  without tripping its guard, or when the governor resolves it. The keys `delegate_finding_ttl_days` and
+  `delegate_finding_subjects` in `operational_config.yaml` are gone; a file that still has them loads as before.
+
+- **"Could not solve" is visible.** When CORE's tries on a finding ran out, `core-admin workers show` and the `/v1/lane`
+  API say so, with what was tried and the last reason.
+
 - **CORE's 18 system requirements are in the repository (#1709).** `src/mind/coherence/data/CORE-REQUIREMENTS.md` replaces UR-01 to
   UR-08. The SPECGAP check reads it, and reports "skipped" with the reason, never "ok", when the requirements or the phase
   mapping are missing or the mapping names an unknown number. A project whose `phase_responsibility.yaml` still names UR
@@ -27,6 +35,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   or is the sandbox itself: `test_coverage.yaml` names those paths.
 
 ### Fixed
+
+- **The violation executor's busy signal is recorded.** The database refused it, because it named no resolution mechanism,
+  and only a log line remained.
 
 - **`core-admin code clarity` and `core-admin code complexity` work again and refuse an answer that loses code (#1696).**
   Both ask the AI for the complete file, compare the answer with the original, and tell the AI on the next try what was

@@ -31,8 +31,13 @@ logger = getLogger(__name__)
 # ID: dfc11acf-c293-4b55-b9fa-882c7b699ebe
 async def claim_unmapped_findings(
     mapped_rule_ids: set[str], *, claimed_by: UUID, limit: int
-) -> list[dict[str, Any]]:
-    """Atomically claim open audit-violation findings for unmapped rules."""
+) -> tuple[list[dict[str, Any]], bool]:
+    """Atomically claim open audit-violation findings for unmapped rules.
+
+    Returns the claimed findings, and whether that was the whole queue. It was
+    not when the claim came back full (there may be more) or failed (nothing
+    was seen), so an empty list alone never means an empty queue.
+    """
     try:
         from body.services.service_registry import service_registry
         from shared.infrastructure.intent.audit_namespaces import (
@@ -58,13 +63,14 @@ async def claim_unmapped_findings(
         ]
         if non_remediable:
             await svc.mark_indeterminate([str(f["id"]) for f in non_remediable])
-        return [f for f in claimed if f not in non_remediable]
+        remediable = [f for f in claimed if f not in non_remediable]
+        return remediable, len(claimed) < limit
     except Exception as exc:
         logger.error(
             "ViolationExecutorWorker: claim_unmapped_violation_findings failed — %s",
             exc,
         )
-        return []
+        return [], False
 
 
 # ID: 84ef02d8-0ea1-4d5f-be0a-3f84b73134c4
@@ -150,3 +156,27 @@ async def delegate_capped_findings(
         logger.error(
             "ViolationExecutorWorker: delegate_capped_findings failed — %s", exc
         )
+
+
+# ID: 3e7a9c54-61d8-4f0b-8b27-c5d1e09f4a36
+async def close_busy_signal(subject: str, *, queued_files: int, cap: int) -> None:
+    """Close the open blast-bound finding: the whole queue was seen and fits."""
+    try:
+        from body.services.service_registry import service_registry
+
+        svc = await service_registry.get_blackboard_service()
+        closed = await svc.resolve_open_findings_by_subject(
+            subject,
+            reason="a later cycle saw the whole queue and it fits under the cap",
+            resolved_by="violation_executor",
+            evidence={"queued_files": queued_files, "cap": cap},
+        )
+        if closed:
+            logger.info(
+                "ViolationExecutorWorker: busy signal closed — %d file(s) queued, "
+                "cap %d",
+                queued_files,
+                cap,
+            )
+    except Exception as exc:
+        logger.error("ViolationExecutorWorker: close_busy_signal failed — %s", exc)

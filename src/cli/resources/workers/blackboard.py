@@ -14,6 +14,7 @@ from rich.table import Table
 
 from cli.utils.decorators import core_command
 from shared.infrastructure.database.session_manager import get_session
+from shared.models.could_not_solve import could_not_solve_text
 
 from .run import workers_app
 
@@ -104,18 +105,21 @@ async def workers_blackboard_cmd(
         status_str = f"[{status_style}]{estatus}[/{status_style}]"
         created_str = created_at.strftime("%Y-%m-%d %H:%M:%S") if created_at else "-"
         worker_str = str(worker_uuid)[:8] + "..." if worker_uuid else "-"
+        raw = payload if isinstance(payload, dict) else json.loads(payload or "{}")
+        subject_text = subject or ""
+        if estatus == "indeterminate" and (outcome := could_not_solve_text(raw)):
+            subject_text = f"{subject_text}\n{outcome}"
         # Subjects and payloads are data, not markup: unescaped, a literal
         # like "[python]" in a finding message is swallowed as a Rich tag.
         row_cells = [
             str(entry_id),
             etype,
             status_str,
-            escape(subject or ""),
+            escape(subject_text),
             worker_str,
             created_str,
         ]
         if show_payload:
-            raw = payload if isinstance(payload, dict) else json.loads(payload or "{}")
             row_cells.append(escape(json.dumps(raw, indent=2)))
         table.add_row(*row_cells)
     console.print(table)

@@ -25,7 +25,7 @@ async def test_ViolationExecutorWorker_run() -> None:
         {"id": "f1", "payload": {"file_path": "/tmp/a.py", "rule_id": "rule-1"}},
     ]
 
-    claim_mock = AsyncMock(return_value=findings)
+    claim_mock = AsyncMock(return_value=(findings, False))
     attempt_mock = AsyncMock(return_value=0)
     release_mock = AsyncMock()
     delegate_mock = AsyncMock()

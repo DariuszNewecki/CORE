@@ -86,6 +86,37 @@ async def test_get_delegated_finding_delegates_to_blackboard():
     bb_service.fetch_delegated_finding.assert_awaited_once_with("f-9")
 
 
+async def test_a_finding_at_the_cap_carries_the_tries_and_the_reason():
+    """The lane item says what CORE tried and why it fails (CORE-REQ-018)."""
+    finding = {
+        "id": "f-9",
+        "subject": "s",
+        "payload": {
+            "delegation": {
+                "reason": "failure_cap_delegated",
+                "detail": "tests failed",
+                "attempted_actions": [{"action_id": "fix.format"}],
+                "attempt_count": 3,
+            }
+        },
+        "created_at": None,
+    }
+    bb_service = AsyncMock()
+    bb_service.fetch_delegated_finding = AsyncMock(return_value=finding)
+
+    with patch(
+        "will.autonomy.lane_service.service_registry.get_blackboard_service",
+        AsyncMock(return_value=bb_service),
+    ):
+        out = await LaneService().get_finding_bundle("f-9")
+
+    assert out["could_not_solve"] == {
+        "attempts": 3,
+        "tried": ["fix.format"],
+        "reason": "tests failed",
+    }
+
+
 async def test_propose_validated_diff_creates_proposal_and_defers():
     """The happy path constructs the frozen candidate via the Body-owned
     trusted validation service, builds a human-gated, validation-gated,

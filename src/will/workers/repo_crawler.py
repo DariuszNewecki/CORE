@@ -134,6 +134,17 @@ class RepoCrawlerWorker(ScheduledWorker):
                 resolution_mechanism="self_resolve",
             )
 
+        # An open safety stop closes only on evidence: this crawl completed,
+        # saw files, and its guard did not trip (no guard state means there
+        # was no row to remove). Never by elapsed time (CORE-REQ-018); the
+        # governor's own closure goes through resolve_indeterminate_entry.
+        if (
+            not guard.get("triggered")
+            and stats.get("terminal_status") == "completed"
+            and stats.get("files_scanned", 0) > 0
+        ):
+            await self._close_safety_stop(stats, guard)
+
         await self.post_report(
             subject="repo.crawl.complete",
             payload={
@@ -142,3 +153,24 @@ class RepoCrawlerWorker(ScheduledWorker):
             },
         )
         logger.info("RepoCrawlerWorker: crawl complete — %s", stats)
+
+    async def _close_safety_stop(
+        self, stats: dict[str, Any], guard: dict[str, Any]
+    ) -> None:
+        """Close the open drift finding and record what this crawl saw."""
+        from body.services.service_registry import service_registry
+
+        bb_svc = await service_registry.get_blackboard_service()
+        closed = await bb_svc.resolve_open_findings_by_subject(
+            "coherence.repo_artifacts.drift",
+            reason="a later crawl completed and its safety guard was not triggered",
+            resolved_by="repo_crawler",
+            evidence={
+                "files_scanned": stats.get("files_scanned"),
+                "proposed_reaps": guard.get("proposed_reaps", 0),
+                "orphans_reaped": stats.get("orphans_reaped", 0),
+                "guard_triggered": False,
+            },
+        )
+        if closed:
+            logger.info("RepoCrawlerWorker: open safety stop closed on a clean crawl")
