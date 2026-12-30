@@ -69,6 +69,10 @@ def test_TestGenCognitiveDelegate():
             return_value="",
         ),
         patch(
+            "will.agents.test_gen_cognitive_delegate.extract_action_id",
+            return_value=None,
+        ),
+        patch(
             "will.agents.test_gen_cognitive_delegate.derive_module_path",
             return_value="pkg.module",
         ),

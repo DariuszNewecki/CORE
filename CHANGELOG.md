@@ -37,6 +37,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **The test writer is told how to call a protected action (#1718).** Such an action refuses a direct call. The prompt now shows
+  the authorization that a test needs, with the id of the action. The guard is unchanged.
+
 - **The violation executor's busy signal is recorded.** The database refused it, because it named no resolution mechanism,
   and only a log line remained.
 

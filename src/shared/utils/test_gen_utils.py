@@ -75,6 +75,28 @@ def extract_symbol_code(source_path: Path, symbol_name: str) -> str | None:
     return ast.get_source_segment(source, node) if node else None
 
 
+# ID: ccb7ff4a-4932-41a5-b780-8c7116bfb8a8
+def extract_action_id(source_path: Path, symbol_name: str) -> str | None:
+    """The id of the protected action that *symbol_name* is (``@atomic_action``),
+    as written there (a string, or the name of a constant), or None when it is
+    not one."""
+    try:
+        tree = ast.parse(source_path.read_text(encoding="utf-8"))
+    except (OSError, SyntaxError):
+        return None
+    node = find_symbol_node(tree, symbol_name)
+    for decorator in node.decorator_list if node else []:
+        if (
+            isinstance(decorator, ast.Call)
+            and isinstance(decorator.func, ast.Name)
+            and decorator.func.id == "atomic_action"
+        ):
+            for keyword in decorator.keywords:
+                if keyword.arg == "action_id":
+                    return ast.unparse(keyword.value)
+    return None
+
+
 # ID: a06176f3-724b-41d2-9de5-2cd7429f9c4a
 def extract_constructor_signature(source_path: Path, class_name: str) -> str | None:
     """Extract a class's ``__init__`` source, for method-level test-gen callers.
