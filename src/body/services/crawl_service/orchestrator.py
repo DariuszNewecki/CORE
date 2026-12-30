@@ -184,7 +184,8 @@ class CrawlOrchestrator:
         embedding service.
 
         Returns stats dict with keys: files_scanned, files_changed,
-        symbols_linked, edges_created, chunks_upserted, verdicts_purged.
+        symbols_linked, edges_created, chunks_upserted, verdicts_purged,
+        terminal_status.
 
         Terminal status (per #179): tri-state dispatch on per-file outcomes.
           - failures == 0                  → 'completed'
@@ -385,6 +386,7 @@ class CrawlOrchestrator:
                 )
             raise
 
+        stats["terminal_status"] = terminal_status
         logger.info(
             "CrawlOrchestrator.run_crawl: crawl complete (status=%s) — %s",
             terminal_status,

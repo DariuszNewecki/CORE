@@ -61,7 +61,7 @@ def _patch_run(**overrides):  # type: ignore[no-untyped-def]
             return_value=set()
         ),
         "will.remediation.finding_state.claim_unmapped_findings": AsyncMock(
-            return_value=[_FINDING]
+            return_value=([_FINDING], False)
         ),
         "will.remediation.finding_state.query_file_attempt_count": AsyncMock(
             return_value=0

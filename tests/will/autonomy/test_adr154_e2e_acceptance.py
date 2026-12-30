@@ -243,7 +243,7 @@ async def test_adr154_unmapped_finding_reaches_completed_with_durable_consequenc
     # ------------------------------------------------------------------
     worker = ViolationExecutorWorker(core_context=core_context)
     await worker._register()
-    findings = await finding_state.claim_unmapped_findings(
+    findings, _ = await finding_state.claim_unmapped_findings(
         set(), claimed_by=worker._worker_uuid, limit=_CFG.claim_limit
     )
     assert findings, "the seeded finding must be claimable as unmapped"

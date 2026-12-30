@@ -192,17 +192,12 @@ class BlackboardConfig:
 
     sla_default_seconds — fallback SLA tier when entry_type is unmapped.
 
-    ADR-082 retention policy — two sweep mechanisms hosted in
-    BlackboardShopManager:
-
-    - Mechanism 1 (terminal telemetry): hard DELETE rows whose subject
-      starts with one of telemetry_subject_prefixes, status is already
-      terminal, and created_at is older than telemetry_ttl_days.
-    - Mechanism 2 (DELEGATE OPEN findings): transition status open →
-      resolved for rows whose subject is in delegate_finding_subjects
-      and created_at is older than delegate_finding_ttl_days. The
-      writer's run.complete report preserves the event payload, so
-      auto-resolution is information-preserving.
+    ADR-082 retention policy — hosted in BlackboardShopManager: hard DELETE
+    rows whose subject starts with one of telemetry_subject_prefixes, status
+    is already terminal, and created_at is older than telemetry_ttl_days.
+    Open findings are never closed by age (D3 withdrawn 2026-12-30). Its old
+    keys delegate_finding_ttl_days and delegate_finding_subjects are ignored
+    when a project's file still has them.
 
     sweep_batch_max — row cap per sweep run (rails per
     feedback_destructive_autonomous_needs_rails_first). Also caps the
@@ -236,11 +231,6 @@ class BlackboardConfig:
     sla_default_seconds: int = 3600
     telemetry_ttl_days: int = 7
     telemetry_subject_prefixes: tuple[str, ...] = ("loop_hold.sample::",)
-    delegate_finding_ttl_days: int = 7
-    delegate_finding_subjects: tuple[str, ...] = (
-        "coherence.violation_executor.blast_bound",
-        "coherence.repo_artifacts.drift",
-    )
     sweep_batch_max: int = 500
     reclaim_cap_n: int = 3
     remediation_cap_n: int = 3

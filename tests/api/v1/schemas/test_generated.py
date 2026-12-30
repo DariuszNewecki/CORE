@@ -399,6 +399,7 @@ def test_LaneFindingItem():
         "subject": "remediation.lane.finding",
         "payload": {"k": "v", "n": 1},
         "created_at": None,
+        "could_not_solve": None,
     }
 
 

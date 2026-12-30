@@ -4890,6 +4890,39 @@
         "title": "LaneClaimResponse",
         "description": "POST /v1/lane/{finding_id}/claim response."
       },
+      "LaneCouldNotSolve": {
+        "properties": {
+          "attempts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attempts"
+          },
+          "tried": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tried"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tried",
+          "reason"
+        ],
+        "title": "LaneCouldNotSolve",
+        "description": "What CORE tried on a finding before its tries ran out, and why it fails."
+      },
       "LaneFindingItem": {
         "properties": {
           "id": {
@@ -4915,6 +4948,16 @@
               }
             ],
             "title": "Created At"
+          },
+          "could_not_solve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneCouldNotSolve"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -4973,6 +5016,16 @@
               }
             ],
             "title": "Created At"
+          },
+          "could_not_solve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneCouldNotSolve"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "bundle": {
             "$ref": "#/components/schemas/LaneBundle"

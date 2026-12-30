@@ -765,6 +765,8 @@ Enforced by: src/cli/commands/daemon.py, src/mind/governance/filtered_audit.py (
 D1 — Writer-as-sensor blackboard entries MUST declare retention; D2 — Mechanism 1: terminal
 telemetry hard-DELETE; D3 — Mechanism 2: DELEGATE OPEN finding status transition; D4 — Sweep host:
 BlackboardShopManager; D5 — Row cap rail: sweep_batch_max; D6 — Empty allowlist is fail-closed …  
+Amended: 2026-12-30 (governor decision) — D3 withdrawn: an open finding is closed only when a later
+check shows its cause is gone or the governor resolves it, never because time passed (CORE-REQ-018).  
 Enforced by: src/body/services/blackboard_service/blackboard_service.py,
   src/shared/infrastructure/intent/operational_config.py (+1 more src/ files). runtime_gate.py
   was removed by #1348.

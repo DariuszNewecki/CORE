@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 from sqlalchemy import text
@@ -1155,38 +1156,26 @@ class BlackboardService:
                 )
                 return result.rowcount or 0
 
-    # ID: ba69fdc1-21ff-4619-bf6b-5807b5881fe1
-    async def sweep_delegate_open_findings(
+    # ID: 5d0c1f9a-7b3e-4c62-9a18-2e6f40b7d913
+    async def resolve_open_findings_by_subject(
         self,
-        subjects: tuple[str, ...],
-        ttl_days: int,
-        batch_max: int,
+        subject: str,
+        *,
+        reason: str,
+        resolved_by: str,
+        evidence: dict[str, Any],
     ) -> int:
         """
-        ADR-082 Mechanism 2 — status transition open → resolved for stale
-        DELEGATE-class findings.
+        Close the open finding(s) with exactly *subject*, because the worker
+        that posted them looked again and the cause is gone (CORE-REQ-018).
 
-        Updates ``core.blackboard_entries`` rows whose subject equals one of
-        *subjects*, whose status is 'open', and whose created_at is older than
-        *ttl_days*. Sets status='resolved', resolved_at=now(), updated_at=now(),
-        and stamps payload.resolution with an attribution block so the audit
-        trail records why the row closed without operator action.
+        Never called for elapsed time: *evidence* is what the later look saw,
+        and is kept in ``payload.resolution`` with *reason*. The authority is
+        ``system.audit``; a closure by the governor goes through
+        ``resolve_indeterminate_entry`` and carries ``principal.governor``.
 
-        Preserves the row (no DELETE) per the audit-trail principle: the
-        writer-as-sensor's matching run.complete report already carries the
-        original event payload, so the OPEN finding's content is recoverable
-        even after auto-resolution. Status transition is the cheaper
-        rollback path than DELETE if the TTL turns out to be misconfigured.
-
-        Row cap (*batch_max*) is the rail per
-        ``feedback_destructive_autonomous_needs_rails_first``. Empty
-        *subjects* is a no-op — fail-closed allowlist.
-
-        Returns the count of rows updated.
+        Returns the count of rows closed.
         """
-        if not subjects:
-            return 0
-
         from body.services.service_registry import ServiceRegistry
 
         async with ServiceRegistry.session() as session:
@@ -1202,28 +1191,25 @@ class BlackboardService:
                                 payload,
                                 '{resolution}',
                                 jsonb_build_object(
-                                    'reason', 'ADR-082 TTL sweep: governor inattention exceeded retention window',
-                                    'resolved_by', 'blackboard_shop_manager',
-                                    'resolution_authority', 'system.ttl_sweep',
+                                    'reason', cast(:reason as text),
+                                    'resolved_by', cast(:resolved_by as text),
+                                    'resolution_authority', 'system.audit',
+                                    'evidence', cast(:evidence as jsonb),
                                     'resolved_at', to_char(now() at time zone 'UTC',
                                                            'YYYY-MM-DD"T"HH24:MI:SS"Z"')
                                 ),
                                 true
                             )
-                        WHERE id IN (
-                            SELECT id FROM core.blackboard_entries
-                            WHERE entry_type = 'finding'
-                              AND status = 'open'
-                              AND subject = ANY(cast(:subjects as text[]))
-                              AND created_at < now() - make_interval(days => :days)
-                            LIMIT :batch_max
-                        )
+                        WHERE entry_type = 'finding'
+                          AND status = 'open'
+                          AND subject = :subject
                         """
                     ),
                     {
-                        "subjects": list(subjects),
-                        "days": int(ttl_days),
-                        "batch_max": int(batch_max),
+                        "subject": subject,
+                        "reason": reason,
+                        "resolved_by": resolved_by,
+                        "evidence": json.dumps(evidence),
                     },
                 )
                 return result.rowcount or 0
