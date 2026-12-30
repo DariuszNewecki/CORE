@@ -1,13 +1,13 @@
 # src/mind/coherence/checks/specgap.py
 """SPECGAP — upstream normative claim with no downstream operationalizing artifact.
 
-Per ADR-073 D7 + D11. Detects gaps where Northstar (or paper) declares a
+Per ADR-073 D7 + D11. Detects gaps where a CORE requirement declares a
 required behavior that the corresponding phase YAML's failure_mode does not
 address. Vector kNN cannot detect this class — the conflict is absence, not
 opposition.
 
 v1 detection rule per D7:
-  For each pair (N, P) where N is a Northstar/paper paragraph and P is a
+  For each pair (N, P) where N is a requirement paragraph and P is a
   workflow phase, emit when ALL of:
     1. N qualifies as upstream-normative
     2. N is operationally linked to P (D11 bridge or textual mention)
@@ -16,13 +16,17 @@ v1 detection rule per D7:
     5. No failure_mode value overlaps the action-verb signal
 
 No LLM. No vectors.
+
+A check that could not check never reads as clean (CORE-REQ-003): missing or
+empty requirements, a missing mapping, or a mapping that names an unknown
+requirement raise ``CheckSkipped``.
 """
 
 from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -30,15 +34,21 @@ from shared.infrastructure.intent.law_roots import (
     intent_root_for,
 )
 
-from .base import CoherenceCandidate
+from .base import CheckSkipped, CoherenceCandidate
 
 
 if TYPE_CHECKING:
     from shared.governance.coherence_harvester import NormativeMarkerRegister
 
 
-_UR_FILE = "CORE-USER-REQUIREMENTS.md"
-_UR_HEADING = re.compile(r"^###\s+(UR-\d{2}):\s*(.+?)\s*$", re.MULTILINE)
+# Package data: the requirements are read by this check, so they ship with it
+# rather than living in the human record under .specs/.
+_REQUIREMENTS_PATH = (
+    Path(__file__).resolve().parents[1] / "data" / "CORE-REQUIREMENTS.md"
+)
+_REQUIREMENTS_REL = "src/mind/coherence/data/CORE-REQUIREMENTS.md"
+_REQUIREMENT_HEADING = re.compile(r"^###\s+(CORE-REQ-\d{3}):\s*(.+?)\s*$", re.MULTILINE)
+_ANY_SECTION_HEADING = re.compile(r"^#{1,3}\s", re.MULTILINE)
 
 
 # ID: 8a9fd6fc-ce33-4b47-ba55-fe24b5d37bc5
@@ -73,9 +83,15 @@ class SpecGapCheck:
 
     # ID: 43197388-342a-495c-844f-2889159e9994
     async def run(self) -> list[CoherenceCandidate]:
-        phase_modes = self._load_phase_failure_modes()
-        responsibility = self._load_phase_responsibility()
         ur_paragraphs = self._extract_ur_paragraphs()
+        mapping = self._load_responsibility_mapping()
+        unknown = _mapped_ids(mapping) - {ur_id for ur_id, _, _ in ur_paragraphs}
+        if unknown:
+            raise CheckSkipped(
+                "mapping_names_unknown_requirement: " + ", ".join(sorted(unknown))
+            )
+        responsibility = mapping["phases"]
+        phase_modes = self._load_phase_failure_modes()
 
         candidates: list[CoherenceCandidate] = []
         for ur_id, ur_rel, paragraph in ur_paragraphs:
@@ -101,7 +117,7 @@ class SpecGapCheck:
                         relation=self.relation,
                         documents=[ur_rel, phase_rel],
                         claim=(
-                            f"Northstar §{ur_id} declares required behavior "
+                            f"Requirement {ur_id} declares required behavior "
                             f"({', '.join(sorted(action_verbs))}) for phase "
                             f"`{phase}`, but `{phase}.yaml`'s failure_modes "
                             f"({rendered}) do not address it."
@@ -109,7 +125,7 @@ class SpecGapCheck:
                         rationale=(
                             f"Topology paper §6.1 contradiction invariant via "
                             f"the D11 phase-responsibility bridge identifies "
-                            f"`{phase}` as responsible for {ur_id}. The Northstar "
+                            f"`{phase}` as responsible for {ur_id}. The requirement's "
                             f"paragraph asserts the system should "
                             f"{', '.join(sorted(action_verbs))} under some condition, "
                             f"but the phase declares failure_modes "
@@ -118,7 +134,7 @@ class SpecGapCheck:
                             "action verb. Either extend the phase's failure_modes "
                             "to cover the upstream required behavior (ADR-074 D2 "
                             "map shape), or — if the upstream claim is no longer "
-                            "authoritative — amend Northstar."
+                            "authoritative — the governor amends the requirement."
                         ),
                     )
                 )
@@ -146,7 +162,8 @@ class SpecGapCheck:
                 result[phase] = {}
         return result
 
-    def _load_phase_responsibility(self) -> dict[str, dict]:
+    def _load_responsibility_mapping(self) -> dict[str, Any]:
+        """The whole D11 mapping; ``CheckSkipped`` when it maps no phase."""
         path = (
             intent_root_for(self._repo_root)
             / "enforcement"
@@ -154,27 +171,28 @@ class SpecGapCheck:
             / "phase_responsibility.yaml"
         )
         if not path.exists():
-            return {}
+            raise CheckSkipped("phase_responsibility_missing")
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-        return data.get("phases", {}) or {}
+        if not data.get("phases"):
+            raise CheckSkipped("phase_responsibility_empty")
+        return data
 
     def _extract_ur_paragraphs(self) -> list[tuple[str, str, str]]:
-        # Package data: the requirements are read by this check, so they ship
-        # with it rather than living in the human record under .specs/.
-        path = Path(__file__).resolve().parents[1] / "data" / _UR_FILE
-        if not path.exists():
-            return []
-        content = path.read_text(encoding="utf-8")
-        rel = f"src/mind/coherence/data/{_UR_FILE}"
-        matches = list(_UR_HEADING.finditer(content))
+        """(requirement number, file, paragraph) for every requirement.
+
+        A section ends at the next heading, so text after the last requirement
+        is not read as part of it."""
+        if not _REQUIREMENTS_PATH.exists():
+            raise CheckSkipped("requirements_file_missing")
+        content = _REQUIREMENTS_PATH.read_text(encoding="utf-8")
         result: list[tuple[str, str, str]] = []
-        for i, m in enumerate(matches):
-            ur_id = m.group(1)
-            start = m.end()
-            end = matches[i + 1].start() if i + 1 < len(matches) else len(content)
-            section = content[start:end]
+        for m in _REQUIREMENT_HEADING.finditer(content):
+            following = _ANY_SECTION_HEADING.search(content, m.end())
+            section = content[m.end() : following.start() if following else None]
             for paragraph in _iter_paragraphs(section):
-                result.append((ur_id, rel, paragraph))
+                result.append((m.group(1), _REQUIREMENTS_REL, paragraph))
+        if not result:
+            raise CheckSkipped("requirements_file_has_no_requirements")
         return result
 
     # ID: b891e1a5-db39-4243-a3e9-79f5425e8bdc
@@ -217,6 +235,14 @@ class SpecGapCheck:
             if self._action_verb_pattern.search(value):
                 return True
         return False
+
+
+def _mapped_ids(mapping: dict[str, Any]) -> set[str]:
+    """Every requirement number the mapping names, per phase or cross-cutting."""
+    ids = set(mapping.get("cross_cutting_urs") or [])
+    for entry in mapping["phases"].values():
+        ids.update((entry or {}).get("operationalizes_urs") or [])
+    return ids
 
 
 def _iter_paragraphs(section: str):

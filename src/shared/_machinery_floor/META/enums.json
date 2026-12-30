@@ -45,7 +45,7 @@
       ]
     },
     "failure_mode": {
-      "description": "Response strategy a phase invokes when a constitutional failure of a specific class occurs (ADR-074). Consumed via $ref by .intent/META/phase.schema.json#/properties/failure_modes/additionalProperties (values of the failure-class \u2192 response-strategy map declared in .intent/phases/*.yaml). `block` halts the workflow (used for contradictions, rule violations, structural illegibility, action denials, mutation failures); `clarify` halts pending user dialogue (used for INTERPRET-phase ambiguity per UR-03). v1 vocabulary is restricted to these two strategies; TBD candidates (`warn`, `continue`, `defer`, `escalate`) are listed in ADR-074 D3 for governor review.",
+      "description": "Response strategy a phase invokes when a constitutional failure of a specific class occurs (ADR-074). Consumed via $ref by .intent/META/phase.schema.json#/properties/failure_modes/additionalProperties (values of the failure-class \u2192 response-strategy map declared in .intent/phases/*.yaml). `block` halts the workflow (used for contradictions, rule violations, structural illegibility, action denials, mutation failures); `clarify` halts pending user dialogue (used for INTERPRET-phase ambiguity per CORE-REQ-005). v1 vocabulary is restricted to these two strategies; TBD candidates (`warn`, `continue`, `defer`, `escalate`) are listed in ADR-074 D3 for governor review.",
       "type": "string",
       "enum": [
         "block",

@@ -54,7 +54,7 @@ def test_failure_mode_enum_is_declared_and_non_empty() -> None:
     )
     assert "clarify" in members, (
         "failure_mode enum is missing 'clarify'. ADR-074 D3 declares clarify as "
-        "a v1 canonical strategy for INTERPRET ambiguity per UR-03."
+        "a v1 canonical strategy for INTERPRET ambiguity per CORE-REQ-005."
     )
 
 
@@ -90,8 +90,8 @@ def test_phase_yaml_failure_mode_values_are_canonical() -> None:
             )
 
 
-def test_interpret_declares_both_ur_03_classes() -> None:
-    """interpret.yaml must declare ambiguity AND contradiction per UR-03."""
+def test_interpret_declares_ambiguity_and_contradiction() -> None:
+    """interpret.yaml must declare ambiguity AND contradiction per CORE-REQ-005."""
     data = (
         yaml.safe_load((_PHASES_DIR / "interpret.yaml").read_text(encoding="utf-8"))
         or {}
@@ -99,11 +99,11 @@ def test_interpret_declares_both_ur_03_classes() -> None:
     modes = data.get("failure_modes") or {}
     assert modes.get("ambiguity") == "clarify", (
         "interpret.yaml must declare `ambiguity: clarify` per ADR-074 D1/D2 "
-        "(UR-03: 'For gaps and ambiguities: CORE asks')."
+        "(CORE-REQ-005: a vague order gets a question)."
     )
     assert modes.get("contradiction") == "block", (
         "interpret.yaml must declare `contradiction: block` per ADR-074 D1/D2 "
-        "(UR-03: 'For contradictions: CORE stops')."
+        "(CORE-REQ-005: a contradictory order is refused)."
     )
 
 
@@ -131,7 +131,7 @@ def test_block_strategy_matches_halt_class_action_verb() -> None:
 
     Per ADR-074 D9, SPECGAP's coverage check matches map values against the
     normative-marker action-verb register. `block` is the v1 halt-class
-    strategy; if it stops matching the register, every UR-03 SPECGAP guard
+    strategy; if it stops matching the register, every CORE-REQ-005 SPECGAP guard
     for sibling phases regresses to false-positive.
     """
     register_path = (
@@ -142,5 +142,5 @@ def test_block_strategy_matches_halt_class_action_verb() -> None:
     assert "block" in action_verbs, (
         "normative_markers.yaml#action_verbs has lost `block`. SPECGAP's "
         "coverage check will no longer recognize the `block` strategy as "
-        "addressing UR-03 halt-class signals (ADR-074 D9)."
+        "addressing CORE-REQ-005 halt-class signals (ADR-074 D9)."
     )
