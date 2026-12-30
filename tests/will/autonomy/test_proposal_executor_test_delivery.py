@@ -122,6 +122,10 @@ async def test_generated_test_lands_on_the_delivery_branch_not_head(
         # Delivery is under test, not the model check or the ADR-172 spend cap.
         patch("will.autonomy.proposal_executor.refuse_when_no_model", AsyncMock()),
         patch(
+            "will.autonomy.proposal_executor.refuse_when_ai_cannot_be_asked",
+            AsyncMock(),
+        ),
+        patch(
             "will.autonomy.proposal_executor.refuse_when_daily_spend_cap_reached",
             AsyncMock(),
         ),

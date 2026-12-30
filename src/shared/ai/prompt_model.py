@@ -52,6 +52,12 @@ logger = getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
+# ID: c8c735bc-e7a3-4117-b69e-95fb38b34c70
+class PromptInputError(ValueError):
+    """The prompt asks for something the caller did not give. The AI was not
+    asked."""
+
+
 # ID: c49fdaae-0cd2-42a0-a84a-60cc12be1fff
 class OutputContractError(ValueError):
     """The AI answered, and the answer breaks the prompt's output contract.
@@ -311,7 +317,7 @@ class PromptModel:
         try:
             user_prompt = artifact.user_template.format(**context)
         except KeyError as e:
-            raise ValueError(
+            raise PromptInputError(
                 f"PromptModel '{manifest.id}': user.txt references placeholder {e} "
                 "not provided in context."
             ) from e
@@ -461,7 +467,7 @@ class PromptModel:
         """Verify all required inputs are present in context."""
         missing = [k for k in manifest.required_inputs if k not in context]
         if missing:
-            raise ValueError(
+            raise PromptInputError(
                 f"PromptModel '{manifest.id}': missing required inputs: {missing}"
             )
 

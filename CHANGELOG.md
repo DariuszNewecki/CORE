@@ -43,6 +43,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **The test writer is told how to call a protected action (#1718).** Such an action refuses a direct call. The prompt now shows
   the authorization that a test needs, with the id of the action. The guard is unchanged.
 
+- **A failure before the AI was asked no longer uses up a symbol's try (#1720).** Such a test now waits: before it starts, CORE
+  checks that the prompts want only what the running code gives, and that there is an AI client. Failures of this kind that
+  are on record already do not count any more.
+
 - **The violation executor's busy signal is recorded.** The database refused it, because it named no resolution mechanism,
   and only a log line remained.
 

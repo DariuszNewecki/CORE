@@ -52,7 +52,10 @@ from will.autonomy.proposal_execution_pipeline import (
 )
 from will.autonomy.proposal_repository import ProposalRepository
 from will.autonomy.proposal_state_manager import ProposalStateManager
-from will.autonomy.test_generation_model import refuse_when_no_model
+from will.autonomy.test_generation_model import (
+    refuse_when_ai_cannot_be_asked,
+    refuse_when_no_model,
+)
 
 
 logger = getLogger(__name__)
@@ -134,6 +137,7 @@ class ProposalExecutor:
             # ADR-172, #1633: blocked, not failed, before anything is claimed.
             await refuse_when_no_model(session, proposal.actions)
             await refuse_when_daily_spend_cap_reached(session, proposal.actions)
+            await refuse_when_ai_cannot_be_asked(self.core_context, proposal.actions)
 
             # 2. Validate status. A dry run of a PENDING proposal is the
             # pre-approval run (will.autonomy.pending_proposal_gate): it

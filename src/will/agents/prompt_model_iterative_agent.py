@@ -26,7 +26,7 @@ import asyncio
 import time
 from typing import TYPE_CHECKING, Any
 
-from shared.ai.prompt_model import OutputContractError, PromptModel
+from shared.ai.prompt_model import OutputContractError, PromptInputError, PromptModel
 from shared.infrastructure.intent.generation_budget import load_generation_budget
 from shared.logger import getLogger
 from shared.utils.test_gen_utils import extract_from_fences
@@ -225,6 +225,15 @@ class PromptModelIterativeAgent:
                         ),
                         timeout=wall_clock_cap,
                     )
+            except PromptInputError as exc:
+                # Raised before the call: this was no try (#1720).
+                self.attempts = attempt
+                raise GenerationFailedError(
+                    step_ref=step_ref,
+                    attempts=attempt,
+                    violations=last_violations,
+                    reason=f"prompt_does_not_fit: {exc}",
+                ) from exc
             except TimeoutError:
                 logger.warning(
                     "PromptModelIterativeAgent[%s]: wall-clock cap hit on attempt %d/%d "

@@ -65,6 +65,16 @@ with authorize_execution({action_id}):
 
 Do not patch the check away and do not go around it with `__wrapped__`."""
 
+_CONTEXT_INPUTS = frozenset(
+    {"file_path", "symbol_name", "symbol_code", "module_path", "used_code"}
+)
+# What this code gives each prompt; will.autonomy.test_generation_model asks,
+# before a test is started, whether the prompts want more (#1720).
+PROMPT_INPUTS: dict[str, frozenset[str]] = {
+    _INITIAL_PROMPT: _CONTEXT_INPUTS,
+    _REPAIR_PROMPT: _CONTEXT_INPUTS | {"violations_summary", "previous_code"},
+}
+
 
 # ID: 901c0aa6-64b0-47cf-9105-a88675708717
 class TestGenCognitiveDelegate:
@@ -176,6 +186,7 @@ class TestGenCognitiveDelegate:
                 raise CognitiveStepError(
                     step_ref="generate.test_snippet",
                     reason=f"Cognitive service unavailable: {exc}",
+                    record={"attempts": 0},
                 ) from exc
 
         context = {
