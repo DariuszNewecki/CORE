@@ -1,1 +1,1 @@
-core-cli==2.1.5 --hash=sha256:f1ceb7e1f386f566b617f5ed693379e787d91b1a2402ed8b61dc0c7a8b1b9894
+core-cli==2.1.6 --hash=sha256:8da32b8a5dae7b1b472c40626180be8775a98cf1cbd4fb5d4c88f34a9f214ed7
