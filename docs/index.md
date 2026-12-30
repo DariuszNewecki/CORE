@@ -81,4 +81,5 @@ small client for a running CORE: proposals, the remediation lane, onboarding. Se
 ## Understand it
 
 - [**What CORE does**](what-core-does.md) — what CORE is for, in plain language
+- [Requirements](https://github.com/DariuszNewecki/CORE/blob/main/src/mind/coherence/data/CORE-REQUIREMENTS.md) — what CORE must do, and when each point counts as done
 - [Decisions](https://github.com/DariuszNewecki/CORE/blob/main/.specs/DECISIONS.md) — every accepted decision and what enforces it

@@ -10,6 +10,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **CORE's 18 system requirements are in the repository (#1709).** `src/mind/coherence/data/CORE-REQUIREMENTS.md` replaces UR-01 to
+  UR-08. The SPECGAP check reads it, and reports "skipped" with the reason, never "ok", when the requirements or the phase
+  mapping are missing or the mapping names an unknown number. A project whose `phase_responsibility.yaml` still names UR
+  numbers gets that "skipped" until it takes the new file from the floor.
+
 - **A test that CORE writes must prove itself (#1706).** After it passes, it is run on versions of the function that were
   broken on purpose, in the sandbox copy only. It is accepted when it notices at least two thirds of the breaks; otherwise
   the next try is told which ones it missed. The prompts now ask for the failures too. The two numbers are `test_proof` in

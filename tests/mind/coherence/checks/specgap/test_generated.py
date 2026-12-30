@@ -19,14 +19,16 @@ async def test_SpecGapCheck_run():
     check.relation = "spec_gap"
 
     phase = "implementation"
-    ur_id = "UR-1"
+    ur_id = "CORE-REQ-001"
     ur_rel = ".intent/northstar.md"
     paragraph = "The system should halt on invalid input."
 
     check._load_phase_failure_modes = MagicMock(
         return_value={phase: {"ClassA": "retry"}}
     )
-    check._load_phase_responsibility = MagicMock(return_value={phase: [ur_id]})
+    check._load_responsibility_mapping = MagicMock(
+        return_value={"phases": {phase: {"operationalizes_urs": [ur_id]}}}
+    )
     check._extract_ur_paragraphs = MagicMock(return_value=[(ur_id, ur_rel, paragraph)])
     check._action_verbs_in = MagicMock(return_value={"halt"})
     check._operationally_linked = MagicMock(return_value=True)
@@ -56,12 +58,12 @@ def test_SpecGapCheck(tmp_path: Path):
     check._load_phase_failure_modes = MagicMock(
         return_value={"P1": {"contradiction": "review"}}
     )
-    check._load_phase_responsibility = MagicMock(return_value={})
+    check._load_responsibility_mapping = MagicMock(return_value={"phases": {"P1": {}}})
     check._extract_ur_paragraphs = MagicMock(
         return_value=[
             (
-                "UR-01",
-                "src/mind/coherence/data/CORE-USER-REQUIREMENTS.md",
+                "CORE-REQ-001",
+                "src/mind/coherence/data/CORE-REQUIREMENTS.md",
                 "The P1 phase must halt on error.",
             )
         ]

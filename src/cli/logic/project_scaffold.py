@@ -14,7 +14,7 @@ Creates a new repository that can host project law, and nothing more
 
 It creates no project-specific rules and makes no domain decisions. A freshly created
 project is not auditable: ``code audit`` fails closed (ADR-108 D4) until rules are
-authored or ratified, or a governance pack is explicitly adopted (ADR-119 D5, UR-08).
+authored or ratified, or a governance pack is explicitly adopted (ADR-119 D5, CORE-REQ-010).
 
 Operator surface (ADR-146 D3). Generate is a sibling of BYOR, not a BYOR path
 (ADR-119 D1), so it lives here rather than in ``byor.py``; it reuses BYOR's floor
