@@ -4,9 +4,9 @@ BlackboardShopManager - Blackboard Health Supervisory Worker.
 
 Responsibility: Detect Blackboard entries that have exceeded their
 constitutional SLA and post a finding for each stale unclaimed or
-unresolved entry. Per ADR-082, also runs the writer-as-sensor
-retention sweeps (terminal telemetry hard-DELETE + DELEGATE-class OPEN
-finding status transition) as part of the same hygiene cycle.
+unresolved entry. Per ADR-082, also deletes old terminal telemetry as part
+of the same hygiene cycle. It never closes an open finding because of its
+age (ADR-082 D3 withdrawn 2026-12-30, CORE-REQ-018).
 
 Constitutional standing:
 - Declaration:      .intent/workers/blackboard_shop_manager.yaml
@@ -23,11 +23,9 @@ SLA tiers (seconds):
 - proposal entries:   1800  (30 minutes)
 - default:            3600  (1 hour)
 
-ADR-082 retention sweeps (per cycle, bounded by sweep_batch_max):
+ADR-082 retention sweep (per cycle, bounded by sweep_batch_max):
 - Terminal telemetry: hard DELETE for subjects in
   blackboard.telemetry_subject_prefixes past telemetry_ttl_days.
-- DELEGATE OPEN findings: status open → resolved for subjects in
-  blackboard.delegate_finding_subjects past delegate_finding_ttl_days.
 
 ADR-104 orphaned-claim reaper (per cycle, bounded by sweep_batch_max):
 - Release claims held by workers no longer in the alive-set (ungraceful
@@ -48,8 +46,7 @@ ADR-091 D2 Revision B resolution classification:
 - resolution_mechanism:  self_resolve
 - Resolver path:         named delegate — BlackboardService's
                          resolve_stale_alerts_for_terminal_targets SQL
-                         sweep (and the ADR-082 DELEGATE-class OPEN
-                         finding TTL sweep above). The blackboard.entry_stale
+                         sweep. The blackboard.entry_stale
                          finding is auto-resolved when its referenced
                          target entry itself reaches a terminal status.
                          This worker does NOT run an in-Python resolve
@@ -109,11 +106,10 @@ class BlackboardShopManager(ScheduledWorker):
         Execute one Blackboard health cycle:
         1. Post heartbeat
         2. Auto-resolve stale-entry alerts whose target became terminal
-        3. ADR-082 Mechanism 1: hard-DELETE terminal telemetry past TTL
-        4. ADR-082 Mechanism 2: transition DELEGATE OPEN findings past TTL
-        5. Fetch stale entries per SLA tier
-        6. Post finding for each (deduplicated)
-        7. Post completion report
+        3. ADR-082: hard-DELETE terminal telemetry past TTL
+        4. Fetch stale entries per SLA tier
+        5. Post finding for each (deduplicated)
+        6. Post completion report
         """
         await self.post_heartbeat()
 
@@ -144,14 +140,6 @@ class BlackboardShopManager(ScheduledWorker):
                 "terminal heartbeat/report row(s) past %d days",
                 history_swept,
                 _CFG.history_ttl_days,
-            )
-
-        delegate_swept = await self._sweep_delegate_findings_ttl()
-        if delegate_swept:
-            logger.info(
-                "BlackboardShopManager: ADR-082 DELEGATE sweep — resolved %d "
-                "stale OPEN finding(s) past TTL",
-                delegate_swept,
             )
 
         # ADR-104 — release claims orphaned by ungraceful worker death. Each
@@ -237,7 +225,6 @@ class BlackboardShopManager(ScheduledWorker):
                 "ttl_sweep": {
                     "telemetry_deleted": telemetry_swept,
                     "history_deleted": history_swept,
-                    "delegate_resolved": delegate_swept,
                 },
                 "orphan_reaper": {
                     "skipped": reaped["skipped"],
@@ -254,10 +241,9 @@ class BlackboardShopManager(ScheduledWorker):
             },
         )
         logger.info(
-            "BlackboardShopManager: cycle complete — flagged=%d, telemetry_swept=%d, delegate_swept=%d",
+            "BlackboardShopManager: cycle complete — flagged=%d, telemetry_swept=%d",
             flagged,
             telemetry_swept,
-            delegate_swept,
         )
 
     # -------------------------------------------------------------------------
@@ -345,17 +331,6 @@ class BlackboardShopManager(ScheduledWorker):
             ttl_days=_CFG.history_ttl_days,
             keep_prefixes=_CFG.history_keep_prefixes,
             batch_max=_CFG.history_batch_max,
-        )
-
-    async def _sweep_delegate_findings_ttl(self) -> int:
-        """ADR-082 Mechanism 2 — open → resolved for stale DELEGATE findings."""
-        from body.services.service_registry import service_registry
-
-        svc = await service_registry.get_blackboard_service()
-        return await svc.sweep_delegate_open_findings(
-            subjects=_CFG.delegate_finding_subjects,
-            ttl_days=_CFG.delegate_finding_ttl_days,
-            batch_max=_CFG.sweep_batch_max,
         )
 
     async def _sweep_orphaned_claims(self) -> dict[str, Any]:

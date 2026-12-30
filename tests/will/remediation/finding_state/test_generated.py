@@ -154,11 +154,12 @@ async def test_claim_unmapped_findings():
             return_value=True,
         ),
     ):
-        result = await claim_unmapped_findings(
+        result, whole_queue_seen = await claim_unmapped_findings(
             mapped_rule_ids, claimed_by=claimed_by, limit=limit
         )
 
     assert result == [finding]
+    assert whole_queue_seen is True
     mock_svc.claim_unmapped_violation_findings.assert_awaited_once_with(
         mapped_rule_ids=mapped_rule_ids,
         patterns=["%audit%"],

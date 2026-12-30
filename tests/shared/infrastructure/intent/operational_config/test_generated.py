@@ -198,11 +198,6 @@ def test_BlackboardConfig():
     assert config.sla_default_seconds == 3600
     assert config.telemetry_ttl_days == 7
     assert config.telemetry_subject_prefixes == ("loop_hold.sample::",)
-    assert config.delegate_finding_ttl_days == 7
-    assert config.delegate_finding_subjects == (
-        "coherence.violation_executor.blast_bound",
-        "coherence.repo_artifacts.drift",
-    )
     assert config.sweep_batch_max == 500
     assert config.reclaim_cap_n == 3
     assert config.remediation_cap_n == 3

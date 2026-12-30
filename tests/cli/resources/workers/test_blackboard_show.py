@@ -90,3 +90,30 @@ async def test_show_does_not_swallow_bracketed_text_as_markup() -> None:
 
     assert "python::rule::[python]" in out
     assert "artifact_types: [python]" in out
+
+
+async def test_show_says_could_not_solve_with_the_tries_and_the_reason() -> None:
+    rows = [
+        (
+            uuid.uuid4(),
+            "finding",
+            "indeterminate",
+            "python::rule::src/x.py",
+            None,
+            None,
+            {
+                "delegation": {
+                    "reason": "failure_cap_delegated",
+                    "detail": "tests failed [3 of 9]",
+                    "attempted_actions": [{"action_id": "fix.format"}],
+                    "attempt_count": 3,
+                }
+            },
+        )
+    ]
+
+    out = await _render(rows, show_payload=False)
+
+    assert "Could not solve (3 tries)" in out
+    assert "Tried: fix.format" in out
+    assert "Last reason: tests failed [3 of 9]" in out

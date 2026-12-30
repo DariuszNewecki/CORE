@@ -276,6 +276,15 @@ class LaneBundle(BaseModel):
     remediation: dict[str, Any] | None = None
 
 
+# ID: 6a2f8d13-94be-4c07-a5d8-e3b01c7f6924
+class LaneCouldNotSolve(BaseModel):
+    """What CORE tried on a finding before its tries ran out, and why it fails."""
+
+    attempts: int | None = None
+    tried: list[str]
+    reason: str
+
+
 # ID: df6cb07b-19dd-4013-9b5c-dae1ca48e1aa
 class LaneFindingItem(BaseModel):
     """A single delegated finding from the Assisted Remediation Lane."""
@@ -284,6 +293,7 @@ class LaneFindingItem(BaseModel):
     subject: str
     payload: dict[str, Any]
     created_at: str | None = None
+    could_not_solve: LaneCouldNotSolve | None = None
 
 
 # ID: 4fed5e01-9d32-40d8-9a72-9838a7b1a580

@@ -48,6 +48,15 @@ Constitutional standing:
 
 LAYER: will/workers — acting worker. Runs the extracted execution ceremony
 via will.remediation.RemediationCeremony.process_file() (ADR-153).
+
+ADR-091 D2 Revision B resolution classification:
+- Subject:               coherence.violation_executor.blast_bound (busy signal)
+- resolution_mechanism:  self_resolve
+- Resolver path:         this worker, via finding_state.close_busy_signal, in
+                         a later cycle that saw the whole queue and found it
+                         fits under the cap. Never by elapsed time.
+- Not eligible for ADR-045 awaiting_reaudit: it observes the live queue;
+  there is no artifact to re-evaluate.
 """
 
 from __future__ import annotations
@@ -137,11 +146,17 @@ class ViolationExecutorWorker(Worker):
         )
 
         # Steps 1-2 (claim): Claim open findings for unmapped rules only
-        findings = await finding_state.claim_unmapped_findings(
+        findings, whole_queue_seen = await finding_state.claim_unmapped_findings(
             mapped_rule_ids, claimed_by=self._worker_uuid, limit=_CFG.claim_limit
         )
 
         if not findings:
+            if whole_queue_seen:
+                await finding_state.close_busy_signal(
+                    _BLAST_BOUND_SUBJECT,
+                    queued_files=0,
+                    cap=self._files_per_cycle_max,
+                )
             await self.post_report(
                 subject="violation_executor.run.complete",
                 payload={
@@ -210,6 +225,12 @@ class ViolationExecutorWorker(Worker):
                 len(deferred_paths),
             )
             by_file = dict(all_files[: self._files_per_cycle_max])
+        elif whole_queue_seen:
+            await finding_state.close_busy_signal(
+                _BLAST_BOUND_SUBJECT,
+                queued_files=len(all_files),
+                cap=self._files_per_cycle_max,
+            )
 
         succeeded = 0
         failed = 0
@@ -462,13 +483,15 @@ class ViolationExecutorWorker(Worker):
         cap (amend the YAML), investigate why so many files are queued, or
         accept the pacing.
 
+        One open row at most: the publisher's upsert counts a repeat on the
+        row that is already open. A later cycle closes it (close_busy_signal).
+
         Bounded sample of deferred paths included in the payload (max 20)
         so the finding fits comfortably in a CLI render and a blackboard
         JSONB row.
         """
         try:
-            await self._blackboard._post_entry(
-                entry_type="finding",
+            await self.post_finding(
                 subject=_BLAST_BOUND_SUBJECT,
                 payload={
                     "rule_id": _BLAST_BOUND_SUBJECT,
@@ -491,7 +514,7 @@ class ViolationExecutorWorker(Worker):
                     ),
                     "pair_id": "violation_executor ↔ src/",
                 },
-                status="open",
+                resolution_mechanism="self_resolve",
             )
         except Exception as exc:
             logger.warning(

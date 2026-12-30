@@ -38,6 +38,7 @@ from shared.infrastructure.intent.remediation_guidance import (
     load_remediation_guidance,
 )
 from shared.logger import getLogger
+from shared.models.could_not_solve import could_not_solve
 from will.autonomy.proposal_factory import build_assisted_lane_proposal
 from will.autonomy.proposal_mapper import ProposalMapper
 
@@ -53,6 +54,12 @@ class LaneProposeError(Exception):
     is not a live lane item, or the validation verdict does not authorize a
     proposal) rather than a server fault.
     """
+
+
+def _with_outcome(finding: dict[str, Any]) -> dict[str, Any]:
+    """Add what CORE tried and why it failed, when its tries ran out."""
+    outcome = could_not_solve(finding.get("payload") or {})
+    return finding if outcome is None else {**finding, "could_not_solve": outcome}
 
 
 # ID: 2b0af18e-484a-449f-af56-5cace4e6efee
@@ -72,7 +79,8 @@ class LaneService:
         the lane queue cannot drift from the dashboard inbox panel.
         """
         bb_service = await service_registry.get_blackboard_service()
-        return await bb_service.fetch_delegated_findings(limit=limit)
+        findings = await bb_service.fetch_delegated_findings(limit=limit)
+        return [_with_outcome(finding) for finding in findings]
 
     # ID: d6633aba-9040-466e-9879-58cd16d775d2
     async def get_delegated_finding(self, finding_id: str) -> dict[str, Any] | None:
@@ -82,7 +90,8 @@ class LaneService:
         worked (deferred/resolved) or never delegated returns None.
         """
         bb_service = await service_registry.get_blackboard_service()
-        return await bb_service.fetch_delegated_finding(finding_id)
+        finding = await bb_service.fetch_delegated_finding(finding_id)
+        return None if finding is None else _with_outcome(finding)
 
     # ID: 504fdfe1-cc1a-4da9-beee-c1161d480c84
     async def next_delegated_finding(self) -> dict[str, Any] | None:
