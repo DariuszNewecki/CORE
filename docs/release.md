@@ -76,9 +76,10 @@ Once the one-time setup is complete:
 7. Once X.Y.Z is on PyPI, raise `RELEASED_ENGINE` in `.github/workflows/core-ci.yml`
    to X.Y.Z in a pull request. The released-engine audit judges every pull request with
    that exact version, so a tag alone never changes the judge (review finding F10).
-8. Once X.Y.Z is on PyPI, the governor lists it in the MCP registry, once, from
-   their own machine, in a checkout at the tag: `mcp-publisher login github`, then
-   `mcp-publisher publish`. The registry checks that the PyPI README of X.Y.Z
+8. Once X.Y.Z is on PyPI, the governor lists it in the MCP registry, once, logged in as
+   themselves: `bash /opt/dev/CORE/scripts/publish_mcp_registry.sh`. It takes the newest PyPI
+   version and its `server.json` from the tag, asks for the GitHub login, publishes, and checks
+   the result. The registry checks that the PyPI README of X.Y.Z
    carries the `mcp-name` line, so only a release with it can be listed.
 9. Update the public texts that live outside this repository, each by a pull request there:
    run `examples/starter-intent/sync-to-demo.sh <clone of core-audit-demo>`, and read the
