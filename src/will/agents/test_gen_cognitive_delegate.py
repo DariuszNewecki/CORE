@@ -24,6 +24,7 @@ from shared.logger import getLogger
 from shared.protocols.cognitive_flow_delegate import CognitiveStepError
 from shared.utils.test_gen_utils import (
     derive_module_path,
+    extract_action_id,
     extract_constructor_signature,
     extract_referenced_module_constants,
     extract_symbol_code,
@@ -47,6 +48,22 @@ logger = getLogger(__name__)
 
 _INITIAL_PROMPT = "context_aware_test_gen"
 _REPAIR_PROMPT = "context_aware_test_gen_repair"
+
+# Goes into the prompts' "used_code" input, for a protected action only. Not a
+# new input: a prompt that asks for one the running code does not send fails.
+_CALL_OF_A_PROTECTED_ACTION = """
+
+How a test calls `{symbol_name}`:
+It is a protected action (`@atomic_action`). Called directly it raises
+GovernanceBypassError before its own code runs. Make EVERY call of it in the
+test inside this authorization, also a call that is expected to fail:
+
+from shared.governance_token import authorize_execution
+
+with authorize_execution({action_id}):
+    ...  # call {symbol_name} here
+
+Do not patch the check away and do not go around it with `__wrapped__`."""
 
 
 # ID: 901c0aa6-64b0-47cf-9105-a88675708717
@@ -140,6 +157,11 @@ class TestGenCognitiveDelegate:
             )
 
         used_code = self._used_code(source_path, symbol_name, symbol_code)
+        action_id = extract_action_id(source_path, symbol_name)
+        if action_id:
+            used_code += _CALL_OF_A_PROTECTED_ACTION.format(
+                symbol_name=symbol_name, action_id=action_id
+            )
 
         module_path = derive_module_path(source_file)
 
