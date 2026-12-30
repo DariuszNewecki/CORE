@@ -29,14 +29,22 @@ class CognitiveStepError(Exception):
     ``details`` carries the evidence behind ``reason`` (e.g. the acceptance
     violations of the last generation attempt) so it reaches the recorded
     step result instead of being dropped at the delegate boundary.
+
+    ``record`` holds further keys for the recorded step result, such as what
+    came of each try.
     """
 
     def __init__(
-        self, step_ref: str, reason: str, details: list[str] | None = None
+        self,
+        step_ref: str,
+        reason: str,
+        details: list[str] | None = None,
+        record: dict[str, Any] | None = None,
     ) -> None:
         self.step_ref = step_ref
         self.reason = reason
         self.details: list[str] = list(details or [])
+        self.record: dict[str, Any] = dict(record or {})
         super().__init__(f"Cognitive step {step_ref!r} failed: {reason}")
 
 

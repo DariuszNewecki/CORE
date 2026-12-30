@@ -178,7 +178,6 @@ class TestGenCognitiveDelegate:
         from body.atomic.executor import ActionExecutor
 
         executor = ActionExecutor(self._core_context)
-        proof: dict[str, Any] = {}
         acceptance = CompositeAcceptanceCondition(
             [
                 IntentGuardAcceptanceCondition(
@@ -196,7 +195,6 @@ class TestGenCognitiveDelegate:
                     symbol_name=symbol_name,
                     target_path=target_path,
                     base_content=base_content,
-                    on_result=proof.update,
                 ),
             ]
         )
@@ -213,9 +211,7 @@ class TestGenCognitiveDelegate:
                 task_type="test_generation",
             )
         except GenerationFailedError as exc:
-            self._log_outcome(
-                "not accepted", source_file, symbol_name, used_code, proof
-            )
+            self._log_outcome("not accepted", source_file, symbol_name, used_code)
             logger.error(
                 "TestGenCognitiveDelegate: generation failed for %s::%s — %s "
                 "(%d attempt(s), %d violations)",
@@ -229,18 +225,32 @@ class TestGenCognitiveDelegate:
                 step_ref="generate.test_snippet",
                 reason=exc.reason,
                 details=exc.violations,
+                record=self._record(used_code),
             ) from exc
 
-        self._log_outcome("accepted", source_file, symbol_name, used_code, proof)
+        self._log_outcome("accepted", source_file, symbol_name, used_code)
         # The flow passes on only what it declares; the others stay in the
         # proposal's record, where the effect of used_code can be counted (#1698)
         # and how well each test proved itself (#1706).
         return {
             "generated_code": generated_code,
-            "attempts": self._agent.attempts,
-            "used_code_chars": len(used_code),
-            **proof,
+            **self._record(used_code),
+            **self._proof(),
         }
+
+    def _record(self, used_code: str) -> dict[str, Any]:
+        """What the proposal keeps of the tries, accepted in the end or not."""
+        return {
+            "attempts": self._agent.attempts,
+            "tries": self._agent.tries,
+            "used_code_chars": len(used_code),
+        }
+
+    def _proof(self) -> dict[str, Any]:
+        """The numbers of the break check on the last try, if it got there."""
+        last = self._agent.tries[-1] if self._agent.tries else {}
+        keys = ("proof", "breaks_tried", "breaks_noticed", "breaks_not_judged")
+        return {key: last[key] for key in keys if key in last}
 
     def _used_code(self, source_path: Path, symbol_name: str, code: str) -> str:
         """The imports *code* uses and what they offer, as text for the prompt.
@@ -270,8 +280,8 @@ class TestGenCognitiveDelegate:
         source_file: str,
         symbol_name: str,
         used_code: str,
-        proof: dict[str, Any],
     ) -> None:
+        proof = self._proof()
         logger.info(
             "TestGenCognitiveDelegate: %s::%s %s after %d attempt(s), "
             "%d characters on what it uses, proof: %s (%s of %s breaks noticed)",

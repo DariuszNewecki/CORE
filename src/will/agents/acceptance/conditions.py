@@ -22,7 +22,6 @@ base_content).
 from __future__ import annotations
 
 import ast
-from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
@@ -36,6 +35,11 @@ logger = getLogger(__name__)
 # Upper bound on the pytest output carried into a rejection. The tail is kept:
 # pytest writes the failure report and short-summary info last.
 _PYTEST_DETAIL_MAX_CHARS = 4000
+
+# The names of the checks in the record of a try.
+CHECK_LAW = "law"
+CHECK_TEST_RUN = "test run"
+CHECK_BREAKS = "break check"
 
 
 def _pytest_failure_detail(data: object) -> str:
@@ -82,6 +86,12 @@ class AcceptanceResult:
     retryable: bool = True
     """False: another attempt cannot help (the check itself broke down, or the
     cause is outside the code under repair). Ends the loop at once (#1684)."""
+
+    check: str = ""
+    """The check that refused, one of the CHECK_* names."""
+
+    numbers: dict[str, Any] = field(default_factory=dict)
+    """What the check counted, e.g. the breaks made and noticed (#1706)."""
 
 
 @runtime_checkable
@@ -134,6 +144,7 @@ class IntentGuardAcceptanceCondition:
                 accepted=False,
                 violation_summary=f"IntentGuard raised: {exc}",
                 violations=[str(exc)],
+                check=CHECK_LAW,
             )
 
         if validation.is_valid:
@@ -147,6 +158,7 @@ class IntentGuardAcceptanceCondition:
             accepted=False,
             violation_summary="\n".join(violations),
             violations=violations,
+            check=CHECK_LAW,
         )
 
 
@@ -194,6 +206,7 @@ class PytestAcceptanceCondition:
             return AcceptanceResult(
                 accepted=False,
                 violation_summary="PytestAcceptanceCondition: executor not wired",
+                check=CHECK_TEST_RUN,
             )
 
         full_content = _candidate_file(self._base_content, code)
@@ -214,6 +227,7 @@ class PytestAcceptanceCondition:
                 accepted=False,
                 violation_summary=f"test.candidate_validate raised: {exc}",
                 violations=[str(exc)],
+                check=CHECK_TEST_RUN,
             )
 
         if result.ok:
@@ -232,6 +246,7 @@ class PytestAcceptanceCondition:
             accepted=False,
             violation_summary=summary,
             violations=[summary],
+            check=CHECK_TEST_RUN,
         )
 
 
@@ -247,7 +262,7 @@ class BreakProofAcceptanceCondition:
     PytestAcceptanceCondition: a test that fails on the real code would seem to
     notice everything.
 
-    ``on_result`` gets the numbers of every candidate that was tried.
+    The result carries the numbers, accepted or refused.
     """
 
     def __init__(
@@ -257,14 +272,12 @@ class BreakProofAcceptanceCondition:
         symbol_name: str,
         target_path: str,
         base_content: str,
-        on_result: Callable[[dict[str, Any]], None],
     ) -> None:
         self._executor = executor
         self._source_file = source_file
         self._symbol_name = symbol_name
         self._target_path = target_path
         self._base_content = base_content
-        self._on_result = on_result
 
     # ID: 8351aa4f-a701-481b-8986-9a8d4c3ca562
     async def evaluate(self, code: str) -> AcceptanceResult:
@@ -274,6 +287,7 @@ class BreakProofAcceptanceCondition:
             return AcceptanceResult(
                 accepted=False,
                 violation_summary="BreakProofAcceptanceCondition: executor not wired",
+                check=CHECK_BREAKS,
             )
         try:
             result = await self._executor.execute(
@@ -291,17 +305,22 @@ class BreakProofAcceptanceCondition:
                 accepted=False,
                 violation_summary=f"test.candidate_validate raised: {exc}",
                 violations=[str(exc)],
+                check=CHECK_BREAKS,
             )
         data = result.data if isinstance(result.data, dict) else {}
-        self._on_result(dict(data.get("proof") or {}))
+        numbers = dict(data.get("proof") or {})
         if result.ok:
-            return AcceptanceResult(accepted=True, violation_summary="")
+            return AcceptanceResult(
+                accepted=True, violation_summary="", numbers=numbers
+            )
         summary = str(data.get("error") or "the test could not be proven")
         return AcceptanceResult(
             accepted=False,
             violation_summary=summary,
             violations=[summary],
             retryable=bool(data.get("retryable", True)),
+            check=CHECK_BREAKS,
+            numbers=numbers,
         )
 
 
@@ -319,8 +338,10 @@ class CompositeAcceptanceCondition:
 
     # ID: b8314c80-7b68-4e58-9161-b2dfaa784ba8
     async def evaluate(self, code: str) -> AcceptanceResult:
+        numbers: dict[str, Any] = {}
         for condition in self._conditions:
             result = await condition.evaluate(code)
             if not result.accepted:
                 return result
-        return AcceptanceResult(accepted=True, violation_summary="")
+            numbers.update(result.numbers)
+        return AcceptanceResult(accepted=True, violation_summary="", numbers=numbers)

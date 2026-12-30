@@ -380,7 +380,11 @@ class FlowExecutor:
                 step.ref_id,
                 exc.reason,
             )
-            data: dict[str, Any] = {"error": exc.reason, "step_ref": exc.step_ref}
+            data: dict[str, Any] = {
+                **exc.record,
+                "error": exc.reason,
+                "step_ref": exc.step_ref,
+            }
             if exc.details:
                 data["details"] = exc.details
             return StepResult(
