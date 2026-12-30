@@ -1,52 +1,61 @@
 phases:
   interpret:
     operationalizes_urs:
-      - UR-01  # Universal Input Acceptance -- CORE accepts arbitrary user input here
-      - UR-02  # Comprehension Before Action -- interpret-phase IS the comprehension step
-      - UR-03  # Gap and Contradiction Reporting -- gaps/contradictions in user intent
+      - CORE-REQ-005  # Understand an order before it starts, and ask or stop when it can't
     responsible_for:
       - "User input acceptance and canonical task structure derivation from stated intent"
       - "Comprehension of intent before any downstream action"
-      - "Surfacing gaps, ambiguity, and contradiction in user intent (UR-03 S5: contradiction is fatal)"
+      - "Surfacing gaps, ambiguity, and contradiction in user intent (CORE-REQ-005: a contradictory order is refused)"
     cross_cutting: false
 
   parse:
     operationalizes_urs:
-      - UR-04  # Constitution Before Code -- intent is parsed against the constitution
+      - CORE-REQ-012  # Have one controlled route for changes, with no way around it
     responsible_for:
       - "Plan-action derivation from comprehended intent under constitutional constraint"
-      - "Refusal when input has no .intent/ (UR-04: constitution is precondition for implementation)"
+      - "Refusal when input has no .intent/ (CORE-REQ-012: no way around the controlled route, also without rules)"
     cross_cutting: false
 
   load:
     operationalizes_urs: []
     responsible_for:
       - "Operational context retrieval (read-only from storage)"
-    cross_cutting: true   # No specific UR; load is mechanism, not constitutional concern. Excluded from SPECGAP.
+    cross_cutting: true   # No specific requirement; load is mechanism, not constitutional concern. Excluded from SPECGAP.
 
   runtime:
     operationalizes_urs: []
     responsible_for:
       - "Deterministic rule-based decisions and generate/repair under constitutional control"
-    cross_cutting: true   # No specific UR; runtime is mechanism. Excluded from SPECGAP for v1.
+    cross_cutting: true   # No specific requirement; runtime is mechanism. Excluded from SPECGAP for v1.
 
   audit:
     operationalizes_urs:
-      - UR-06  # Continuous Constitutional Governance -- audit IS the continuous enforcement
-      - UR-07  # Defensibility is Non-Negotiable -- audit produces the defensibility trail
+      - CORE-REQ-002  # Be able to explain every change it made
+      - CORE-REQ-003  # Have rules that really work, and never say "fine" when it could not check
+      - CORE-REQ-018  # Keep looking for violations, and see each one through to the end
     responsible_for:
       - "Quality assessment under continuous constitutional governance"
-      - "Production of the defensibility trail (UR-07: every output traceable)"
+      - "Production of the defensibility trail (CORE-REQ-002: every change can be explained)"
     cross_cutting: false
 
   execution:
     operationalizes_urs:
-      - UR-05  # Output is Working Software -- execution produces the output
+      - CORE-REQ-006  # Call an order finished only when the governor got what they asked for
     responsible_for:
       - "Mutations under constitutional control; production of working software"
       - "Refusal of execution that would violate the constitution"
     cross_cutting: false
 
 cross_cutting_urs:
-  - UR-08  # Judgement Belongs to the Human -- applies to every phase
-
+  - CORE-REQ-001  # Let nothing go live without the governor's yes
+  - CORE-REQ-004  # Show the governor at a glance whether CORE needs them
+  - CORE-REQ-007  # Be able to undo a finished change and keep the record
+  - CORE-REQ-008  # Be usable by a stranger without help
+  - CORE-REQ-009  # Hold every AI to the rules that apply to its work
+  - CORE-REQ-010  # Work by itself on what is allowed, within set limits
+  - CORE-REQ-011  # Stay small: anything beyond checking code plugs in
+  - CORE-REQ-013  # Give a change only as much freedom as its risk allows
+  - CORE-REQ-014  # Stop when it keeps failing
+  - CORE-REQ-015  # Keep its records through an upgrade or a crash
+  - CORE-REQ-016  # Publish only what passed the checks
+  - CORE-REQ-017  # Say openly what it protects and what it leaves to the user
