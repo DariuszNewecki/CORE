@@ -134,3 +134,37 @@ async def test_returns_zero_on_db_error() -> None:
     registry.session.side_effect = RuntimeError("db down")
     with patch("body.services.service_registry.service_registry", registry):
         assert await _query_symbol_failure_lineage("src/foo/bar.py", "sym") == (0, None)
+
+
+def _run(error: str, **data: object) -> dict:
+    step = {"ok": False, "data": {"error": error, **data}}
+    step["data"]["step_ref"] = "generate.test_snippet"
+    return {"flow.build_test_for_symbol:0": {"ok": False, "data": {"steps": [step]}}}
+
+
+async def test_a_failure_before_the_ai_was_asked_is_no_attempt() -> None:
+    """#1720: 24 symbols lost their three tries to a prompt that did not fit."""
+    from will.workers.test_remediator._operations import _query_symbol_failure_lineage
+
+    reason = "Actions failed: flow.build_test_for_symbol:0"
+    # As recorded on 2026-12-30, before the number of tries was kept.
+    old = (
+        "llm_invocation_failed: PromptModel 'context_aware_test_gen': "
+        "missing required inputs: ['used_code']"
+    )
+    rows = [
+        ("failed", reason, _run(old)),
+        ("failed", reason, _run("prompt_does_not_fit: x", attempts=0)),
+        ("failed", reason, _run("acceptance_rejected", attempts=5)),
+        ("failed", reason, _run("acceptance_rejected")),
+        ("failed", reason, None),
+    ]
+    registry, _ = _registry(rows)
+    with patch("body.services.service_registry.service_registry", registry):
+        count, last = await _query_symbol_failure_lineage("src/foo/bar.py", "sym")
+    assert count == 3
+    assert last is not None and "acceptance_rejected" in last
+
+    registry, _ = _registry(rows[:2])
+    with patch("body.services.service_registry.service_registry", registry):
+        assert await _query_symbol_failure_lineage("src/foo/bar.py", "sym") == (0, None)

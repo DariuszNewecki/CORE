@@ -98,11 +98,15 @@ async def test_what_counts_as_the_governors_work(queue, pending, expected) -> No
 
 
 @pytest.mark.parametrize(
-    ("no_model", "over_cap", "findings"),
-    [(None, "cap", 1), ("no model is configured", None, 0)],
+    ("no_model", "over_cap", "not_askable", "findings"),
+    [
+        (None, "cap", None, 1),
+        ("no model is configured", None, None, 0),
+        (None, None, "the prompt wants more", 0),
+    ],
 )
 async def test_tests_that_cannot_run_do_not_block_other_work(
-    no_model: str | None, over_cap: str | None, findings: int
+    no_model: str | None, over_cap: str | None, not_askable: str | None, findings: int
 ) -> None:
     """#1633, ADR-172: they wait; only the cap is something to tell a person."""
     worker = _make_worker_instance()
@@ -126,6 +130,11 @@ async def test_tests_that_cannot_run_do_not_block_other_work(
             module,
             "refuse_when_daily_spend_cap_reached",
             refusal("daily_spend_cap", over_cap),
+        ),
+        patch.object(
+            module,
+            "refuse_when_ai_cannot_be_asked",
+            refusal("test_generation_prompt", not_askable),
         ),
     ):
         loaded = await worker._load_approved_proposals()

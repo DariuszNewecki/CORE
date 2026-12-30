@@ -329,7 +329,7 @@ async def tests_symbols(
         load_test_coverage_config,
     )
     from shared.utils.public_symbols import has_public_testable_symbols
-    from will.workers.test_remediator._operations import failure_detail
+    from will.workers.test_remediator._operations import ai_was_asked, failure_detail
 
     if status is not None and status not in STATUSES:
         raise typer.BadParameter(f"--status must be one of: {', '.join(STATUSES)}")
@@ -388,6 +388,8 @@ async def tests_symbols(
 
     attempts: dict[tuple[str, str], AttemptStats] = {}
     for source_file, symbol, row_status, reason, results in attempt_rows:
+        if row_status == "failed" and not ai_was_asked(results):
+            continue  # no attempt: the remediator does not count it either
         stats = attempts.setdefault((source_file, symbol), AttemptStats())
         if row_status == "completed":
             stats.completed += 1

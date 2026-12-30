@@ -59,7 +59,11 @@ from will.autonomy.proposal_consumer_revival import (
     revive_and_report,
 )
 from will.autonomy.proposal_consumer_upkeep import deliver_tests, sync_upstream
-from will.autonomy.test_generation_model import refuse_when_no_model
+from will.autonomy.test_generation_model import (
+    PROMPT_INSTRUMENT,
+    refuse_when_ai_cannot_be_asked,
+    refuse_when_no_model,
+)
 
 
 logger = getLogger(__name__)
@@ -396,7 +400,8 @@ class ProposalConsumerWorker(Worker):
         Returns minimal dicts: proposal_id, goal, by_governor.
 
         Test-generation proposals that cannot run now are left out: the daily
-        money cap is reached (ADR-172), or no model is configured (#1633).
+        money cap is reached (ADR-172), no model is configured (#1633), or the
+        AI cannot be asked (#1720).
         They stay approved, and as the oldest they would otherwise keep all
         other automatic work from running.
         """
@@ -415,6 +420,9 @@ class ProposalConsumerWorker(Worker):
                         await refuse_when_daily_spend_cap_reached(
                             session, tests[0].actions
                         )
+                        await refuse_when_ai_cannot_be_asked(
+                            self._ctx, tests[0].actions
+                        )
                     except GovernanceInstrumentError as exc:
                         paused = exc
                         proposals = await repo.execution_queue(
@@ -425,6 +433,8 @@ class ProposalConsumerWorker(Worker):
                 "ProposalConsumerWorker: failed to load approved proposals: %s", e
             )
             return []
+        if paused and paused.instrument == PROMPT_INSTRUMENT:
+            logger.warning("ProposalConsumerWorker: tests wait: %s", paused)
         if paused and paused.instrument == SPEND_CAP_INSTRUMENT:
             await _post_spend_cap_reached(self, paused.reason)
         return [

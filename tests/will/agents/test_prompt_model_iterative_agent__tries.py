@@ -55,3 +55,21 @@ async def test_the_check_breaks_down() -> None:
         "no result",
         "the check broke down: disk",
     )
+
+
+async def test_a_prompt_that_does_not_fit_is_no_try() -> None:
+    agent = mod.PromptModelIterativeAgent()
+    client = AsyncMock()
+    with pytest.raises(mod.GenerationFailedError, match="missing required") as caught:
+        await agent.generate(
+            prompt_name="context_aware_test_gen",
+            repair_prompt_name="context_aware_test_gen_repair",
+            context={"file_path": "x"},
+            target_path="tests/x.py",
+            acceptance=AsyncMock(),
+            cognitive_service=AsyncMock(
+                aget_client_for_role=AsyncMock(return_value=client)
+            ),
+        )
+    assert (caught.value.attempts, agent.attempts, agent.tries) == (0, 0, [])
+    client.make_request_with_system_async.assert_not_awaited()

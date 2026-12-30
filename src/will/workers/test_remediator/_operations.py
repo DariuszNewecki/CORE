@@ -424,6 +424,10 @@ async def _query_symbol_failure_lineage(
     failures counted before, and such a symbol was re-minted without bound
     (one symbol 59 times, 173 extra runs over 31 symbols).
 
+    A failure before the AI was asked is no attempt (#1720). It cannot repeat
+    without end: the executor holds a proposal back while the AI cannot be
+    asked (will.autonomy.test_generation_model).
+
     Lineage-based, not time-windowed (ADR-104 D9 as amended 2026-10-03:
     elapsed time is not a materially changed condition). The lineage starts
     after the governor last resolved a delegated test finding for this file
@@ -480,7 +484,11 @@ async def _query_symbol_failure_lineage(
                     "source_file": source_file,
                 },
             )
-            rows = result.fetchall()
+            rows = [
+                row
+                for row in result.fetchall()
+                if row[0] == "completed" or ai_was_asked(row[2])
+            ]
     except Exception as e:
         logger.warning(
             "TestRemediatorWorker: could not query symbol failures "
@@ -502,6 +510,26 @@ _UNCREDITED_LANDING = (
     "a generated test landed, but the gap check still finds the symbol "
     "untested (the test's name is not credited to it)"
 )
+
+
+# Failures recorded before the number of tries was (#1719).
+_NOT_ASKED_ERRORS = ("missing required inputs", "prompt_or_client_init_failed")
+
+
+# ID: ce20c5cb-10d3-462e-a758-009bc86cb24c
+def ai_was_asked(execution_results: Any) -> bool:
+    """False when a failed build_test_for_symbol run ended before the AI was
+    asked. A record that does not say counts as asked."""
+    for action in (execution_results or {}).values():
+        data = action.get("data") if isinstance(action, dict) else None
+        for step in (data or {}).get("steps") or []:
+            found = step.get("data") or {}
+            if found.get("step_ref") != "generate.test_snippet":
+                continue
+            if "attempts" in found:
+                return bool(found["attempts"])
+            return not any(e in str(found.get("error")) for e in _NOT_ASKED_ERRORS)
+    return True
 
 
 # ID: 544e51b0-d2f8-441b-8fe5-fe36b8e15fad
