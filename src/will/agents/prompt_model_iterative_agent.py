@@ -78,13 +78,36 @@ class PromptModelIterativeAgent:
     module path derivation) is the caller's responsibility. This agent only
     drives the generate → validate → repair loop.
 
-    ``attempts`` and ``refusals`` describe the latest ``generate`` call: how often
-    the model was asked, and what it was told after each refused attempt.
+    ``attempts``, ``tries`` and ``refusals`` describe the latest ``generate`` call:
+    how often the model was asked, what came of each try, and what it was told
+    after each refused one.
     """
 
     def __init__(self) -> None:
         self.attempts = 0
-        self.refusals: list[str] = []
+        self.tries: list[dict[str, Any]] = []
+
+    @property
+    # ID: dd08e8ba-f457-4d4d-8bc5-2e17a1f25e24
+    def refusals(self) -> list[str]:
+        """The reason of each refused try, in order."""
+        return [t["reason"] for t in self.tries if t["result"] == "refused"]
+
+    def _note(
+        self,
+        result: str,
+        check: str = "",
+        reason: str = "",
+        numbers: dict[str, Any] | None = None,
+    ) -> None:
+        """Keep what came of the current try: "accepted", "refused" by *check*,
+        or "no result" when the AI or a check broke down."""
+        entry: dict[str, Any] = {"try": self.attempts, "result": result}
+        if check:
+            entry["check"] = check
+        if reason:
+            entry["reason"] = reason
+        self.tries.append({**entry, **(numbers or {})})
 
     # ID: 5658a1c0-597f-47f0-a43e-6af718c497d1
     async def generate(
@@ -136,7 +159,7 @@ class PromptModelIterativeAgent:
                                    that another attempt cannot help.
         """
         self.attempts = 0
-        self.refusals = []
+        self.tries = []
         start = time.time()
         budget = load_generation_budget().for_task_type(task_type)
         max_iterations = budget.max_iterations
@@ -211,6 +234,9 @@ class PromptModelIterativeAgent:
                     max_iterations,
                     time.time() - start,
                 )
+                self._note(
+                    "no result", "AI call", f"no answer within {wall_clock_cap}s"
+                )
                 raise GenerationFailedError(
                     step_ref=step_ref,
                     attempts=attempt + 1,
@@ -228,6 +254,7 @@ class PromptModelIterativeAgent:
                         attempt + 1,
                         exc,
                     )
+                    self._note("no result", "AI call", str(exc))
                     raise GenerationFailedError(
                         step_ref=step_ref,
                         attempts=attempt + 1,
@@ -253,7 +280,7 @@ class PromptModelIterativeAgent:
                 last_violation_summary = unusable
                 last_violations = [unusable_id if reply_parser is None else unusable]
                 previous_code = raw_response[:500]
-                self.refusals.append(unusable)
+                self._note("refused", "reply", unusable)
                 if attempt < max_iterations - 1:
                     logger.warning(
                         "PromptModelIterativeAgent[%s]: unusable reply on attempt "
@@ -283,6 +310,7 @@ class PromptModelIterativeAgent:
                     exc,
                     exc_info=True,
                 )
+                self._note("no result", "acceptance", f"the check broke down: {exc}")
                 raise GenerationFailedError(
                     step_ref=step_ref,
                     attempts=attempt + 1,
@@ -290,7 +318,10 @@ class PromptModelIterativeAgent:
                     reason=f"acceptance_evaluate_raised: {exc}",
                 ) from exc
 
+            # A condition of another kind may give neither of the two.
+            numbers = getattr(acceptance_result, "numbers", None)
             if acceptance_result.accepted:
+                self._note("accepted", numbers=numbers)
                 if attempt > 0:
                     logger.info(
                         "PromptModelIterativeAgent[%s]: accepted on attempt %d/%d",
@@ -306,7 +337,12 @@ class PromptModelIterativeAgent:
                 acceptance_result.violation_summary
             ]
             previous_code = generated_code
-            self.refusals.append(last_violation_summary)
+            self._note(
+                "refused",
+                getattr(acceptance_result, "check", "") or "acceptance",
+                last_violation_summary,
+                numbers,
+            )
 
             # A condition that says nothing about it means yes.
             if not getattr(acceptance_result, "retryable", True):

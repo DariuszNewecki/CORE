@@ -7,12 +7,15 @@ the action and the sandbox runs are the real ones.
 from __future__ import annotations
 
 import hashlib
+import json
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
 
+from body.flows.executor import FlowExecutor
+from body.flows.registry import FlowStep
 from body.infrastructure.bootstrap import build_context_service
 from body.infrastructure.storage.file_handler import FileHandler
 from body.sandbox import repo_tests
@@ -100,7 +103,7 @@ def repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, recorded: AsyncMock) -
     return tmp_path
 
 
-async def _write(root: Path, client: _Client, symbol: str) -> dict[str, Any]:
+def _context(root: Path, client: _Client) -> CoreContext:
     context = CoreContext(
         registry=ServiceRegistry(repo_path=root),
         git_service=GitService(root),
@@ -110,7 +113,12 @@ async def _write(root: Path, client: _Client, symbol: str) -> dict[str, Any]:
         context_service_factory=build_context_service,
     )
     context.cognitive_service = client
-    return await mod.TestGenCognitiveDelegate(context).execute_cognitive_step(
+    return context
+
+
+async def _write(root: Path, client: _Client, symbol: str) -> dict[str, Any]:
+    delegate = mod.TestGenCognitiveDelegate(_context(root, client))
+    return await delegate.execute_cognitive_step(
         "generate.test_snippet",
         {"source_file": "src/provenmod/calc.py", "symbol_name": symbol},
     )
@@ -144,6 +152,19 @@ async def test_only_the_good_case_is_refused_the_failures_too_are_accepted(
     assert result["breaks_tried"] == 6
     assert result["breaks_noticed"] >= 4
     assert result["used_code_chars"] > 0
+    first, second = result["tries"]
+    assert (first["try"], first["result"], first["check"]) == (
+        1,
+        "refused",
+        "break check",
+    )
+    assert first["breaks_tried"] == 6
+    assert first["breaks_noticed"] < 4
+    assert (
+        '- line 4: `raise ValueError("whole is zero")` was removed' in first["reason"]
+    )
+    assert (second["try"], second["result"]) == (2, "accepted")
+    assert second["breaks_noticed"] == result["breaks_noticed"]
 
     assert _files(repo) == before
     # The two runs on the real code are test records, those on broken code not.
@@ -172,6 +193,36 @@ async def test_no_sandbox_ends_the_loop_at_once(
     with pytest.raises(CognitiveStepError, match="acceptance_stopped"):
         await _write(repo, client, "ratio")
     assert len(client.prompts) == 1
+
+
+async def test_a_refused_symbol_keeps_every_try_with_its_check_and_reason(
+    repo: Path,
+) -> None:
+    """Three kinds of failure, then the break check until the tries run out."""
+    wrong = _GOOD_CASE_ONLY.replace("== 0.5", "== 7")
+    client = _Client("no code here ```python", wrong, _GOOD_CASE_ONLY)
+    params = {"source_file": "src/provenmod/calc.py", "symbol_name": "ratio"}
+    step = await FlowExecutor(
+        _context(repo, client),
+        cognitive_delegate=mod.TestGenCognitiveDelegate(_context(repo, client)),
+    )._execute_cognitive_step(
+        FlowStep(ref_id="generate.test_snippet", kind="cognitive"), params, 0.0
+    )
+
+    assert not step.ok
+    tries = json.loads(json.dumps(step.data))["tries"]
+    assert step.data["attempts"] == len(client.prompts) == len(tries)
+    assert [t["try"] for t in tries] == list(range(1, len(tries) + 1))
+    assert {t["result"] for t in tries} == {"refused"}
+    checks = [t["check"] for t in tries]
+    assert checks[:2] == ["reply", "test run"]
+    assert set(checks[2:]) == {"break check"}
+    assert "assert 0.5 == 7" in tries[1]["reason"]
+    assert "breaks_tried" not in tries[1]
+    for refused in tries[2:]:
+        assert refused["breaks_tried"] == 6
+        assert refused["breaks_noticed"] < 4
+        assert "it noticed only" in refused["reason"]
 
 
 async def test_no_prompt_asks_for_the_good_case_only() -> None:

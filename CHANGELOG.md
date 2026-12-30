@@ -10,6 +10,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **CORE records every try of a generated test (#1719).** `tries` in the proposal's record gives each try's number, result, the
+  check that refused it, the reason, and the breaks made and noticed. A symbol that is refused in the end keeps them too.
+
 - **CORE no longer closes an open finding because time passed (#1712).** The busy signal of the violation executor
   closes when a later cycle sees the whole queue and it fits; the crawler's safety stop closes when a later crawl completes
   without tripping its guard, or when the governor resolves it. The keys `delegate_finding_ttl_days` and
