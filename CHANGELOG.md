@@ -16,7 +16,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   `delegate_finding_subjects` in `operational_config.yaml` are gone; a file that still has them loads as before.
 
 - **"Could not solve" is visible.** When CORE's tries on a finding ran out, `core-admin workers show` and the `/v1/lane`
-  API say so, with what was tried and the last reason.
+  API say so, with what was tried and the last reason. The installer brings core-cli 2.1.6, which shows it in
+  `core lane next`.
 
 - **CORE's 18 system requirements are in the repository (#1709).** `src/mind/coherence/data/CORE-REQUIREMENTS.md` replaces UR-01 to
   UR-08. The SPECGAP check reads it, and reports "skipped" with the reason, never "ok", when the requirements or the phase
