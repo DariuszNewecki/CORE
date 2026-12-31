@@ -317,3 +317,21 @@ def test_extract_ignores_non_project_paths() -> None:
     content = "See `.specs/papers/CORE-BYOR.md` for the framework contract."
     result = _extract_project_path_refs(content, project_paths)
     assert result == []
+
+
+# ID: 11121314-1516-4920-2122-131415161718
+def test_extract_backticked_path_followed_by_colon() -> None:
+    """A backticked project path followed by a colon is still recognised."""
+    project_paths = {".specs/decisions/ADR-200-core-api.md"}
+    content = "See `.specs/decisions/ADR-200-core-api.md`: this is the reference."
+    result = _extract_project_path_refs(content, project_paths)
+    assert result == [".specs/decisions/ADR-200-core-api.md"]
+
+
+# ID: 12131415-1617-4a21-2223-141516171819
+def test_extract_bare_path_followed_by_colon() -> None:
+    """A bare project path (no backticks) followed by a colon is recognised."""
+    project_paths = {".intent/workers/my_worker.yaml"}
+    content = "Worker config: .intent/workers/my_worker.yaml: loaded at startup."
+    result = _extract_project_path_refs(content, project_paths)
+    assert result == [".intent/workers/my_worker.yaml"]

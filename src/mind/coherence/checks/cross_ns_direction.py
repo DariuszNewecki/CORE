@@ -123,11 +123,12 @@ def _extract_project_path_refs(content: str, project_paths: set[str]) -> list[st
     """Return sorted unique project-classified paths referenced in *content*.
 
     Strips trailing punctuation characters that may follow an embedded path
-    in markdown prose (periods, commas, parentheses, quotes).
+    in markdown prose (periods, commas, semicolons, colons, parentheses,
+    quotes).
     """
     found: set[str] = set()
     for match in _PATH_REF.finditer(content):
-        raw = match.group().rstrip(".,;)'\"` ")
+        raw = match.group().rstrip(".,;:)'\"` ")
         if raw in project_paths:
             found.add(raw)
     return sorted(found)
