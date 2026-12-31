@@ -147,3 +147,40 @@ def test_passed_what_was_asked():
     assert passed_what_was_asked({"status": None}) is False
     assert passed_what_was_asked({"status": 1}) is False
     assert passed_what_was_asked({"status": True}) is False
+
+
+from body.atomic.validation_details import could_not_run
+
+
+# ID: c63509ef-7468-44e9-8169-57531927945d
+def test_could_not_run() -> None:
+    # Judged exit codes with a non-timeout status: the change was actually judged.
+    assert could_not_run({"status": "ok", "exit_code": 1}) is False
+    assert could_not_run({"status": "ok", "exit_code": 2}) is False
+    assert could_not_run({"status": "failed", "exit_code": 1}) is False
+    assert could_not_run({"status": "failed", "exit_code": 2}) is False
+
+    # Timeout: the sandbox did not start it / it timed out -> could not run.
+    assert could_not_run({"status": "timeout", "exit_code": 1}) is True
+    assert could_not_run({"status": "timeout", "exit_code": 2}) is True
+    assert could_not_run({"status": "timeout", "exit_code": 0}) is True
+    assert could_not_run({"status": "timeout"}) is True
+
+    # Exit codes outside the judged set (pytest itself broke, sandbox error, etc.).
+    assert could_not_run({"status": "ok", "exit_code": 0}) is True
+    assert could_not_run({"status": "ok", "exit_code": 3}) is True
+    assert could_not_run({"status": "ok", "exit_code": 4}) is True
+    assert could_not_run({"status": "ok", "exit_code": 5}) is True
+    assert could_not_run({"status": "ok", "exit_code": None}) is True
+    assert could_not_run({"status": "ok"}) is True
+
+    # Missing status but a judged exit code -> not a could-not-run case.
+    assert could_not_run({"exit_code": 1}) is False
+    assert could_not_run({"exit_code": 2}) is False
+
+    # Empty data -> exit code absent, not in judged codes -> could not run.
+    assert could_not_run({}) is True
+
+    # Non-standard status with a judged exit code is still judged.
+    assert could_not_run({"status": "error", "exit_code": 1}) is False
+    assert could_not_run({"status": "error", "exit_code": 0}) is True
