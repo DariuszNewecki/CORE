@@ -51,3 +51,150 @@ def test_UnavailableTopic_as_dict():
     returned = topic.as_dict()
     returned["topic"] = "mutated"
     assert topic.as_dict()["topic"] == "deployment"
+
+
+import asyncio
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+from body.analyzers.target_reconnaissance_analyzer import TargetReconnaissanceAnalyzer
+
+
+# ID: 66e60b66-fb34-41f0-816b-020d896d6b7e
+def test_TargetReconnaissanceAnalyzer(tmp_path: Path):
+    import hashlib
+
+    repo_root = tmp_path / "target"
+    repo_root.mkdir()
+    (repo_root / "README.md").write_text("hello", encoding="utf-8")
+    (repo_root / "main.py").write_text("print('x')", encoding="utf-8")
+    (repo_root / "notes.txt").write_text("notes", encoding="utf-8")
+
+    src_dir = repo_root / "src"
+    src_dir.mkdir()
+    (src_dir / "app.py").write_text("x = 1", encoding="utf-8")
+
+    nested_dir = repo_root / "src" / "pkg"
+    nested_dir.mkdir()
+    (nested_dir / "mod.py").write_text("y = 2", encoding="utf-8")
+
+    skipped_dir = repo_root / "__pycache__"
+    skipped_dir.mkdir()
+    (skipped_dir / "junk.pyc").write_text("junk", encoding="utf-8")
+
+    # ID: 1aad06de-e020-41b7-bb34-e30ba3baab08
+    def make_ref(ref_id: str, globs: list[str]):
+        return SimpleNamespace(id=ref_id, content={"discovery": globs})
+
+    repository = MagicMock()
+    repository.list_artifact_types.return_value = [
+        make_ref("python", ["**/*.py"]),
+        make_ref("markdown", ["**/*.md"]),
+        make_ref("empty_globs", []),
+        make_ref("missing_type", ["**/*.rs"]),
+    ]
+
+    analyzer = TargetReconnaissanceAnalyzer(intent_repository=repository)
+
+    result = asyncio.run(analyzer.execute(repo_root))
+
+    repository.initialize.assert_called_once()
+    repository.list_artifact_types.assert_called_once()
+
+    assert result.ok is True
+    assert result.component_id == "target_reconnaissance_analyzer"
+    assert result.confidence == 1.0
+
+    data = result.data
+    raw = data["recon_raw"]
+
+    # 5 readable files: README.md, main.py, notes.txt, src/app.py, src/pkg/mod.py
+    assert raw["file_count"] == 5
+    assert raw["layout"] == {
+        ".": 3,
+        "src": 1,
+        "src/pkg": 1,
+    }
+    assert raw["artifact_types_present"] == {"markdown": 1, "python": 3}
+    assert raw["artifact_type_examples"] == {
+        "markdown": ["README.md"],
+        "python": ["main.py", "src/app.py", "src/pkg/mod.py"],
+    }
+    assert raw["unclassified_count"] == 1
+    assert raw["unclassified_suffixes"] == {".txt": 1}
+
+    unavailable = data["unavailable"]
+    topics = {item["topic"]: item["reason"] for item in unavailable}
+    assert len(unavailable) == 2
+    assert "artifact_type:empty_globs" in topics
+    assert "no discovery globs" in topics["artifact_type:empty_globs"]
+    assert "artifact_type:missing_type" in topics
+    assert "no file in the target matches" in topics["artifact_type:missing_type"]
+    assert "artifact_type:python" not in topics
+    assert "artifact_type:markdown" not in topics
+
+    expected_text = data["recon_text"]
+    assert expected_text.startswith("TARGET RECONNAISSANCE")
+    assert "Files observed: 5" in expected_text
+    assert "python: 3 (main.py, src/app.py, src/pkg/mod.py)" in expected_text
+    assert "markdown: 1 (README.md)" in expected_text
+    assert "Unclassified files: 1" in expected_text
+    assert ".txt: 1" in expected_text
+    assert (
+        data["recon_digest"]
+        == hashlib.sha256(expected_text.encode("utf-8")).hexdigest()
+    )
+    assert len(data["recon_digest"]) == 64
+
+    # Non-directory target -> refusal, not error
+    not_dir = tmp_path / "not_a_dir.txt"
+    not_dir.write_text("x", encoding="utf-8")
+    refusal = asyncio.run(analyzer.execute(not_dir))
+    assert refusal.ok is False
+    assert refusal.component_id == "target_reconnaissance_analyzer"
+    assert "not one" in refusal.reason
+    assert refusal.original_request == str(not_dir)
+
+    # Registry failure -> unavailable topic, still ok
+    broken_repository = MagicMock()
+    broken_repository.initialize.side_effect = RuntimeError("boom")
+    broken_analyzer = TargetReconnaissanceAnalyzer(intent_repository=broken_repository)
+    broken_result = asyncio.run(broken_analyzer.execute(repo_root))
+    assert broken_result.ok is True
+    broken_topics = {
+        item["topic"]: item["reason"] for item in broken_result.data["unavailable"]
+    }
+    assert "artifact_type_registry" in broken_topics
+    assert "boom" in broken_topics["artifact_type_registry"]
+    assert broken_result.data["recon_raw"]["artifact_types_present"] == {}
+    assert broken_result.data["recon_raw"]["unclassified_count"] == 5
+    assert broken_result.data["recon_raw"]["unclassified_suffixes"] == {
+        ".md": 1,
+        ".py": 3,
+        ".txt": 1,
+    }
+    assert (
+        "(none -- no file matched any registered type)"
+        in broken_result.data["recon_text"]
+    )
+
+    # Empty target -> unavailable contents topic
+    empty_root = tmp_path / "empty"
+    empty_root.mkdir()
+    empty_analyzer = TargetReconnaissanceAnalyzer(intent_repository=repository)
+    empty_result = asyncio.run(empty_analyzer.execute(empty_root))
+    assert empty_result.ok is True
+    empty_topics = {
+        item["topic"]: item["reason"] for item in empty_result.data["unavailable"]
+    }
+    assert "contents" in empty_topics
+    assert "no readable files" in empty_topics["contents"]
+    assert empty_result.data["recon_raw"]["file_count"] == 0
+    assert empty_result.data["recon_raw"]["layout"] == {}
+    assert empty_result.data["recon_raw"]["artifact_types_present"] == {}
+    assert "(none)" in empty_result.data["recon_text"]
+    assert (
+        "(none -- no file matched any registered type)"
+        in empty_result.data["recon_text"]
+    )
