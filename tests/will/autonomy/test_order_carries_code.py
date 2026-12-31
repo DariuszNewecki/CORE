@@ -60,7 +60,8 @@ _STEPS = [
 ]
 _NEW_SOURCE = "ANSWER = 42\n\n\ndef answer():\n    return ANSWER\n"
 _NEW_TEST = "import app\n\n\ndef test_answer():\n    assert app.answer() == 42\n"
-_UNSORTED = "import sys, os\nANSWER = 42\n\n\ndef answer():\n    return ANSWER\n"
+# It works, but ruff refuses the unused variable, and nothing takes that out.
+_REFUSED = "ANSWER = 42\n\n\ndef answer():\n    unused = 1\n    return ANSWER\n"
 
 
 class _StandInAI:
@@ -251,13 +252,13 @@ async def test_a_failed_draft_and_the_answer_are_kept_and_the_outcome_says_where
 async def test_a_patch_the_checks_refuse_gives_no_proposal_and_the_reason(
     project: Path,
 ) -> None:
-    result, submit = await _solve(project, _StandInAI(source=_UNSORTED))
+    result, submit = await _solve(project, _StandInAI(source=_REFUSED))
 
     submit.assert_not_awaited()
     assert result.reason == "checks_failed"
     assert result.tried["checks"]["ruff"] is False
     assert result.tried["validation_run_id"] == "run-1"
-    assert "F401" in result.detail
+    assert "F841" in result.detail
     assert "+ANSWER = 42" in result.tried["patch"]
 
 
@@ -313,10 +314,10 @@ async def test_an_order_from_goal_to_the_change_in_the_file(
 async def test_an_order_whose_patch_fails_records_why_and_proposes_nothing(
     project: Path, db_session: AsyncSession
 ) -> None:
-    ctx = _context(project, _StandInAI(source=_UNSORTED))
+    ctx = _context(project, _StandInAI(source=_REFUSED))
     ok, message = await develop_from_goal(ctx, _GOAL, "code_modification", write=True)
     assert ok is False
-    assert "could not solve" in message and "F401" in message
+    assert "could not solve" in message and "F841" in message
 
     proposals = await db_session.execute(
         text("SELECT count(*) FROM core.autonomous_proposals")
