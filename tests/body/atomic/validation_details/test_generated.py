@@ -184,3 +184,65 @@ def test_could_not_run() -> None:
     # Non-standard status with a judged exit code is still judged.
     assert could_not_run({"status": "error", "exit_code": 1}) is False
     assert could_not_run({"status": "error", "exit_code": 0}) is True
+
+
+from body.atomic.validation_details import describe_test_failure
+
+
+# ID: e62348b3-0227-45bf-98b6-8ba5c68be707
+def test_describe_test_failure():
+    # Case 1: output present — summary then stripped output
+    result = describe_test_failure(
+        {"error": "2 failed", "stdout": "FAILED test_x.py::test_a\n"}
+    )
+    assert result == "2 failed\n\nFAILED test_x.py::test_a"
+
+    # Case 2: output whitespace-only is stripped away -> treated as empty (not keep_end)
+    result = describe_test_failure({"error": "boom", "stdout": "   \n\t  "})
+    assert result == "boom"
+
+    # Case 3: output missing -> summary only
+    result = describe_test_failure({"error": "boom"})
+    assert result == "boom"
+
+    # Case 4: error missing and output missing -> default error message
+    result = describe_test_failure({})
+    assert result == "the tests did not pass"
+
+    # Case 5: error empty string and output present -> default error message plus output
+    result = describe_test_failure({"error": "", "stdout": "traceback here"})
+    assert result == "the tests did not pass\n\ntraceback here"
+
+    # Case 6: error None and output present -> default error message plus output
+    result = describe_test_failure({"error": None, "stdout": "traceback here"})
+    assert result == "the tests did not pass\n\ntraceback here"
+
+    # Case 7: error non-string object -> coerced with str()
+    result = describe_test_failure({"error": 42})
+    assert result == "42"
+
+    # Case 8: output non-string object -> coerced with str()
+    result = describe_test_failure({"error": "e", "stdout": 123})
+    assert result == "e\n\n123"
+
+    # Case 9: output None -> summary only (early return path)
+    result = describe_test_failure({"error": "only error", "stdout": None})
+    assert result == "only error"
+
+    # Case 10: very long output -> capped keeping the END of the combined string
+    long_output = "HEAD_" + ("x" * 5000) + "_TAIL"
+    result = describe_test_failure({"error": "long", "stdout": long_output})
+    assert result.endswith("_TAIL")
+    assert len(result) < len("long\n\n" + long_output)
+    # keep_end=True: the head of the combined string is truncated away,
+    # so neither the summary nor HEAD_ survives
+    assert "HEAD_" not in result
+    assert not result.startswith("long")
+    assert not result.startswith("x")
+
+    # Case 11: very long error with no output -> capped with default keep_end=False (head kept)
+    long_error = "E_" + ("y" * 5000) + "_END"
+    result = describe_test_failure({"error": long_error})
+    assert result.startswith("E_")
+    assert len(result) < len(long_error)
+    assert not result.endswith("_END")
