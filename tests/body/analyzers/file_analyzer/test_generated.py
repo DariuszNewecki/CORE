@@ -107,3 +107,122 @@ def test_FileAnalyzer(tmp_path):
     assert res.data["class_count"] == 1
     assert res.data["function_count"] == 1
     assert res.confidence == 0.60
+
+
+from unittest.mock import MagicMock
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: be00aafc-b15b-454e-8b58-259494f021e0
+async def test_FileAnalyzer_execute(tmp_path):
+    # --- 1. Missing context / git_service early return ---
+    analyzer_no_ctx = FileAnalyzer(context=None)
+    result = await analyzer_no_ctx.execute("some_file.py")
+    assert result.ok is False
+    assert result.confidence == 0.0
+    assert "requires CoreContext with git_service" in result.data["error"]
+
+    ctx_no_git = MagicMock()
+    ctx_no_git.git_service = None
+    analyzer_no_git = FileAnalyzer(context=ctx_no_git)
+    result = await analyzer_no_git.execute("some_file.py")
+    assert result.ok is False
+    assert result.confidence == 0.0
+    assert "requires CoreContext with git_service" in result.data["error"]
+
+    # --- 2. File not found ---
+    ctx = MagicMock()
+    ctx.git_service.repo_path = tmp_path
+    analyzer = FileAnalyzer(context=ctx)
+
+    result = await analyzer.execute("missing.py")
+    assert result.ok is False
+    assert result.confidence == 0.0
+    assert "File not found" in result.data["error"]
+
+    # --- 3. Syntax error ---
+    bad = tmp_path / "bad.py"
+    bad.write_text("def broken(:\n    pass\n", encoding="utf-8")
+
+    result = await analyzer.execute("bad.py")
+    assert result.ok is False
+    assert result.confidence == 0.0
+    assert "Syntax error" in result.data["error"]
+    assert "bad.py" in result.data["error"]
+
+    # --- 4. Generic exception (read_text raises) ---
+    class _Unreadable:
+        def __init__(self, inner):
+            self._inner = inner
+
+        def __truediv__(self, other):
+            return _Unreadable(self._inner / other)
+
+        # ID: e835c0d0-e514-4066-a425-2eabdd167879
+        def resolve(self):
+            return self
+
+        # ID: 7d8681bf-6221-4f7d-abc0-3819a3642794
+        def exists(self):
+            return True
+
+        # ID: 35f29363-bd19-44df-b1e7-d382d8be4e5f
+        def read_text(self, encoding=None):
+            raise RuntimeError("boom reading file")
+
+    ctx_boom = MagicMock()
+    ctx_boom.git_service.repo_path = _Unreadable(tmp_path)
+    analyzer_boom = FileAnalyzer(context=ctx_boom)
+    result = await analyzer_boom.execute("anything.py")
+    assert result.ok is False
+    assert result.confidence == 0.0
+    assert result.data["error"] == "boom reading file"
+
+    # --- 5. Normal case: classify a file with sqlalchemy + async ---
+    good = tmp_path / "good.py"
+    good_code = (
+        "from sqlalchemy import Column\n"
+        "class Foo:\n"
+        "    pass\n"
+        "async def bar():\n"
+        "    if True:\n"
+        "        for i in range(3):\n"
+        "            pass\n"
+    )
+    good.write_text(good_code, encoding="utf-8")
+
+    analyzer._analyze_ast = MagicMock(
+        return_value={
+            "has_sqlalchemy": True,
+            "has_async": True,
+            "class_count": 1,
+            "function_count": 1,
+            "complexity": 3,
+            "total_definitions": 2,
+        }
+    )
+    analyzer._classify_file = MagicMock(return_value=("service", 0.75))
+
+    result = await analyzer.execute("good.py")
+    assert result.ok is True
+    assert result.data["file_type"] == "service"
+    assert result.data["has_sqlalchemy"] is True
+    assert result.data["has_async"] is True
+    assert result.data["class_count"] == 1
+    assert result.data["function_count"] == 1
+    assert result.data["complexity"] == 3
+    assert result.confidence == 0.75
+    assert result.next_suggested == "symbol_extractor"
+    assert result.metadata["file_path"] == "good.py"
+    assert result.metadata["line_count"] == len(good_code.splitlines())
+    assert result.metadata["total_definitions"] == 2
+    assert "good.py" in result.metadata["rationale"]
+    assert "service" in result.metadata["rationale"]
+    assert result.metadata["decision_context"]["agent"] == "FileAnalyzer"
+    assert result.metadata["decision_context"]["decision_type"] == "file_classification"
+    assert result.metadata["decision_context"]["has_sqlalchemy"] is True
+    assert result.metadata["decision_context"]["has_async"] is True
+    assert result.metadata["decision_context"]["definitions"] == 2
+    assert result.duration_sec >= 0.0
