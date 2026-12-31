@@ -11,9 +11,16 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from shared.exceptions import GovernanceInstrumentError
-from shared.infrastructure.intent.generation_budget import TaskBudget, _parse_budget
+from shared.infrastructure.intent.generation_budget import (
+    TaskBudget,
+    _parse_budget,
+    load_generation_budget,
+)
 from will.autonomy import daily_spend_cap
-from will.autonomy.daily_spend_cap import refuse_when_daily_spend_cap_reached
+from will.autonomy.daily_spend_cap import (
+    refuse_when_daily_spend_cap_reached,
+    refuse_when_order_cap_reached,
+)
 from will.workers.proposal_consumer_worker import _post_spend_cap_reached
 
 
@@ -45,7 +52,7 @@ async def test_under_the_cap_runs() -> None:
     session = _session("0.0400", 0)
     with _cap(0.05):
         await refuse_when_daily_spend_cap_reached(session, _TEST_GEN)
-    assert session.execute.await_args.args[1] == {"role": "Coder"}
+    assert session.execute.await_args.args[1] == {"roles": ["Coder"]}
 
 
 # ID: 5e8a1f46-3b72-4c9d-a0e5-6d2f8b4c1a37
@@ -91,3 +98,20 @@ async def test_an_unreadable_spend_blocks_instead_of_failing() -> None:
     with _cap(0.05), pytest.raises(GovernanceInstrumentError) as exc:
         await refuse_when_daily_spend_cap_reached(session, _TEST_GEN)
     assert "could not be read" in exc.value.reason
+
+
+async def test_orders_have_their_own_cap_over_every_role_they_ask() -> None:
+    session = _session("0.4999", 0)
+    with _cap(0.50):
+        await refuse_when_order_cap_reached(session)
+    assert session.execute.await_args.args[1] == {
+        "roles": ["Planner", "RemoteCoder", "Coder"]
+    }
+    with _cap(0.50), pytest.raises(GovernanceInstrumentError, match=r"0\.50"):
+        await refuse_when_order_cap_reached(_session("0.5000", 0))
+
+
+def test_the_law_caps_orders_and_gives_them_one_try() -> None:
+    budget = load_generation_budget().for_task_type("code_modification")
+    assert budget.daily_spend_usd_max == 0.50
+    assert budget.max_iterations == 1

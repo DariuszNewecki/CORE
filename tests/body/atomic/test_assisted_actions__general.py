@@ -92,7 +92,9 @@ async def _validate(
     tests_ok: bool = True,
 ) -> tuple[Any, AsyncMock, MagicMock]:
     fn = action_assisted_validate_diff.__wrapped__
-    run_tests = AsyncMock(return_value=MagicMock(ok=tests_ok))
+    run_tests = AsyncMock(
+        return_value=MagicMock(ok=tests_ok, data={"error": "1 failed: test_ok"})
+    )
     full_audit = AsyncMock(return_value=(*audit, "service"))
     with (
         patch("body.atomic.assisted_actions._run_full_audit", full_audit),
@@ -184,6 +186,7 @@ async def test_general_refuses_on_a_blocking_finding(tmp_path: Path) -> None:
     assert result.ok is False
     assert result.data["validation_results"]["full_audit"] is False
     assert result.data["blocking_findings"][0]["rule_id"] == "quality.type_safety"
+    assert "old.py:1 [quality.type_safety] bad" in result.data["error"]
 
 
 # ID: 203fdeb2-b4c3-421a-8694-802c00fb53a7
@@ -205,13 +208,17 @@ async def test_general_fails_when_a_test_fails(tmp_path: Path) -> None:
 
     assert result.ok is False
     assert result.data["validation_results"]["tests"] is False
+    assert list(result.data["failure_details"]) == ["tests"]
+    assert "tests/test_new.py: 1 failed: test_ok" in result.data["error"]
 
 
 # ID: a4f022e3-263b-4eba-b5ba-7dcd298be40a
 async def test_no_test_targets_is_a_failure_not_a_pass(tmp_path: Path) -> None:
     """Zero tests collected verified nothing (it used to count as passed)."""
     with patch("body.sandbox.repo_tests.run_tests", AsyncMock()) as run_tests:
-        assert await _run_test_files("assisted.validate_diff", tmp_path, []) is False
+        why: list[str] = []
+        assert not await _run_test_files("assisted.validate_diff", tmp_path, [], why)
+    assert why == ["No test covers this change."]
     run_tests.assert_not_called()
 
 

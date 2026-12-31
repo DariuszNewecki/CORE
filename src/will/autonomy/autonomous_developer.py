@@ -116,8 +116,8 @@ async def develop_from_goal(
         task_id: Optional task ID for tracking
         legacy_direct_write: ADR-160 D3 polarity inversion, default False.
             The fail-closed default is now create_proposal_only=True for any
-            write-capable request: the goal is planned and converted to a
-            Proposal, persisted in PENDING, and left pending Governor approval
+            write-capable request: the goal is planned, the code is written
+            and checked, and the patch is left as a Proposal pending approval
             — no write occurs regardless of `write`. Passing
             `legacy_direct_write=True` opts a grandfathered caller back into
             today's direct-write behavior; see
@@ -208,14 +208,15 @@ async def develop_from_goal(
             message = (
                 f"Proposal {worker.proposal_id} created "
                 f"(approval_required={worker.proposal_approval_required}), "
-                f"pending Governor approval (run_id={worker.run_id})"
+                f"pending Governor approval. {worker.spend.as_text()} "
+                f"(run_id={worker.run_id})"
             )
             return (True, message)
         failure_detail = next(
             (p.error for p in result.phase_results if not p.ok), "unknown reason"
         )
         message = (
-            f"Plan could not be converted to a Proposal: {failure_detail} "
+            f"No proposal was made; {failure_detail}\n{worker.spend.as_text()} "
             f"(run_id={worker.run_id})"
         )
         return (False, message)

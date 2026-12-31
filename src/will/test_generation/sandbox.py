@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 logger = getLogger(__name__)
 
 _CFG = load_operational_config().testing
+_SHARED_STATE_FILTER = "not trio and not integration"
 
 
 @dataclass(frozen=True)
@@ -75,6 +76,7 @@ class PytestSandboxRunner:
         symbol_name: str,
         timeout_seconds: int = _CFG.sandbox_timeout_sec,
         workspace: LimbWorkspace | None = None,
+        test_path: str | None = None,
     ) -> SandboxResult:
         """
         Run the generated test *code* in the sandbox runner (ADR-132 D10.10).
@@ -83,13 +85,19 @@ class PytestSandboxRunner:
         files (the "future truth") laid over it and the test added at the
         top level; nothing is written into the tree. The sandbox's own
         environment applies: the services' environment is never passed on.
+
+        *test_path* runs the test where it will live, so that its conftest and
+        its neighbours apply. The file may then hold older tests as well;
+        those that need shared live state are left out, as in the check of a
+        finished patch (``assisted.validate_diff``).
         """
         safe_name = re.sub(r"\W", "_", symbol_name) or "generated"
-        test_rel = f"test_{safe_name}_sandbox.py"
+        test_rel = test_path or f"test_{safe_name}_sandbox.py"
         overlay: list[tuple[str, bytes]] = []
         if workspace:
             for rel_path, content in workspace.get_crate_content().items():
-                overlay.append((rel_path, content.encode("utf-8")))
+                if rel_path != test_rel:
+                    overlay.append((rel_path, content.encode("utf-8")))
         overlay.append((test_rel, code.encode("utf-8")))
 
         try:
@@ -98,6 +106,7 @@ class PytestSandboxRunner:
                 [test_rel],
                 timeout_sec=timeout_seconds,
                 overlay=overlay,
+                markers=_SHARED_STATE_FILTER if test_path else None,
             )
         except Exception as e:
             return SandboxResult(passed=False, error=str(e))

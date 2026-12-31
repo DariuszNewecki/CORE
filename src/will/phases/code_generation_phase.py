@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 
 from shared.infrastructure.context.limb_workspace import LimbWorkspace
 from shared.infrastructure.context.service import ContextService
+from shared.infrastructure.intent.generation_budget import load_generation_budget
 from shared.logger import getLogger
 from shared.models.workflow_models import DetailedPlan, DetailedPlanStep, PhaseResult
 from will.orchestration.decision_tracer import DecisionTracer
@@ -37,6 +38,18 @@ if TYPE_CHECKING:
     from will.orchestration.workflow_orchestrator import WorkflowContext
 
 logger = getLogger(__name__)
+
+_DEFAULT_MAX_REPAIRS = 3
+_WRITES_FILE = frozenset({"file.create", "file.edit"})
+
+
+def _max_repairs(workflow_type: str) -> int:
+    """A code change gets the tries the law gives it (generation_budget.yaml);
+    the first draft is one of them."""
+    if workflow_type != "code_modification":
+        return _DEFAULT_MAX_REPAIRS
+    budget = load_generation_budget().for_task_type(workflow_type)
+    return max(0, budget.max_iterations - 1)
 
 
 def _serialize_detailed_plan(detailed_plan: DetailedPlan) -> dict:
@@ -151,7 +164,13 @@ class CodeGenerationPhase:
         work_dir_rel = self.work_dir_manager.create_session_directory(context.goal)
 
         # Process each task
-        detailed_steps = await self._process_tasks(plan, coder, workspace, context.goal)
+        detailed_steps = await self._process_tasks(
+            plan,
+            coder,
+            workspace,
+            context.goal,
+            max_repairs=_max_repairs(context.workflow_type),
+        )
 
         if not detailed_steps:
             return PhaseResult(
@@ -252,6 +271,7 @@ class CodeGenerationPhase:
         coder: CoderAgent,
         workspace: LimbWorkspace,
         goal: str,
+        max_repairs: int = _DEFAULT_MAX_REPAIRS,
     ) -> list[DetailedPlanStep]:
         """
         Process execution plan tasks using the reflexive agent.
@@ -261,6 +281,7 @@ class CodeGenerationPhase:
             coder: CoderAgent instance
             workspace: LimbWorkspace for simulated execution
             goal: Overall refactoring goal
+            max_repairs: How often a draft that fails its check is sent back
 
         Returns:
             List of detailed plan steps with code and metadata
@@ -289,10 +310,9 @@ class CodeGenerationPhase:
             # Sense code (Reflex #2)
             sensation = await self.code_sensor.sense(code, file_path, workspace)
 
-            # Add max_repair_attempts to metadata
             metadata = {
                 "sensation": sensation,
-                "max_repair_attempts": 3,
+                "max_repair_attempts": max_repairs,
             }
 
             # If sensation shows pain, attempt repair
@@ -306,11 +326,11 @@ class CodeGenerationPhase:
 
                 current_code = code
 
-                for attempt in range(int(str(metadata["max_repair_attempts"]))):
+                for attempt in range(max_repairs):
                     logger.info(
                         "Repair attempt %d/%d...",
                         attempt + 1,
-                        metadata["max_repair_attempts"],
+                        max_repairs,
                     )
                     repaired_code = await coder.generate_or_repair(
                         task,
@@ -338,6 +358,10 @@ class CodeGenerationPhase:
                 if not sensation.get("passed"):
                     metadata["repair_failed"] = True
                     metadata["generation_failed"] = True
+
+            # What follows in this plan is written and tested against this draft.
+            if not metadata.get("generation_failed") and task.action in _WRITES_FILE:
+                workspace.put(file_path, code)
 
             # Build step via from_execution_task so generated code is injected
             # into params. file.create and file.edit require params["code"] to

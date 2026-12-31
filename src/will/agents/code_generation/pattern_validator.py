@@ -12,6 +12,7 @@ CONSTITUTIONAL ALIGNMENT:
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from shared.logger import getLogger
@@ -58,7 +59,14 @@ class PatternValidator:
         # Prevents "test_logic" from being arrested by "service" folder rules.
         # Routes to `test_file` so the LLM receives pytest-shaped requirements,
         # not generic stateless-utility guidance (which produced #429 defect 4).
-        if "test_" in file_path or "/tests/" in file_path or "test" in task_description:
+        # The words of the step count only when it names no source file: a
+        # change to src/ that mentions tests is not a test (#1728).
+        if (
+            "test_" in Path(file_path).name
+            or file_path.startswith("tests/")
+            or "/tests/" in file_path
+            or ("test" in task_description and not file_path.startswith("src/"))
+        ):
             logger.debug("  -> Identified as test logic. Mapping to 'test_file'.")
             return "test_file"
 

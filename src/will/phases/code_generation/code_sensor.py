@@ -7,10 +7,15 @@ Multi-modal code validation (syntax + functional testing).
 from __future__ import annotations
 
 import ast
+from typing import TYPE_CHECKING
 
+from shared.infrastructure.intent.test_coverage_paths import is_test_file
 from shared.logger import getLogger
 from will.test_generation.sandbox import PytestSandboxRunner
 
+
+if TYPE_CHECKING:
+    from shared.infrastructure.context.limb_workspace import LimbWorkspace
 
 logger = getLogger(__name__)
 
@@ -30,7 +35,9 @@ class CodeSensor:
 
     # TEMPORARY COMPATIBILITY LAYER — remove after refactor_modularity completes
     # ID: 3a8f2c1d-9b4e-4f6a-8d2e-7c5b9a1f3e8d
-    async def sense(self, code: str, file_path: str, workspace=None) -> dict:
+    async def sense(
+        self, code: str, file_path: str, workspace: LimbWorkspace | None = None
+    ) -> dict:
         """
         Legacy adapter for code_generation_phase during modularity refactor.
 
@@ -38,7 +45,7 @@ class CodeSensor:
         to the new .sense_artifact() implementation you already have.
         """
         # Delegate to the real implementation (note argument order flip)
-        passed, error_msg = await self.sense_artifact(file_path, code)
+        passed, error_msg = await self.sense_artifact(file_path, code, workspace)
 
         return {
             "status": "sensed",
@@ -56,7 +63,7 @@ class CodeSensor:
 
     # ID: f3d71df6-eab1-43f7-90b5-e35ec3c36bd9
     async def sense_artifact(
-        self, file_path: str, code: str
+        self, file_path: str, code: str, workspace: LimbWorkspace | None = None
     ) -> tuple[bool, str | None]:
         """
         Validate generated code artifact.
@@ -64,6 +71,8 @@ class CodeSensor:
         Args:
             file_path: Target file path
             code: Generated code content
+            workspace: What the same change has drafted so far. A test runs
+                against it, not against the code the change replaces (#1728).
 
         Returns:
             Tuple of (validation_passed, error_message)
@@ -79,7 +88,7 @@ class CodeSensor:
 
         # 2) FUNCTIONAL SENSATION (test files only)
         if self._is_test_file(file_path):
-            return await self._validate_functional(code, file_path)
+            return await self._validate_functional(code, file_path, workspace)
 
         # Non-test files pass if structurally sound
         return True, None
@@ -96,19 +105,17 @@ class CodeSensor:
     @staticmethod
     def _is_test_file(file_path: str) -> bool:
         """Determine if file path indicates a test file."""
-        return (
-            ("test_" in file_path)
-            or ("/tests/" in file_path)
-            or ("\\tests\\" in file_path)
-        )
+        return is_test_file(file_path)
 
     async def _validate_functional(
-        self, code: str, file_path: str
+        self, code: str, file_path: str, workspace: LimbWorkspace | None = None
     ) -> tuple[bool, str | None]:
         """Run functional validation via pytest sandbox."""
         logger.debug("Modality: Functional (Pytest) for %s", file_path)
 
-        result = await self.execution_sensor.run(code, "reflex_check")
+        result = await self.execution_sensor.run(
+            code, "reflex_check", workspace=workspace, test_path=file_path
+        )
 
         if getattr(result, "passed", False):
             return True, None

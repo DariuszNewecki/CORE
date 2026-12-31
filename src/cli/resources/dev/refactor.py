@@ -53,7 +53,8 @@ async def dev_refactor_cmd(
     workflow: str = typer.Option(
         "refactor_modularity",
         "--workflow",
-        help="Workflow type: auto, refactor_modularity, coverage_remediation.",
+        help="Workflow type: refactor_modularity (dry run only), "
+        "code_modification, coverage_remediation.",
     ),
 ) -> None:
     """
@@ -65,8 +66,8 @@ async def dev_refactor_cmd(
 
     Examples:
       core-admin dev refactor "Fix logic.logging.standard_only violations"
-      core-admin dev refactor src/shared/utils.py --write
-      core-admin dev refactor "Improve modularity of executor.py" --write
+      core-admin dev refactor "Improve modularity of executor.py"
+      core-admin dev refactor "Fix issue 12: ..." --workflow code_modification --write
     """
     from will.autonomy.autonomous_developer import (
         develop_from_goal,
@@ -88,8 +89,8 @@ async def dev_refactor_cmd(
         f"[bold cyan]🤖 CORE Autonomous Refactor[/bold cyan] ([yellow]{workflow_type}[/yellow] / {mode})"
     )
     console.print(f"[dim]Goal: {goal}[/dim]\n")
-    # ADR-160 D3: --write writes nothing itself. It plans the change and
-    # records it as a Proposal pending the governor's approval; only the
+    # ADR-160 D3: --write writes nothing itself. CORE writes and checks the
+    # change and records it as a Proposal pending the governor's approval; only the
     # approved Proposal is applied, as for POST /develop/goal.
     success, message = await develop_from_goal(
         context=context,

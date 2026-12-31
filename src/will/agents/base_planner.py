@@ -115,7 +115,8 @@ def parse_and_validate_plan(response_text: str) -> list[ExecutionTask]:
             step_desc = str(task_dict.get("step", "")).lower()
 
             # Constitutional check: mutation only
-            if action in forbidden_actions or "read " in step_desc:
+            # "Read x" is no change; "take x, which nothing read before" is one.
+            if action in forbidden_actions or step_desc.startswith("read "):
                 logger.warning(
                     "Planner attempted to include Read/Analyze step (filtered)."
                 )

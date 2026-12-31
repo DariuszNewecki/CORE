@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from shared.infrastructure.llm.spend_meter import Spend
 from shared.models.workflow_models import PhaseResult, PhaseWorkflowResult
 from will.autonomy.autonomous_developer import develop_from_goal
 
@@ -32,6 +33,7 @@ def _fake_worker(
     # #894 Unit 3: the shim checks this first; a bare MagicMock attribute is
     # truthy and would read as "unavailable". A ready worker leaves it None.
     worker.unavailable_reason = None
+    worker.spend = Spend()
     return worker
 
 
@@ -236,5 +238,6 @@ async def test_create_proposal_only_refusal_message_names_reason_not_a_normal_fa
         )
 
     assert ok is False
-    assert "could not be converted to a Proposal" in message
+    assert "No proposal was made" in message
+    assert "AI cost USD" in message
     assert "does not execute the planned tasks" in message

@@ -115,6 +115,11 @@ class LimbWorkspace:
     # WORK-IN-PROGRESS UPDATES
     # ------------------------------------------------------------------
 
+    # ID: 15bc4482-2a43-40c2-93ad-d930569cda0b
+    def put(self, rel_path: str, content: str) -> None:
+        """Record a drafted file; nothing is written to disk."""
+        self._crate[str(rel_path).removeprefix("./").replace("\\", "/")] = content
+
     # ID: 5a8ff2c6-12af-4c4a-8fb5-5da9b0c7a4d0
     def get_crate_content(self) -> dict[str, str]:
         """Return the current proposed state."""

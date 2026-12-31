@@ -36,7 +36,7 @@ async def test_CodeSensor_sense():
 
     result = await sensor.sense("print('hi')", "src/foo.py")
 
-    sensor.sense_artifact.assert_awaited_once_with("src/foo.py", "print('hi')")
+    sensor.sense_artifact.assert_awaited_once_with("src/foo.py", "print('hi')", None)
     assert result["status"] == "sensed"
     assert result["passed"] is True
     assert result["error"] is None

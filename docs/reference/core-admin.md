@@ -1046,14 +1046,14 @@ being handed code directly.
 
 Examples:
   core-admin dev refactor "Fix logic.logging.standard_only violations"
-  core-admin dev refactor src/shared/utils.py --write
-  core-admin dev refactor "Improve modularity of executor.py" --write
+  core-admin dev refactor "Improve modularity of executor.py"
+  core-admin dev refactor "Fix issue 12: ..." --workflow code_modification --write
 
 | Argument / option | Default | Description |
 |---|---|---|
 | `GOAL` | required | High-level refactoring goal or file path. |
 | `--write` | off | Record the change as a Proposal for the governor to approve. Default is dry-run. |
-| `--workflow` | `refactor_modularity` | Workflow type: auto, refactor_modularity, coverage_remediation. |
+| `--workflow` | `refactor_modularity` | Workflow type: refactor_modularity (dry run only), code_modification, coverage_remediation. |
 
 ### `core-admin dev strategic-audit` {#dev-strategic-audit}
 

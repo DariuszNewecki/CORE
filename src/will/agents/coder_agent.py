@@ -114,7 +114,7 @@ class CoderAgent:
 
         pattern_id = self.pattern_validator.infer_pattern_id(task)
         requirements = self.pattern_validator.get_pattern_requirements(pattern_id)
-        context_str = f"Mission Goal: {goal}"
+        context_str = f"Mission Goal: {goal}{self._drafting_context(task)}"
 
         code_or_refusal = await self.code_generator.generate_code(
             task, goal, context_str, pattern_id, requirements
@@ -129,6 +129,32 @@ class CoderAgent:
         )
 
         return code
+
+    def _drafting_context(self, task: ExecutionTask) -> str:
+        """The file as it is now, and what this change has drafted so far.
+
+        The answer replaces the whole file, so the author must see all of it;
+        the context package holds only the parts it finds relevant (#1728).
+        """
+        path = task.params.file_path
+        if self.workspace is None or not path:
+            return ""
+        parts: list[str] = []
+        if task.action in ("file.edit", "file.create") and self.workspace.exists(path):
+            parts.append(
+                f"## Current content of `{path}`\n"
+                f"```python\n{self.workspace.read_text(path)}\n```\n"
+                "Your answer replaces this file. Return the complete file: every "
+                "line above, `# ID:` comments included, changed only where the "
+                "step asks for it."
+            )
+        parts += [
+            f"## `{other}`, already rewritten in this same change\n"
+            f"```python\n{content}\n```"
+            for other, content in self.workspace.get_crate_content().items()
+            if other != path
+        ]
+        return "".join(f"\n\n{part}" for part in parts)
 
     # ID: b5c1fb36-8266-4888-9840-9297ab7ffca3
     async def _repair_code(

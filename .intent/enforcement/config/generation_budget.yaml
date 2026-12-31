@@ -8,6 +8,8 @@ budgets:
   code_modification:
     max_iterations: 1
     wall_clock_cap_secs: 600
+    # Orders (`dev refactor --write`, `POST /develop/goal`), per UTC day (#1728).
+    daily_spend_usd_max: 0.50
   code_generation:
     max_iterations: 3
     wall_clock_cap_secs: 600

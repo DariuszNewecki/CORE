@@ -55,14 +55,10 @@ ActionExecutor calls) — it adds reconstructable evidence around that
 existing, already-governor-gated path; it does not change what that path is
 authorized to do.
 
-ADR-160 D3, first staged conversion (`create_proposal_only=True`, opt-in,
-default False): plans the goal via `PlannerAgent` directly, converts the
-resulting plan to a Proposal via `will.autonomy.plan_to_proposal`, persists
-it in PENDING via `ProposalRepository`, and stops — `ActionExecutor` is never
-reached in this mode, so this worker now creates Proposals in this one
-opt-in path (the "never creates Proposals" claim in earlier revisions of
-this docstring covered only the default `orchestrator.execute_goal()` path,
-which is unchanged and still creates none).
+ADR-160 D3 (`create_proposal_only=True`, opt-in, default False): an order. The
+goal is planned via `PlannerAgent`; `will.autonomy.order_run` has the code
+written, makes one patch of it, checks that patch and submits it as a PENDING
+proposal (#1728). Nothing is written to the checkout in this mode.
 """
 
 from __future__ import annotations
@@ -72,6 +68,8 @@ from pathlib import Path
 from typing import Any
 
 from shared.activity_logging import activity_run
+from shared.exceptions import GovernanceInstrumentError
+from shared.infrastructure.llm.spend_meter import Spend, measure_spend
 from shared.logger import getLogger
 from shared.models.workflow_models import PhaseResult, PhaseWorkflowResult
 from shared.workers.base import Worker
@@ -104,10 +102,9 @@ class GoalExecutionWorker(Worker):
     `develop_from_goal`) with the goal/workflow/write bound at construction
     time, then driven through the normal `Worker.start()` lifecycle.
 
-    `create_proposal_only=True` (ADR-160 D3, opt-in, default False): plans
-    the goal directly via `PlannerAgent`, converts the plan to a Proposal
-    (`will.autonomy.plan_to_proposal`), persists it in PENDING, and stops —
-    `WorkflowOrchestrator`/`ActionExecutor` are never reached in this mode.
+    `create_proposal_only=True` (ADR-160 D3, opt-in, default False): an order;
+    it ends in a PENDING proposal that carries the code CORE wrote, or in a
+    recorded reason why not. The checkout is not written to.
 
     `probes=True` (#895 U3, ADR-159 §A7): run the apparatus-integrity probes
     I-5/I-6 right after the start record; see `will.orchestration.goal_run_probes`.
@@ -145,6 +142,8 @@ class GoalExecutionWorker(Worker):
         self.unavailable_reason: str | None = None
         self.proposal_id: str | None = None
         self.proposal_approval_required: bool | None = None
+        # What the order's AI calls cost; nothing until the first one.
+        self.spend = Spend()
 
     # ID: 44bb5768-ff92-4abf-9883-0064e6d145a2
     async def run(self) -> None:
@@ -196,6 +195,22 @@ class GoalExecutionWorker(Worker):
                         "unavailable — no target-bound policy-vector store"
                     )
             await self.post_report(f"goal_run.{run_id}.start", start_payload)
+
+            if self.create_proposal_only:
+                from will.autonomy.plan_to_proposal import (
+                    PlanConversionRefused,
+                    refuse_workflow,
+                )
+
+                try:
+                    refuse_workflow(self.workflow_type)
+                except PlanConversionRefused as refusal:
+                    await self._end_without_proposal(
+                        run_id,
+                        reason="workflow_cannot_become_proposal",
+                        detail=str(refusal),
+                    )
+                    return
 
             # #895 U3: apparatus probes I-5/I-6 run after the identity record and
             # before anything else; a failed probe ends the run (fail closed).
@@ -341,114 +356,79 @@ class GoalExecutionWorker(Worker):
 
     # ID: a1fb17c6-a4a7-4503-9103-491b28305c2d
     async def _run_create_proposal_only(self, run_id: str) -> None:
-        """ADR-160 D3, first staged conversion.
+        """An order: plan it, write the code, check it, submit it (#1728).
 
-        Plans the goal directly via `PlannerAgent` (mirroring
-        `ParsePhase.__init__`/`.execute()`), converts the resulting plan to
-        a Proposal via `will.autonomy.plan_to_proposal.convert_execution_plan`,
-        persists it in PENDING via `ProposalRepository`, and stops.
-        `WorkflowOrchestrator`/`ActionExecutor` are never reached — no write
-        occurs in this mode regardless of `self.write`. Approval and
-        execution are a separate, later, Governor-triggered step outside
-        this worker's scope.
+        `will.autonomy.order_run` does the last three. `WorkflowOrchestrator`
+        is never reached and nothing is written to the checkout, whatever
+        `self.write` says. Approval and execution are a separate, later,
+        Governor-triggered step.
 
-        Every exit is either a persisted PENDING Proposal + a `post_report`
-        outcome, or a refusal + a `post_observation` outcome — never a
-        partial or silently-dropped result. The planner's decisions are
-        posted first, so they are kept when the plan is refused and are there
-        before anyone can see the Proposal, which names the run (#905).
+        Every exit is either a PENDING proposal that carries the patch + a
+        `post_report` outcome, or a refusal + a `post_observation` outcome.
+        The planner's decisions are posted first, so they are kept when the
+        order fails and are there before anyone can see the proposal, which
+        names the run (#905).
         """
+        from body.services.service_registry import service_registry
+        from will.autonomy.daily_spend_cap import refuse_when_order_cap_reached
+
+        try:
+            async with service_registry.session() as session:
+                await refuse_when_order_cap_reached(session)
+        except GovernanceInstrumentError as refusal:
+            await self._end_without_proposal(
+                run_id, reason="daily_limit_reached", detail=refusal.reason
+            )
+            return
+
+        with measure_spend() as self.spend:
+            await self._plan_and_solve(run_id)
+
+    async def _plan_and_solve(self, run_id: str) -> None:
         from will.agents.planner_agent import PlannerAgent
+        from will.autonomy.order_run import solve_order
+        from will.autonomy.plan_to_proposal import ORDER_PLANNING_NOTE
 
         planner = None
+        plan = None
+        failure = ""
         try:
             planner = PlannerAgent(
                 cognitive_service=self._context.cognitive_service,
                 repo_path=Path(self._context.git_service.repo_path),
                 qdrant_service=getattr(self._context, "qdrant_service", None),
             )
-            plan = await planner.create_execution_plan(self.goal)
+            plan = await planner.create_execution_plan(self.goal, ORDER_PLANNING_NOTE)
         except Exception as exc:
-            await post_decision_records(
-                self, run_id, {"decisions": planner_decisions(planner)}
-            )
-            await self._refuse_proposal_creation(
-                run_id, reason="planning_failed", detail=str(exc)
-            )
-            return
-
+            failure = str(exc)
         await post_decision_records(
             self, run_id, {"decisions": planner_decisions(planner)}
         )
-
-        if not plan:
-            await self._refuse_proposal_creation(
-                run_id,
-                reason="empty_plan",
-                detail="PlannerAgent produced no executable steps for this goal.",
+        if plan is None:
+            await self._end_without_proposal(
+                run_id, reason="planning_failed", detail=failure, tried={}
             )
             return
 
-        from will.autonomy.goal_proposal_reasons import (
-            GOAL_PROPOSAL_CREATED_BY,
-            goal_run_ref,
-        )
-        from will.autonomy.plan_to_proposal import (
-            PlanConversionRefused,
-            convert_execution_plan,
-        )
-
-        try:
-            scope, actions = convert_execution_plan(
-                plan, workflow_type=self.workflow_type
-            )
-        except PlanConversionRefused as refusal:
-            await self._refuse_proposal_creation(
-                run_id, reason="plan_conversion_refused", detail=str(refusal)
-            )
-            return
-
-        from will.autonomy.proposal import (
-            Proposal,
-            ProposalProvenance,
-            ProposalStatus,
-        )
-
-        proposal = Proposal(
+        solved = await solve_order(
+            self._context,
             goal=self.goal,
-            actions=actions,
-            scope=scope,
-            status=ProposalStatus.PENDING,
-            created_by=GOAL_PROPOSAL_CREATED_BY,
-            # ADR-168 Amendment 2026-10-10 A2: a goal is a governor request,
-            # recorded verbatim; CORE's planner/coder writes the bytes.
-            provenance=ProposalProvenance(
-                anchor_kind="governor_request",
-                anchor_refs=[self.goal, goal_run_ref(run_id)],
-                problem_owner="governor",
-                producer="core:goal_execution",
-            ),
+            workflow_type=self.workflow_type,
+            run_id=run_id,
+            plan=plan,
         )
-        proposal.compute_risk()
-
-        is_valid, errors = proposal.validate()
-        if not is_valid:
-            await self._refuse_proposal_creation(
-                run_id, reason="proposal_invalid", detail="; ".join(errors)
+        if solved.proposal_id is None:
+            await self._end_without_proposal(
+                run_id,
+                reason=str(solved.reason),
+                detail=solved.detail,
+                tried=solved.tried,
             )
             return
 
-        from body.services.service_registry import service_registry
-        from will.autonomy.proposal_repository import ProposalRepository
-
-        async with service_registry.session() as session:
-            repo = ProposalRepository(session)
-            proposal_id = await repo.create(proposal)
-            await session.commit()
-
-        self.proposal_id = proposal_id
-        self.proposal_approval_required = proposal.approval_required
-
+        self.proposal_id = solved.proposal_id
+        # submit_producer_change: approval is always required.
+        self.proposal_approval_required = True
         await self.post_report(
             f"goal_run.{run_id}.outcome",
             {
@@ -457,57 +437,60 @@ class GoalExecutionWorker(Worker):
                 "mode": "create_proposal_only",
                 "goal": self.goal,
                 "workflow_type": self.workflow_type,
-                "proposal_id": proposal_id,
-                "approval_required": proposal.approval_required,
-                "risk": proposal.risk.overall_risk if proposal.risk else None,
-                "scope_files": scope.files,
+                "proposal_id": self.proposal_id,
+                "approval_required": True,
+                "ai_cost": self.spend.as_payload(),
+                **solved.tried,
                 "action_results_correlation_key": run_id,
             },
         )
-
-        self.result = PhaseWorkflowResult(
-            ok=True,
-            workflow_type=self.workflow_type,
-            phase_results=[
-                PhaseResult(
-                    name="create_proposal",
-                    ok=True,
-                    data={
-                        "proposal_id": proposal_id,
-                        "approval_required": proposal.approval_required,
-                    },
-                    duration_sec=0.0,
-                )
-            ],
-            total_duration=0.0,
-        )
+        self._set_order_result(ok=True, data={"proposal_id": self.proposal_id})
 
     # ID: 1b723894-67d2-48d4-9d20-51215c9a4456
-    async def _refuse_proposal_creation(
-        self, run_id: str, *, reason: str, detail: str
+    async def _end_without_proposal(
+        self,
+        run_id: str,
+        *,
+        reason: str,
+        detail: str,
+        tried: dict[str, Any] | None = None,
     ) -> None:
-        """Report a create_proposal_only refusal — fail closed, never partial."""
+        """Record why an order gave no proposal. *tried* is None when the
+        order was refused before CORE started on it."""
+        started = tried is not None
         await self.post_observation(
             f"goal_run.{run_id}.outcome",
             {
                 "run_id": run_id,
                 "ok": False,
+                "outcome": "could_not_solve" if started else "not_started",
                 "mode": "create_proposal_only",
                 "goal": self.goal,
                 "workflow_type": self.workflow_type,
                 "reason": reason,
                 "detail": detail,
+                "tried": tried or {},
+                "ai_cost": self.spend.as_payload(),
             },
             status="abandoned",
         )
-        self.result = PhaseWorkflowResult(
+        self._set_order_result(
             ok=False,
+            error=f"{'could not solve' if started else 'not started'}: {detail}",
+        )
+
+    def _set_order_result(
+        self, *, ok: bool, error: str = "", data: dict[str, Any] | None = None
+    ) -> None:
+        self.result = PhaseWorkflowResult(
+            ok=ok,
             workflow_type=self.workflow_type,
             phase_results=[
                 PhaseResult(
                     name="create_proposal",
-                    ok=False,
-                    error=detail,
+                    ok=ok,
+                    error=error,
+                    data=data or {},
                     duration_sec=0.0,
                 )
             ],
