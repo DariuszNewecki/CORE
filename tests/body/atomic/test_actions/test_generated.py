@@ -180,3 +180,175 @@ def test_action_test_sandbox_validate():
         assert v["file"] == "tests/test_bad2.py"
 
     asyncio.run(_run())
+
+
+from pathlib import Path
+
+from body.atomic.test_actions import action_test_candidate_validate
+
+
+# ID: 23f549a9-770c-4e36-a813-325a352353a5
+async def test_action_test_candidate_validate():
+    # ---- Failure 1: missing core_context ----
+    with authorize_execution("test.candidate_validate"):
+        res = await action_test_candidate_validate(
+            source_file="src/body/mod.py",
+            target_path="tests/test_mod.py",
+            candidate_content="def test_x():\n    assert True\n",
+        )
+    assert res.ok is False
+    assert res.action_id == "test.candidate_validate"
+    assert res.data["error"] == "core_context with file_handler is required"
+
+    # ---- Failure 2: core_context present but file_handler is None ----
+    ctx_no_fh = MagicMock()
+    ctx_no_fh.file_handler = None
+    with authorize_execution("test.candidate_validate"):
+        res = await action_test_candidate_validate(
+            source_file="src/body/mod.py",
+            target_path="tests/test_mod.py",
+            candidate_content="def test_x():\n    assert True\n",
+            core_context=ctx_no_fh,
+        )
+    assert res.ok is False
+    assert res.data["error"] == "core_context with file_handler is required"
+
+    # Build a fake context with repo path
+    repo_root = Path("/repo")
+    fake_fh = MagicMock()
+    fake_fh.repo_path = repo_root
+    fake_git = MagicMock()
+    fake_git.repo_path = repo_root
+    ctx = MagicMock()
+    ctx.file_handler = fake_fh
+    ctx.git_service = fake_git
+
+    # We need PathResolver(...).tmp_dir to be a real path under repo_root
+    # so PathResolver(...).tmp_dir.relative_to(repo_root) works.
+    # Patch PathResolver at the module where it's imported.
+    fake_resolver = MagicMock()
+    fake_resolver.tmp_dir = repo_root / "var" / "tmp" / "candidate_validate"
+    # Actually action_test_actions does PathResolver(file_handler.repo_path).tmp_dir.relative_to(file_handler.repo_path)
+    # We want tmp_dir to be a subpath of repo_root so relative_to succeeds.
+    fake_resolver.tmp_dir = repo_root / "var" / "tmp"
+    with patch("body.atomic.test_actions.PathResolver", return_value=fake_resolver):
+        # ---- Failure 3: ruff lint errors ----
+        with patch(
+            "body.atomic.test_actions.ToolRunner.ruff_unfixable_errors",
+            return_value="E721: use isinstance\n",
+        ):
+            with authorize_execution("test.candidate_validate"):
+                res = await action_test_candidate_validate(
+                    source_file="src/body/mod.py",
+                    target_path="tests/test_mod.py",
+                    candidate_content="def test_x():\n    assert type(1) == int\n",
+                    core_context=ctx,
+                )
+        assert res.ok is False
+        assert res.action_id == "test.candidate_validate"
+        assert "Candidate fails ruff check" in res.data["error"]
+        assert res.data["violations"][0]["rule"] == "test.candidate.must_lint"
+        assert res.data["source_file"] == "src/body/mod.py"
+        assert res.data["target_path"] == "tests/test_mod.py"
+
+        # ---- Failure 4: run_tests fails ----
+        run_tests_result = ActionResult(
+            action_id="test.candidate_validate",
+            ok=False,
+            data={"summary": "1 failed"},
+        )
+        with (
+            patch(
+                "body.atomic.test_actions.ToolRunner.ruff_unfixable_errors",
+                return_value="",
+            ),
+            patch(
+                "body.atomic.test_actions.run_tests",
+                new=AsyncMock(return_value=run_tests_result),
+            ),
+        ):
+            with authorize_execution("test.candidate_validate"):
+                res = await action_test_candidate_validate(
+                    source_file="src/body/mod.py",
+                    target_path="tests/test_mod.py",
+                    candidate_content="def test_x():\n    assert False\n",
+                    core_context=ctx,
+                )
+        assert res.ok is False
+        assert res.data["violations"][0]["rule"] == "test.candidate.must_execute"
+        assert "1 failed" in res.data["violations"][0]["message"]
+        assert res.data["source_file"] == "src/body/mod.py"
+        assert res.data["target_path"] == "tests/test_mod.py"
+
+        # ---- Normal case: run_tests ok, sibling check ok ----
+        run_tests_result_ok = ActionResult(
+            action_id="test.candidate_validate",
+            ok=True,
+            data={"summary": "passed"},
+        )
+        sibling_result = ActionResult(
+            action_id="test.candidate_validate",
+            ok=True,
+            data={"summary": "passed", "siblings": "ok"},
+        )
+        with (
+            patch(
+                "body.atomic.test_actions.ToolRunner.ruff_unfixable_errors",
+                return_value="",
+            ),
+            patch(
+                "body.atomic.test_actions.run_tests",
+                new=AsyncMock(return_value=run_tests_result_ok),
+            ),
+            patch(
+                "body.atomic.test_actions._check_candidate_against_siblings",
+                new=AsyncMock(return_value=sibling_result),
+            ),
+        ):
+            with authorize_execution("test.candidate_validate"):
+                res = await action_test_candidate_validate(
+                    source_file="src/body/mod.py",
+                    target_path="tests/test_mod.py",
+                    candidate_content="def test_x():\n    assert True\n",
+                    core_context=ctx,
+                )
+        assert res.ok is True
+        assert res.data["source_file"] == "src/body/mod.py"
+        assert res.data["target_path"] == "tests/test_mod.py"
+
+    # ---- prove_symbol branch: prove_on_breaks is called ----
+    prove_result = ActionResult(
+        action_id="test.candidate_validate",
+        ok=True,
+        data={"proof": "ok"},
+    )
+    prove_mock = AsyncMock(return_value=prove_result)
+    with (
+        patch(
+            "body.atomic.test_actions.PathResolver",
+            return_value=MagicMock(tmp_dir=repo_root / "var" / "tmp"),
+        ),
+        patch("body.atomic.test_actions.prove_on_breaks", new=prove_mock),
+        patch(
+            "body.atomic.test_actions.ToolRunner.ruff_unfixable_errors",
+            return_value="",
+        ),
+        patch(
+            "body.atomic.test_actions.run_tests",
+            new=AsyncMock(),
+        ),
+    ):
+        with authorize_execution("test.candidate_validate"):
+            res = await action_test_candidate_validate(
+                source_file="src/body/mod.py",
+                target_path="tests/test_mod.py",
+                candidate_content="def test_x():\n    assert True\n",
+                core_context=ctx,
+                prove_symbol="body.mod.foo",
+                new_tests=["tests/test_mod.py::test_x"],
+            )
+    assert res.ok is True
+    assert prove_mock.await_args.kwargs["symbol_name"] == "body.mod.foo"
+    assert prove_mock.await_args.kwargs["source_file"] == "src/body/mod.py"
+    assert prove_mock.await_args.kwargs["new_tests"] == ["tests/test_mod.py::test_x"]
+    assert prove_mock.await_args.kwargs["action_id"] == "test.candidate_validate"
