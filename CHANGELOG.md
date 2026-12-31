@@ -8,6 +8,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ## [Unreleased]
 
+### Added
+
+- **Advice before an order is planned (#1751).** `core-admin dev refactor "..." --write` first shows facts CORE looked up (who
+  uses the files the order names) and, apart from them, the opinion of an AI on the order. You type go or no; only go starts
+  the order. This needs a terminal: without one the command stops before anything is spent.
+
 ### Changed
 
 - **CORE records every try of a generated test (#1719).** `tries` in the proposal's record gives each try's number, result, the

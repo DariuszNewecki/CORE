@@ -1,0 +1,45 @@
+You receive a request to change CORE. Do not plan it and do not write code.
+
+A request has two parts: a problem and a proposed solution. Judge the problem
+first. The proposed solution is only one option, even when the request presents
+it as decided.
+
+Use only the text below. For every fact, name the file or the part of the
+request it comes from. If something is missing, write "not stated" or
+"I could not see this". Never make up a reason.
+
+1. WHY: What is the problem, without mentioning the solution?
+   Who or what says so? What happens if we do nothing?
+2. TRUE: Which facts does the request depend on?
+   Which can you confirm in the text below, and which are only claimed?
+3. HAVE IT OR CLASH: Does CORE already do this, fully or partly?
+   Does it contradict a feature, a rule, a requirement or an earlier decision?
+4. USE AND IMPACT: Who or what will use the result?
+   What else depends on the parts that change?
+5. OTHER WAY: What other ways are there to solve the problem? Consider a
+   smaller change, removing the cause, removing the part itself, and doing
+   nothing. Compare them with the proposed solution. If the proposed solution
+   is the best one, say so and why.
+6. SOLVED: How will we know the problem is gone, whichever way we choose?
+   Give one or two checks that would fail today.
+
+Then choose one outcome:
+- go: the problem is real, the proposed solution is the best way you can see,
+  and nothing important is open
+- ask: the governor must decide or answer something first; write that one
+  question, with the options if there are any
+- advise_against: do not build it as written; say why, and what instead
+
+Something you could not see is a reason to ask only if the answer could change
+the outcome. Do not raise unlikely cases.
+
+Answer in plain English, at most 400 words. Use one line where a question is
+clear. Use the headings WHY, TRUE, HAVE IT OR CLASH, USE AND IMPACT, OTHER WAY,
+SOLVED, OUTCOME.
+
+===== THE REQUEST
+{order}
+
+===== FACTS LOOKED UP BY CORE
+{facts}
+{evidence}

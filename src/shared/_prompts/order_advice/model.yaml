@@ -1,0 +1,20 @@
+# src/shared/_prompts/order_advice/model.yaml
+# The question in user.txt and the plain system prompt are the ones that were
+# tested (#1751); change neither without testing again.
+id: order_advice
+version: "1.0.0"
+role: Planner
+description: >
+  Six questions about an order, asked before it is planned. The answer is an
+  opinion for the governor, who decides; the planner never sees it.
+input:
+  required:
+    - order
+    - facts
+    - evidence
+output:
+  format: text
+success_criteria: >
+  At most 400 words of plain English under the headings WHY, TRUE, HAVE IT OR
+  CLASH, USE AND IMPACT, OTHER WAY, SOLVED and OUTCOME, ending in one outcome:
+  go, ask or advise_against.

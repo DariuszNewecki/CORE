@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 from decimal import Decimal
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -477,11 +478,15 @@ async def _order(
     cap: Exception | None = None,
     workflow_type: str = "code_modification",
     seen: list[str] | None = None,
+    ask: Any = None,
 ) -> tuple[GoalExecutionWorker, MagicMock]:
     """Run one order; the planner, the solving and the money limit are
     stand-ins, and the workflow engine must stay out of it."""
     worker = _make_worker(
-        workflow_type=workflow_type, write=True, create_proposal_only=True
+        workflow_type=workflow_type,
+        write=True,
+        create_proposal_only=True,
+        ask_governor=ask,
     )
     if seen is not None:
         worker._blackboard.post_report = AsyncMock(
@@ -508,6 +513,47 @@ async def _order(
     return worker, planner_cls
 
 
+@pytest.mark.parametrize(
+    ("answer", "reason"),
+    [("no", "declined_by_governor"), (None, "no_answer_from_governor")],
+)
+async def test_an_order_is_planned_only_after_the_governors_go(
+    answer: str | None, reason: str
+) -> None:
+    from will.autonomy.order_advice import OrderAdvice
+
+    planner = _planner(plan=[_task("file.edit", "src/foo.py")])
+    solve = AsyncMock(return_value=OrderResult(proposal_id="p-1"))
+    given: list[str | None] = [answer]
+
+    async def ask(_advice: OrderAdvice) -> str | None:
+        planner.create_execution_plan.assert_not_called()
+        return given[0]
+
+    advice = AsyncMock(return_value=OrderAdvice(order="x", facts=["f"], failure="x"))
+    with patch("will.autonomy.order_advice.get_advice", new=advice):
+        worker, planner_cls = await _order(planner, solve, ask=ask)
+        planner_cls.assert_not_called()
+        solve.assert_not_called()
+        _, outcome = worker._blackboard.post_observation.call_args.args
+        assert outcome["outcome"] == "not_started"
+        assert outcome["reason"] == reason
+
+        given[0] = "go"
+        worker, _ = await _order(planner, solve, ask=ask)
+    assert worker.proposal_id == "p-1"
+    planner.create_execution_plan.assert_awaited_once()
+
+
+async def test_no_advice_is_made_when_the_daily_limit_is_reached() -> None:
+    ask = AsyncMock()
+    cap = GovernanceInstrumentError(instrument="daily_spend_cap", reason="spent")
+    with patch("will.autonomy.order_advice.get_advice", new=AsyncMock()) as advice:
+        await _order(_planner(), cap=cap, ask=ask)
+    advice.assert_not_called()
+    ask.assert_not_called()
+
+
 async def test_an_order_reports_its_proposal_after_the_planners_reasons() -> None:
     """#905: the reasons are recorded before anyone can see the proposal,
     which names the run. #1728: the outcome says what the order cost."""
@@ -529,7 +575,13 @@ async def test_an_order_reports_its_proposal_after_the_planners_reasons() -> Non
     )
 
     run = f"goal_run.{worker.run_id}"
-    assert seen == [f"{run}.start", f"{run}.decision.1", "solved", f"{run}.outcome"]
+    assert seen == [
+        f"{run}.start",
+        f"{run}.advice",  # nobody to ask
+        f"{run}.decision.1",
+        "solved",
+        f"{run}.outcome",
+    ]
     assert worker.proposal_id == "proposal-123"
     assert worker.proposal_approval_required is True
     assert worker.result is not None and worker.result.ok is True

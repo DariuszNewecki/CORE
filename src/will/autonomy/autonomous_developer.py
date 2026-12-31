@@ -24,6 +24,7 @@ from types import MappingProxyType
 
 from shared.context import CoreContext
 from shared.logger import getLogger
+from will.autonomy.order_advice import AskGovernor
 from will.workers.goal_execution_worker import GoalExecutionWorker
 
 
@@ -102,6 +103,7 @@ async def develop_from_goal(
     task_id: str | None = None,
     legacy_direct_write: bool = False,
     probes: bool = False,
+    ask_governor: AskGovernor | None = None,
 ) -> tuple[bool, str]:
     """
     Execute a goal using constitutional workflow orchestration.
@@ -127,6 +129,9 @@ async def develop_from_goal(
             right after the run's start record (externally bound runs only;
             `core-admin runtime external-run --probes`). A failed probe ends
             the run before the goal with outcome APPARATUS_INTEGRITY_FAILED.
+        ask_governor: shows the advice on an order (a proposal-gated write) and
+            returns go or no; only go starts it. None: nobody can be asked, no
+            advice is made, and the order starts as before.
 
     Returns:
         (success, message) tuple. In proposal-gated mode (the default for a
@@ -170,6 +175,7 @@ async def develop_from_goal(
         task_id=task_id,
         create_proposal_only=create_proposal_only,
         probes=probes,
+        ask_governor=ask_governor,
     )
 
     try:

@@ -36,8 +36,6 @@ schedule).
 compatibility shim over this Worker: it constructs one instance per call and
 awaits `start()`, which owns registration, the liveness lease, the silence
 invariant, and uncaught-error Blackboard reporting (shared/workers/base.py).
-This worker's `run()` does not merely wrap that lifecycle for logging
-access — it performs the actual WorkflowOrchestrator execution.
 
 Correlation: one `run_id` is minted per execution via the existing
 `shared.activity_logging.activity_run` context manager, which also binds it
@@ -48,17 +46,10 @@ the currently-always-absent `CoreContext.session_id`) when stamping
 is correlated to this run's Blackboard evidence with no new column and no
 duplicated persistence.
 
-Out of scope for this worker (ADR-159 D4 / #872): external-target binding,
-target reconnaissance/comprehension. This worker executes exactly what
-`develop_from_goal` already executed today (CORE-internal goal, direct
-ActionExecutor calls) — it adds reconstructable evidence around that
-existing, already-governor-gated path; it does not change what that path is
-authorized to do.
-
 ADR-160 D3 (`create_proposal_only=True`, opt-in, default False): an order. The
-goal is planned via `PlannerAgent`; `will.autonomy.order_run` has the code
-written, makes one patch of it, checks that patch and submits it as a PENDING
-proposal (#1728). Nothing is written to the checkout in this mode.
+governor gets advice and says go (`will.autonomy.order_advice`), `PlannerAgent`
+plans the goal, and `will.autonomy.order_run` has the code written, checks it
+and submits it as a PENDING proposal (#1728). The checkout is not written to.
 """
 
 from __future__ import annotations
@@ -73,6 +64,7 @@ from shared.infrastructure.llm.spend_meter import Spend, measure_spend
 from shared.logger import getLogger
 from shared.models.workflow_models import PhaseResult, PhaseWorkflowResult
 from shared.workers.base import Worker
+from will.autonomy.order_advice import AskGovernor, governor_decides
 from will.orchestration.goal_run_probes import run_and_record_probes
 from will.orchestration.goal_run_records import (
     blackboard_safe,
@@ -98,16 +90,15 @@ class GoalExecutionWorker(Worker):
     Acting worker. Executes exactly one goal-driven CORE workflow via
     WorkflowOrchestrator and records its lifecycle to the Blackboard.
 
-    One instance per invocation — constructed by the caller (today, only
-    `develop_from_goal`) with the goal/workflow/write bound at construction
-    time, then driven through the normal `Worker.start()` lifecycle.
+    One instance per invocation, constructed by `develop_from_goal`.
 
-    `create_proposal_only=True` (ADR-160 D3, opt-in, default False): an order;
-    it ends in a PENDING proposal that carries the code CORE wrote, or in a
-    recorded reason why not. The checkout is not written to.
+    `create_proposal_only=True`: an order; it ends in a PENDING proposal that
+    carries the code CORE wrote, or in a recorded reason why not.
 
     `probes=True` (#895 U3, ADR-159 §A7): run the apparatus-integrity probes
     I-5/I-6 right after the start record; see `will.orchestration.goal_run_probes`.
+
+    `ask_governor` shows the advice on an order; without it nobody is asked.
     """
 
     declaration_name = "goal_execution_worker"
@@ -123,6 +114,7 @@ class GoalExecutionWorker(Worker):
         repo_root: Path | None = None,
         create_proposal_only: bool = False,
         probes: bool = False,
+        ask_governor: AskGovernor | None = None,
     ) -> None:
         super().__init__(repo_root=repo_root)
         self._context = context
@@ -132,6 +124,7 @@ class GoalExecutionWorker(Worker):
         self.task_id = task_id
         self.create_proposal_only = create_proposal_only
         self.probes = probes
+        self._ask_governor = ask_governor
         self.probe_records: list[dict[str, Any]] = []
         self.run_id: str | None = None
         self.result: PhaseWorkflowResult | None = None
@@ -233,7 +226,6 @@ class GoalExecutionWorker(Worker):
                     "Ensure src/body/infrastructure/bootstrap.py has been updated to v2.6."
                 )
 
-            # Vector store was resolved above, before the identity record.
             await resolve_brain_services(self._context)
 
             # #894 Unit 3 (item 3 of the ADR-159 remediation scope): explicit
@@ -382,6 +374,14 @@ class GoalExecutionWorker(Worker):
             return
 
         with measure_spend() as self.spend:
+            stop = await governor_decides(
+                self, run_id, self._context, self.goal, self._ask_governor, self.spend
+            )
+            if stop is not None:
+                await self._end_without_proposal(
+                    run_id, reason=stop.reason, detail=stop.detail
+                )
+                return
             await self._plan_and_solve(run_id)
 
     async def _plan_and_solve(self, run_id: str) -> None:
