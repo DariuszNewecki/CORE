@@ -127,6 +127,9 @@ class CodeGenerator:
             confidence=0.9,
         )
 
+        # The rules for the file being written travel with the prompt (#1733).
+        target_files = [target_file]
+
         # test_generation uses a purpose-built prompt with test-specific
         # system rules (absolute imports, no hallucination, pytest constraints).
         # The same RemoteCoder client is used — only the prompt template changes.
@@ -139,12 +142,14 @@ class CodeGenerator:
                 },
                 client=generator,
                 user_id="coder_agent_a2",
+                target_files=target_files,
             )
         else:
             raw_response = await self._code_gen_model.invoke(
                 context={"task_step": enriched_prompt},
                 client=generator,
                 user_id="coder_agent_a2",
+                target_files=target_files,
             )
 
         # OBSERVABILITY FIX: Log raw LLM response for debugging

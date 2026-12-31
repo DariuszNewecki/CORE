@@ -191,6 +191,7 @@ class CoderAgent:
             },
             client=client,
             user_id="reflex_repair",
+            target_files=[task.params.file_path] if task.params.file_path else None,
         )
 
         from shared.utils.parsing import extract_python_code_from_response
