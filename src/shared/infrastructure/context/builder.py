@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any
 
 from shared.config import settings
 from shared.infrastructure.intent.intent_repository import get_intent_repository
+from shared.infrastructure.intent.law_roots import law_path
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.infrastructure.knowledge.knowledge_service import KnowledgeService
 from shared.logger import getLogger
@@ -618,7 +619,8 @@ class ContextBuilder:
             if self.workspace and self.workspace.exists(rel_path):
                 return self.workspace.read_text(rel_path)
 
-            abs_path = settings.REPO_PATH / rel_path
+            # On live the law is kept beside the code, not inside it (#1734).
+            abs_path = law_path(settings.REPO_PATH, rel_path)
             if abs_path.exists():
                 return abs_path.read_text(encoding="utf-8")
         except Exception as e:

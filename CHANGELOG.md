@@ -16,6 +16,12 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **An order works in a normal terminal.** CORE starts ruff with its own Python instead of looking for it on `PATH`.
+- **Search hits in the law are read where a service keeps the law (#1734).** They were reported as not readable when the law is
+  kept beside the code. The planner's warning "Qdrant not available" now appears only when that is so.
+- **The advice on an order is clearer.** A go without a reason says "no separate reason given", and the label "Problem:" is no
+  longer doubled.
+
 - **A submitted change is no longer refused because its test file also holds integration tests (#1688).** The check leaves
   those tests out on purpose; it now passes when every test that ran passed.
 

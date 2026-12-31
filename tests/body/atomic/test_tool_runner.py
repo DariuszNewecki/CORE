@@ -4,8 +4,11 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
+import pytest
 
 from body.atomic.tool_runner import ToolRunner
 
@@ -71,7 +74,7 @@ def test_run_ruff_paths_skips_files_the_patch_deleted(tmp_path: Path) -> None:
         mock_run.return_value = MagicMock(returncode=0)
         assert ToolRunner.run_ruff_paths(tmp_path, ["kept.py", "deleted.py"]) is True
         args = mock_run.call_args[0][0]
-    assert args == ["ruff", "check", "kept.py"]
+    assert args == [sys.executable, "-P", "-m", "ruff", "check", "kept.py"]
 
 
 # ID: 3cbba9e9-bbba-4e1b-a3b8-08128faef7fe
@@ -119,3 +122,30 @@ def test_ruff_fixed_repairs_a_generated_test_and_survives_a_ruff_error(
     assert fixed == clean
     (tmp_path / "ruff.toml").write_text("not valid")
     assert ToolRunner.ruff_fixed(tmp_path, "tests/test_g.py", clean) == clean
+
+
+_BAD = "import os\n\n\ndef test_x() -> None:\n    assert undefined_name\n"
+
+
+def _every_ruff_run(root: Path) -> None:
+    (root / "good.py").write_text("x = 1\n")
+    (root / "bad.py").write_text(_BAD)
+    assert ToolRunner.run_ruff_paths(root, ["good.py"]) is True
+    assert ToolRunner.run_ruff_paths(root, ["bad.py"]) is False
+    assert "F821" in ToolRunner.ruff_report(root, ["bad.py"])
+    assert "F821" in ToolRunner.ruff_unfixable_errors(root, "bad.py", _BAD)
+    assert "import os" not in ToolRunner.ruff_fixed(root, "bad.py", _BAD)
+
+
+def test_ruff_is_found_when_path_does_not_name_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A normal terminal does not have the release's own programs on PATH."""
+    monkeypatch.setenv("PATH", "/nowhere")
+    _every_ruff_run(tmp_path)
+
+
+def test_a_ruff_module_in_the_patched_tree_is_not_run(tmp_path: Path) -> None:
+    (tmp_path / "ruff.py").write_text("open('it_ran', 'w').close()\n")
+    _every_ruff_run(tmp_path)
+    assert not (tmp_path / "it_ran").exists()

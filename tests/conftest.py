@@ -38,6 +38,18 @@ async def db_session() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+_SET_EXPLICITLY = frozenset(settings.model_fields_set)
+
+
+@pytest.fixture(autouse=True)
+def _settings_forget_what_an_earlier_test_set() -> None:
+    """``monkeypatch.setattr(settings, "REPO_PATH", ...)`` puts the old value back,
+    but pydantic still counts the field as set explicitly, and
+    ``configured_repo_root`` decides on that. Done before a test: after it,
+    ``monkeypatch`` may restore the value, and so mark the field, later still."""
+    settings.model_fields_set.intersection_update(_SET_EXPLICITLY)
+
+
 @pytest_asyncio.fixture(autouse=True)
 async def _dispose_db_engines_after_each_test() -> AsyncGenerator[None, None]:
     yield

@@ -51,6 +51,8 @@ _HEADING = re.compile(
 _OUTCOME = re.compile(
     r"[\s*_`\"']*(go|ask|advise[_ ]against)(?:[*_`\"']+|(?=\s*(?:$|[:.;\u2013\u2014\n]|- )))",
 )
+# The screen writes this label itself.
+_PROBLEM_LABEL = re.compile(r"^(?:the )?problem\s*[:\u2013\u2014]\s*", re.I)
 _ANOTHER = re.compile(r"\s*(?:/|\||or\b)")
 
 
@@ -259,10 +261,12 @@ def read_answer(answer: str) -> AdviceSummary | None:
     rest = _plain(rest).lstrip(" :.;,-\u2013\u2014")
     kind = outcome[1].replace("_", " ")
     asks = kind == "ask"
+    # A go needs no reason of its own: the answer's other parts carry it.
+    no_reason = "no separate reason given" if kind == GO else "not stated"
     return AdviceSummary(
         outcome=kind,
-        problem=_plain(parts["WHY"]) or "not stated",
-        why="see the question" if asks else rest or "not stated",
+        problem=_PROBLEM_LABEL.sub("", _plain(parts["WHY"])) or "not stated",
+        why="see the question" if asks else rest or no_reason,
         question=(rest or "not stated") if asks else "none",
     )
 

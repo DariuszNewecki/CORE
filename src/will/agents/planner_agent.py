@@ -61,6 +61,7 @@ class PlannerAgent:
                 cognitive_service=cognitive_service,
                 qdrant_service=qdrant_service,
             )
+        else:
             logger.warning("PlannerAgent: Qdrant not available, policy RAG disabled.")
 
         # Load PromptModel artifact once
