@@ -319,3 +319,82 @@ def test_SplitPlan_validate():
     )
     with pytest.raises(SplitPlanError, match="must match"):
         plan_mismatch.validate()
+
+
+# ID: 5eceb927-697a-4f8f-bcd2-31ab51d0abab
+def test_SplitPlan_from_llm_json():
+    # --- normal case: plain JSON object ---
+    raw = json.dumps(
+        {
+            "source_file": "src/foo.py",
+            "new_package_name": "foo",
+            "confidence": 0.75,
+            "can_split": True,
+            "modules": [
+                {
+                    "module_name": "part_a",
+                    "symbols": ["alpha", "beta"],
+                    "rationale": "first half",
+                    "is_class_split": False,
+                },
+                {
+                    "module_name": "part_b",
+                    "symbols": ["gamma"],
+                    "rationale": "second half",
+                    "is_class_split": True,
+                },
+            ],
+        }
+    )
+    plan = SplitPlan.from_llm_json(raw)
+    assert isinstance(plan, SplitPlan)
+    assert plan.source_file == "src/foo.py"
+    assert plan.new_package_name == "foo"
+    assert plan.confidence == pytest.approx(0.75)
+    assert len(plan.modules) == 2
+    assert plan.modules[0].module_name == "part_a"
+    assert plan.modules[0].symbols == ["alpha", "beta"]
+    assert plan.modules[0].rationale == "first half"
+    assert plan.modules[0].is_class_split is False
+    assert plan.modules[1].module_name == "part_b"
+    assert plan.modules[1].symbols == ["gamma"]
+    assert plan.modules[1].rationale == "second half"
+    assert plan.modules[1].is_class_split is True
+
+    # --- normal case: fenced JSON response is unwrapped ---
+    fenced = "```json\n" + raw + "\n```"
+    fenced_plan = SplitPlan.from_llm_json(fenced)
+    assert fenced_plan.source_file == "src/foo.py"
+    assert fenced_plan.new_package_name == "foo"
+    assert len(fenced_plan.modules) == 2
+
+    # --- failure: malformed JSON ---
+    with pytest.raises(SplitPlanError) as exc_info:
+        SplitPlan.from_llm_json("{not valid json")
+    assert "Malformed JSON" in str(exc_info.value)
+
+    # --- failure: JSON is not an object ---
+    with pytest.raises(SplitPlanError) as exc_info:
+        SplitPlan.from_llm_json("[1, 2, 3]")
+    assert "Expected a JSON object" in str(exc_info.value)
+    assert "list" in str(exc_info.value)
+
+    # --- failure: LLM declined to split ---
+    with pytest.raises(SplitPlanError) as exc_info:
+        SplitPlan.from_llm_json(json.dumps({"can_split": False, "reason": "too small"}))
+    assert "llm_declined" in str(exc_info.value)
+    assert "too small" in str(exc_info.value)
+
+    # --- failure: validation failure (mismatched package name rejected by validate) ---
+    with pytest.raises(SplitPlanError) as exc_info:
+        SplitPlan.from_llm_json(
+            json.dumps(
+                {
+                    "source_file": "src/foo.py",
+                    "new_package_name": "wrong_name",
+                    "confidence": 0.0,
+                    "modules": [],
+                }
+            )
+        )
+    assert str(exc_info.value)
