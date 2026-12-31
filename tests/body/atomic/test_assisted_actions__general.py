@@ -222,6 +222,50 @@ async def test_no_test_targets_is_a_failure_not_a_pass(tmp_path: Path) -> None:
     run_tests.assert_not_called()
 
 
+async def _run_one_file(root: Path, **data: Any) -> tuple[bool, list[str]]:
+    run = MagicMock(ok=False, data={"error": "the run's own words", **data})
+    why: list[str] = []
+    with patch("body.sandbox.repo_tests.run_tests", AsyncMock(return_value=run)):
+        passed = await _run_test_files(
+            "assisted.validate_diff", root, ["tests/test_mixed.py"], why
+        )
+    return passed, why
+
+
+# ID: 5b0d3c1e-6f0a-4c39-9a53-0e4b6a0f7d21
+async def test_passing_tests_beside_left_out_integration_tests_are_a_pass(
+    tmp_path: Path,
+) -> None:
+    """The sandbox service calls this run partial, so not ok (#1688)."""
+    passed, why = await _run_one_file(
+        tmp_path, status="passed", completeness="partial", exit_code=0
+    )
+    assert passed is True
+    assert why == []
+
+
+# ID: 0a6f8a55-2f0b-4d0e-8c0f-6f1d1f3f9b7c
+async def test_a_failed_test_beside_left_out_ones_is_still_a_failure(
+    tmp_path: Path,
+) -> None:
+    passed, why = await _run_one_file(
+        tmp_path, status="failed", completeness="partial", exit_code=1
+    )
+    assert passed is False
+    assert why and why[0].startswith("tests/test_mixed.py: ")
+
+
+# ID: 9d3b7f42-1c5e-4f7a-b0a8-3e2c7d5a6e18
+async def test_a_file_whose_every_test_is_left_out_is_still_a_failure(
+    tmp_path: Path,
+) -> None:
+    passed, why = await _run_one_file(
+        tmp_path, status="not_run", completeness="none", exit_code=5
+    )
+    assert passed is False
+    assert why and why[0].startswith("tests/test_mixed.py: ")
+
+
 # ID: c963e2a0-b57c-4b2e-b525-e433bc542243
 async def test_general_fails_when_no_test_covers_the_change(tmp_path: Path) -> None:
     result, run_tests, _ = await _validate(_repo(tmp_path), _MODIFY_ONLY, _CLEAN_AUDIT)

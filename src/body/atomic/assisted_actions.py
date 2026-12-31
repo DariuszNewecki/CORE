@@ -794,7 +794,8 @@ async def _run_test_files(
 
     No targets is False: zero tests collected verified nothing, so it is a
     failure, not a pass. A target that collects no test is already not ok
-    (``run_tests`` reports it ``not_run``).
+    (``run_tests`` reports it ``not_run``). Integration tests that the filter
+    leaves out beside passing ones are no failure (#1688).
     """
     from body.sandbox.repo_tests import run_tests
 
@@ -809,7 +810,7 @@ async def _run_test_files(
             repo_root=wt_path,
             markers=_GENERAL_TEST_MARKERS,
         )
-        if not result.ok:
+        if not result.ok and not passed_what_was_asked(result.data):
             passed = False
             failures.append(f"{target}: {describe_test_failure(result.data)}")
     return passed
