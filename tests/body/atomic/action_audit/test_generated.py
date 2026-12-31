@@ -237,3 +237,120 @@ def test_ActionAuditRecorder():
     assert out5 is None, "recovery on a later attempt must return None"
     assert call_counter["n"] == 3
     assert len(sleep_calls) == 2
+
+
+from types import SimpleNamespace
+
+
+# ID: 7ff28cf6-4220-44cb-b06e-8336e36e575e
+def test_ActionAuditRecorder_record():
+    # ID: 45d62eee-e9df-44ee-abeb-9b6bbf2ac931
+    async def run():
+        definition = SimpleNamespace(action_id="file.write", impact_level="high")
+        ok_result = SimpleNamespace(
+            ok=True,
+            data={"path": "/tmp/x.py"},
+            duration_sec=1.5,
+        )
+
+        core_context = SimpleNamespace(
+            session_id="sess-123",
+            registry=SimpleNamespace(session=MagicMock()),
+        )
+        recorder = ActionAuditRecorder(core_context)
+        recorder._AUDIT_MAX_ATTEMPTS = 2
+        recorder._AUDIT_BACKOFF_BASE_SEC = 0.01
+
+        # --- Normal case: first attempt persists successfully ---
+        session = AsyncMock()
+        session.begin = MagicMock()
+        begin_ctx = AsyncMock()
+        begin_ctx.__aenter__ = AsyncMock(return_value=None)
+        begin_ctx.__aexit__ = AsyncMock(return_value=False)
+        session.begin.return_value = begin_ctx
+        session.execute = AsyncMock()
+
+        sess_ctx = AsyncMock()
+        sess_ctx.__aenter__ = AsyncMock(return_value=session)
+        sess_ctx.__aexit__ = AsyncMock(return_value=False)
+        core_context.registry.session.return_value = sess_ctx
+
+        with patch(
+            "body.atomic.action_audit.asyncio.sleep", new=AsyncMock()
+        ) as mock_sleep:
+            res = await ActionAuditRecorder.record(
+                recorder, definition, ok_result, True
+            )
+            assert res is None
+            assert session.execute.await_count == 1
+            assert mock_sleep.await_count == 0
+
+            params = session.execute.await_args.args[1]
+            assert params["atype"] == "file.write"
+            assert params["ok"] is True
+            assert params["path"] == "/tmp/x.py"
+            assert params["err"] is None
+            assert params["agent"] == "ActionExecutor"
+            assert params["dur"] == 1500
+            meta = json.loads(params["meta"])
+            assert meta["write_mode"] is True
+            assert meta["impact"] == "high"
+            assert meta["session_id"] == "sess-123"
+
+        # --- Failure case, write action: all attempts fail -> returns AUDIT_GAP ---
+        session.execute = AsyncMock(side_effect=RuntimeError("db down"))
+        with patch(
+            "body.atomic.action_audit.asyncio.sleep", new=AsyncMock()
+        ) as mock_sleep:
+            res = await ActionAuditRecorder.record(
+                recorder, definition, ok_result, True
+            )
+            assert res is not None
+            assert res.startswith("AUDIT_GAP: write action file.write")
+            assert "2 attempts" in res
+            assert "db down" in res
+            assert session.execute.await_count == 2
+            assert mock_sleep.await_count == 1
+
+        # --- Failure case, read action: all attempts fail -> returns None ---
+        session.execute = AsyncMock(side_effect=RuntimeError("db down"))
+        with patch(
+            "body.atomic.action_audit.asyncio.sleep", new=AsyncMock()
+        ) as mock_sleep:
+            res = await ActionAuditRecorder.record(
+                recorder, definition, ok_result, False
+            )
+            assert res is None
+            assert session.execute.await_count == 2
+            assert mock_sleep.await_count == 1
+
+        # --- ok=False result: error extracted, file_path fallback, no session_id fallback ---
+        no_sid_context = SimpleNamespace(
+            registry=SimpleNamespace(session=MagicMock()),
+        )
+        recorder_no_sid = ActionAuditRecorder(no_sid_context)
+        recorder_no_sid._AUDIT_MAX_ATTEMPTS = 2
+        recorder_no_sid._AUDIT_BACKOFF_BASE_SEC = 0.01
+        no_sid_context.registry.session.return_value = sess_ctx
+
+        err_result = SimpleNamespace(
+            ok=False,
+            data={"file_path": "/tmp/y.py", "error": "boom"},
+            duration_sec=0.25,
+        )
+        session.execute = AsyncMock()
+        with patch("body.atomic.action_audit.asyncio.sleep", new=AsyncMock()):
+            res = await ActionAuditRecorder.record(
+                recorder_no_sid, definition, err_result, False
+            )
+            assert res is None
+            params = session.execute.await_args.args[1]
+            assert params["ok"] is False
+            assert params["path"] == "/tmp/y.py"
+            assert params["err"] == "boom"
+            assert params["dur"] == 250
+            meta = json.loads(params["meta"])
+            assert meta["write_mode"] is False
+            assert meta["session_id"] is None
+
+    asyncio.run(run())
