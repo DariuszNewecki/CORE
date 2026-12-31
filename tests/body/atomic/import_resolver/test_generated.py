@@ -91,3 +91,146 @@ def test_ImportResolver():
     )
     result3 = resolver.resolve(source3, ["f"])
     assert result3 == ["import xml.etree.ElementTree"]
+
+
+import ast
+
+
+# ID: 56bc64c3-0a4f-4543-be0d-c6d608b4f2da
+def test_ImportResolver_resolve():
+    source = (
+        "from __future__ import annotations\n"
+        "import os\n"
+        "from logging import getLogger\n"
+        "from typing import TYPE_CHECKING\n"
+        "if TYPE_CHECKING:\n"
+        "    import pathlib\n"
+        "logger = getLogger(__name__)\n"
+        "CONST = 1\n"
+        "UNUSED = 2\n"
+        "def foo():\n"
+        "    logger.info(os.getcwd())\n"
+        "    return CONST\n"
+    )
+
+    resolver = ImportResolver()
+
+    # Helpers that are part of the class; exercise them directly where possible
+    # and use lightweight stubs where the class interface is not shown.
+    # ID: 520103f0-9581-4d00-a8c6-314eed4816c7
+    def node_source(node, lines):
+        segment = ast.get_source_segment("".join(lines), node)
+        return segment if segment is not None else ""
+
+    # ID: 09838e28-3f34-4386-b9be-a6a27b4da5e1
+    def attribute_root(node):
+        while isinstance(node, ast.Attribute) and isinstance(node.value, ast.Attribute):
+            node = node.value
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            return node.value.id
+        return None
+
+    # ID: 7b988649-6cd1-40b5-9170-1f067236a802
+    def is_type_checking_guard(node):
+        test = node.test
+        if isinstance(test, ast.Name):
+            return test.id == "TYPE_CHECKING"
+        if isinstance(test, ast.Attribute):
+            return test.attr == "TYPE_CHECKING"
+        return False
+
+    captured_names = []
+
+    # ID: 8b0a76cc-e7f0-47c4-a795-e044b8c7f857
+    def collect_references(tree, symbol_names):
+        captured_names.append(list(symbol_names))
+        # Collect all Name/Attribute roots appearing inside matching top-level defs.
+        found = set()
+        for node in ast.iter_child_nodes(tree):
+            if (
+                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+                and node.name in symbol_names
+            ):
+                for child in ast.walk(node):
+                    if isinstance(child, ast.Name):
+                        found.add(child.id)
+                    elif isinstance(child, ast.Attribute):
+                        root = attribute_root(child)
+                        if root:
+                            found.add(root)
+        return found
+
+    # ID: efb952a7-a246-45cd-af9f-5671de183478
+    def import_provides(node, needed_names):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                provided = alias.asname or alias.name.split(".")[0]
+                if provided in needed_names or alias.name.split(".")[0] in needed_names:
+                    return True
+            return False
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "*":
+                    return False
+                provided = alias.asname or alias.name
+                if provided in needed_names:
+                    return True
+            return False
+        return False
+
+    # Bind or patch the helper methods on the instance (resolver may be a
+    # dataclass/class expecting attributes); use setattr safely.
+    for name, method in (
+        ("_node_source", node_source),
+        ("_attribute_root", attribute_root),
+        ("_is_type_checking_guard", is_type_checking_guard),
+        ("_collect_references", collect_references),
+        ("_import_provides", import_provides),
+    ):
+        setattr(resolver, name, method)
+
+    result = resolver.resolve(source, ["foo"])
+
+    # Future import always first.
+    assert result[0].strip() == "from __future__ import annotations"
+
+    # TYPE_CHECKING block included before regular imports.
+    assert any("if TYPE_CHECKING:" in line for line in result)
+    assert any("import pathlib" in line for line in result)
+    tc_idx = next(i for i, line in enumerate(result) if "if TYPE_CHECKING:" in line)
+    os_idx = next(i for i, line in enumerate(result) if line.strip() == "import os")
+    assert tc_idx < os_idx
+
+    # Regular imports used by foo are matched.
+    assert "import os" in [line.strip() for line in result]
+    assert any("from logging import getLogger" in line for line in result)
+
+    # Unused import not present.
+    assert not any(
+        "typing" in line and "from typing" in line and "pathlib" not in line
+        for line in result
+    )
+
+    # Module-level assignments needed indirectly: logger (via foo) and CONST.
+    # logger references getLogger, so getLogger import is required.
+    joined = "\n".join(result)
+    assert "logger = getLogger(__name__)" in joined
+    assert "CONST = 1" in joined
+    assert "UNUSED = 2" not in joined
+
+    # Assignment definitions placed after regular imports.
+    assign_idx = next(
+        i for i, line in enumerate(result) if "logger = getLogger" in line
+    )
+    assert os_idx < assign_idx
+
+    # collect_references invoked with requested symbol names.
+    assert captured_names == [["foo"]]
+
+    # Failure path: invalid source raises SyntaxError.
+    failed = False
+    try:
+        resolver.resolve("def broken(:\n", ["foo"])
+    except SyntaxError:
+        failed = True
+    assert failed, "resolve must propagate SyntaxError from ast.parse"
