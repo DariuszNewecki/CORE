@@ -85,6 +85,7 @@ migrations:
     - 20261016_1105_remove_test_worker_rows.sql
     - 20261102_1390_system_config_row.sql
     - 20261223_896_blackboard_subject_prefix_index.sql
+    - 20261231_claude_sonnet_5_5_rate.sql
 
   # -- per-migration verification probes (ADR-162 D3/D6/D12 §2) --------------
   # Each `verify` returns one boolean. Structural probes read the catalog;
@@ -326,6 +327,14 @@ migrations:
                          and indisvalid
                          and pg_get_indexdef(indexrelid)
                              like '%(subject text_pattern_ops, status)')
+    # Checked again at every start, so it may not demand the row: a fresh install
+    # is recorded without it and may hold other prices, and an undo removes it.
+    20261231_claude_sonnet_5_5_rate.sql:
+      verify: >-
+        select not exists (select 1 from core.llm_resource_rates
+                           where model_snapshot = 'claude-sonnet-5-5'
+                             and effective_from = '2026-12-31 00:00:00+00'
+                             and (input_per_mtok, output_per_mtok) <> (2, 10))
 
   # -- declared baselines (ADR-162 D3/D4) ----------------------------------
   # `status` suggests the LATEST baseline whose probes all hold (read-only);
