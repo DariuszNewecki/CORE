@@ -121,3 +121,30 @@ def test_what_does_not_fit_is_named(src: Path, monkeypatch) -> None:
 
 def test_nothing_of_cores_own(src: Path) -> None:
     assert describe_available_code(src, "import json\nfrom os import path\n") == ""
+
+
+def test_a_class_named_in_the_task_is_shown_with_the_types_of_its_fields(
+    src: Path,
+) -> None:
+    # The file does not import Store yet, so the import alone shows nothing.
+    assert describe_available_code(src, "import os\n") == ""
+    (src / "body" / "shelf.py").write_text(
+        "from body.store import Store\n\n\nclass BookShelf:\n    stores: list[Store]\n"
+    )
+    shown = describe_available_code(src, "import os\n", "Count what a BookShelf has.")
+    assert shown.index("# body.shelf.BookShelf") < shown.index("# body.store.Store")
+    assert "def put(self, key: str, *, twice: bool=False) -> bool: ..." in shown
+
+
+def test_what_the_task_names_is_kept_when_there_is_no_room_for_all(
+    src: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (src / "shared" / "tiny.py").write_text("class TinyThing:\n    size: int\n")
+    monkeypatch.setattr(available_code, "MAX_CHARS", 100)
+    shown = describe_available_code(
+        src, "from body.store import Store\n", "Use TinyThing."
+    )
+    assert "    size: int" in shown
+    assert "not shown here: body.store.Store" in shown
+    # A plain word is not a class name.
+    assert "TinyThing" not in describe_available_code(src, "", "a Tiny thing")

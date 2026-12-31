@@ -114,7 +114,12 @@ class CoderAgent:
 
         pattern_id = self.pattern_validator.infer_pattern_id(task)
         requirements = self.pattern_validator.get_pattern_requirements(pattern_id)
-        context_str = f"Mission Goal: {goal}{self._drafting_context(task)}"
+        path, workspace = task.params.file_path, self.workspace
+        current = ""
+        if workspace is not None and path and workspace.exists(path):
+            current = workspace.read_text(path)
+        usable = self._usable_code(task, goal, current)
+        context_str = f"Mission Goal: {goal}{usable}{self._drafting_context(task)}"
 
         code_or_refusal = await self.code_generator.generate_code(
             task, goal, context_str, pattern_id, requirements
@@ -129,6 +134,30 @@ class CoderAgent:
         )
 
         return code
+
+    def _usable_code(self, task: ExecutionTask, goal: str, source: str) -> str:
+        """The real definitions of the CORE types the order names and *source*
+        imports, so that the author need not guess what they offer. Context that
+        cannot be made is a WARNING, and the prompt says so too."""
+        path = task.params.file_path
+        if self.context_service is None or not path or not path.endswith(".py"):
+            return ""
+        text = f"{goal}\n{task.step}"
+        try:
+            try:
+                shown = self.context_service.available_code(source, text)
+            except SyntaxError:  # a draft sent back because it is not Python
+                shown = self.context_service.available_code("", text)
+        except Exception as exc:
+            logger.warning("Cannot tell what %s can use - %s", path, exc)
+            shown = f"(could not be read: {exc})"
+        if not shown:
+            return ""
+        return (
+            "\n\n## CORE types and functions for this step, from CORE's own source\n"
+            "Use the names shown here; do not guess others. Where this same change "
+            f"already rewrote a file, the rewritten text counts.\n{shown}"
+        )
 
     def _drafting_context(self, task: ExecutionTask) -> str:
         """The file as it is now, and what this change has drafted so far.
@@ -180,7 +209,7 @@ class CoderAgent:
             )
             if module_source_context
             else ""
-        )
+        ) + self._usable_code(task, goal, previous_code or "")
         response = await model.invoke(
             context={
                 "goal": goal,
