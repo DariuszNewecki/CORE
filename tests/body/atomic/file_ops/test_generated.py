@@ -114,3 +114,54 @@ async def test_action_edit_file():
             await action_edit_file("/etc/passwd", "boom", ctx)
 
     failing.assert_awaited_once_with("file.edit", "/etc/passwd", "boom", ctx, False)
+
+
+from body.atomic.file_ops import action_read_file
+from shared.action_types import ActionImpact
+
+
+# ID: 869da4a8-a194-45c7-9acd-3c0b7cac3cb0
+def test_action_read_file(tmp_path):
+    import asyncio
+
+    # Prepare a real file in the repo path so the normal path exercises the
+    # actual read logic without mocking filesystem I/O.
+    (tmp_path / "hello.txt").write_text("hello world", encoding="utf-8")
+
+    core_context = MagicMock()
+    core_context.git_service.repo_path = tmp_path
+
+    # Normal case: existing file is read successfully.
+    with authorize_execution("file.read"):
+        result = asyncio.run(action_read_file("hello.txt", core_context))
+
+    assert isinstance(result, ActionResult)
+    assert result.action_id == "file.read"
+    assert result.ok is True
+    assert result.data == {"content": "hello world", "path": "hello.txt"}
+    assert result.impact == ActionImpact.READ_ONLY
+    assert result.duration_sec >= 0.0
+
+    # Failure case: missing file triggers FileNotFoundError which is caught.
+    with authorize_execution("file.read"):
+        result_missing = asyncio.run(
+            action_read_file("does_not_exist.txt", core_context)
+        )
+
+    assert isinstance(result_missing, ActionResult)
+    assert result_missing.action_id == "file.read"
+    assert result_missing.ok is False
+    assert "error" in result_missing.data
+    assert "File not found: does_not_exist.txt" in result_missing.data["error"]
+    assert result_missing.impact is None
+    assert result_missing.duration_sec >= 0.0
+
+    # Failure case: unreadable content (e.g. invalid UTF-8) is caught too.
+    (tmp_path / "binary.bin").write_bytes(b"\xff\xfe\x00\x01")
+
+    with authorize_execution("file.read"):
+        result_decode = asyncio.run(action_read_file("binary.bin", core_context))
+
+    assert result_decode.ok is False
+    assert "error" in result_decode.data
+    assert result_decode.impact is None
