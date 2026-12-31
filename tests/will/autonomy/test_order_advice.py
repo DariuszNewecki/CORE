@@ -277,6 +277,30 @@ def test_the_parts_come_from_the_answer() -> None:
     assert asks is not None and asks.question.startswith("A or B?")
 
 
+@pytest.mark.parametrize(
+    ("outcome", "why"),
+    [
+        ("go", "no separate reason given"),
+        ("go: small and safe", "small and safe"),
+        ("advise_against", "not stated"),
+    ],
+)
+def test_a_go_without_a_reason_says_so_plainly(outcome: str, why: str) -> None:
+    summary = read_answer(f"{ANSWER.split('OUTCOME')[0]}OUTCOME: {outcome}")
+    assert summary is not None
+    assert summary.why == why
+
+
+@pytest.mark.parametrize("label", ["Problem: ", "**Problem:** ", "The problem: "])
+def test_the_problem_is_shown_without_its_own_label(label: str) -> None:
+    head, rest = ANSWER.split("TRUE", 1)
+    before = read_answer(ANSWER)
+    body = f"WHY: {label}A path is missed. A second problem: it is silent.\nTRUE"
+    summary = read_answer(head.split("WHY")[0] + body + rest)
+    assert before is not None and summary is not None
+    assert summary.problem == "A path is missed. A second problem: it is silent."
+
+
 async def test_the_real_look_up_runs_beside_the_event_loop(monkeypatch) -> None:
     import threading
 

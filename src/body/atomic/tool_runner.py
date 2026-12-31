@@ -17,9 +17,16 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 from shared.infrastructure.git_service import SAFE_GIT_OPTIONS
+
+
+# The ruff installed beside this interpreter, not one that PATH may lack. ``-P``
+# keeps the current directory, the patched worktree, off the import path: a
+# ``ruff.py`` in a patch would run here otherwise.
+_RUFF = (sys.executable, "-P", "-m", "ruff")
 
 
 # ID: f8d1f6c2-4218-45eb-aa05-be4869d59da1
@@ -54,7 +61,7 @@ class ToolRunner:
     def run_ruff(worktree: Path, files: list[str]) -> bool:
         """Run ``ruff check`` on *files* within *worktree*. Returns True on clean."""
         proc = subprocess.run(
-            ["ruff", "check", *files],
+            [*_RUFF, "check", *files],
             cwd=str(worktree),
             text=True,
             capture_output=True,
@@ -69,7 +76,7 @@ class ToolRunner:
         """``ruff check --fix`` on stdin as *rel_path*; nothing written."""
         return subprocess.run(
             [
-                "ruff",
+                *_RUFF,
                 "check",
                 "--fix",
                 "--unsafe-fixes",
@@ -132,7 +139,7 @@ class ToolRunner:
         if not present:
             return ""
         proc = subprocess.run(
-            ["ruff", "check", "--output-format", "concise", *present],
+            [*_RUFF, "check", "--output-format", "concise", *present],
             cwd=str(worktree),
             text=True,
             capture_output=True,
