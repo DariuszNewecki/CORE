@@ -299,7 +299,9 @@ class PromptModel:
             user_id:      Audit identifier.
             target_files: File paths the LLM will generate or modify.
                           Used to resolve and inject applicable constitutional
-                          rules. Falls back to manifest.scope_layers if omitted.
+                          rules. An empty list means that no file is known yet:
+                          the rules that always apply are injected. Falls back to
+                          manifest.scope_layers if omitted.
 
         Returns:
             Validated AI response string.
@@ -324,7 +326,9 @@ class PromptModel:
 
         # 3. Resolve target_files for envelope
         #    Priority: explicit target_files > scope_layers hint from manifest
-        resolved_files = target_files or _expand_scope_layers(manifest.scope_layers)
+        resolved_files = target_files
+        if resolved_files is None:
+            resolved_files = _expand_scope_layers(manifest.scope_layers) or None
 
         # 4. Assemble system prompt: system.txt + envelope + examples
         system_prompt = self._build_system_prompt(artifact, resolved_files)
@@ -339,7 +343,7 @@ class PromptModel:
             manifest.id,
             manifest.role,
             user_id,
-            sorted(_resolve_layers_for_log(resolved_files)),
+            sorted(_resolve_layers_for_log(resolved_files or [])),
             manifest.output_format,
             bool(response_format),
         )
@@ -497,7 +501,7 @@ class PromptModel:
     @staticmethod
     def _build_system_prompt(
         artifact: PromptModelArtifact,
-        target_files: list[str],
+        target_files: list[str] | None,
     ) -> str:
         """
         Assemble the final system prompt.
@@ -512,7 +516,7 @@ class PromptModel:
         parts = [artifact.system_text]
 
         # Constitutional envelope — injected between task prompt and examples
-        if target_files:
+        if target_files is not None:
             envelope = ConstitutionalEnvelope.build(target_files)
             if envelope.text:
                 parts.append("")

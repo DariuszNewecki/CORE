@@ -814,7 +814,7 @@ def test_live_external_run_against_disposable_database(tmp_path: Path) -> None:
     assert f"goal_run.{run_id}.outcome" in subjects
     start_entry = next(e for e in doc["entries"] if e["subject"].endswith(".start"))
     assert start_entry["payload"]["policy_counsel"].startswith("unavailable"), (
-        "ruling C: the run's own identity records the absent vector store"
+        "ruling C: the run's own identity says that the planner got no rules"
     )
     assert tb["seed_hash"] and len(tb["seed_hash"]) == 64
     outcome_entry = next(e for e in doc["entries"] if e["subject"].endswith(".outcome"))

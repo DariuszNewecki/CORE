@@ -75,9 +75,13 @@ class _StubPlanner:
         self.tracer = _StubTracer()
 
     async def create_execution_plan(
-        self, goal: str, reconnaissance_report: str = ""
+        self,
+        goal: str,
+        reconnaissance_report: str = "",
+        target_files: list[str] | None = None,
     ) -> list[object]:
         self.received_recon = reconnaissance_report
+        self.received_files = target_files
         return [_StubStep()]
 
 
@@ -123,6 +127,19 @@ async def test_reconnaissance_report_reaches_the_planner(tmp_path: Path) -> None
     assert result.ok is True
     assert planner.received_recon is not None
     assert "TARGET RECONNAISSANCE" in planner.received_recon
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("binding", "files"), [(None, ["src/a.py"]), ("bound", None)])
+async def test_the_rules_are_only_asked_for_cores_own_code(
+    tmp_path: Path, binding: str | None, files: list[str] | None
+) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src/a.py").write_text("")
+    phase, planner = _phase(tmp_path, _StubRecon(_recon_ok()))
+    phase.context.target_binding = binding
+    await phase.execute(_StubWorkflowContext("change src/a.py"))
+    assert planner.received_files == files
 
 
 @pytest.mark.asyncio

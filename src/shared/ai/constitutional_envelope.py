@@ -178,7 +178,8 @@ def _is_relevant(rule_entry: dict[str, Any], layers: set[str]) -> bool:
     Inclusion logic:
     1. Skip advisory enforcement — too noisy, not law.
     2. Always include: code, logic, ai categories.
-    3. Include architecture rules when multiple layers are touched.
+    3. Always include architecture: its rules say what a layer may not do, so
+       they hold for one file as much as for several.
     4. Include rules whose category matches a touched layer.
     """
     rule = rule_entry.get("rule", {})
@@ -191,7 +192,7 @@ def _is_relevant(rule_entry: dict[str, Any], layers: set[str]) -> bool:
     if category in _always_include_categories():
         return True
 
-    if category == "architecture" and len(layers) > 1:
+    if category == "architecture":
         return True
 
     if category in layers:
@@ -213,7 +214,7 @@ def _format_envelope(rules: list[dict[str, Any]], layers: set[str]) -> str:
     lines: list[str] = [
         "## Constitutional Constraints",
         "",
-        f"Task scope — layers: {', '.join(sorted(layers))}",
+        f"Task scope — layers: {', '.join(sorted(layers)) or 'not known yet'}",
         "",
         "The following rules are NON-NEGOTIABLE. Every line of code you generate",
         "MUST comply. Violations will be detected by the constitutional audit and",
@@ -261,12 +262,16 @@ class ConstitutionalEnvelope:
                     Empty string if no applicable rules found or on load failure.
         rule_count: Number of unique rules injected.
         layers:     Architectural layers resolved from target_files.
+        failure:    Why there are no rules, or "" when there are.
     """
 
-    def __init__(self, text: str, rule_count: int, layers: set[str]) -> None:
+    def __init__(
+        self, text: str, rule_count: int, layers: set[str], failure: str = ""
+    ) -> None:
         self.text = text
         self.rule_count = rule_count
         self.layers = layers
+        self.failure = failure
 
     @classmethod
     # ID: 409ad4cd-d001-4613-972f-9488a5d7f0e7
@@ -280,15 +285,14 @@ class ConstitutionalEnvelope:
 
         Args:
             target_files: File paths the LLM will generate or modify.
-                          Used to resolve which layers are in scope.
+                          Used to resolve which layers are in scope. Empty when
+                          no file is known: then the rules that always apply.
 
         Returns:
             ConstitutionalEnvelope ready for injection. On any IntentRepository
-            failure, returns an empty envelope (fail-open) and logs a warning.
+            failure, returns an empty envelope (fail-open) that says why in
+            ``failure``, and logs a warning.
         """
-        if not target_files:
-            return cls(text="", rule_count=0, layers=set())
-
         layers = _resolve_layers(target_files)
 
         try:
@@ -304,7 +308,12 @@ class ConstitutionalEnvelope:
                 "Proceeding without constitutional envelope.",
                 e,
             )
-            return cls(text="", rule_count=0, layers=layers)
+            return cls(
+                text="",
+                rule_count=0,
+                layers=layers,
+                failure=f"the rules could not be loaded: {type(e).__name__}: {e}",
+            )
 
         # Filter
         relevant = [r for r in all_rules if _is_relevant(r, layers)]
@@ -335,7 +344,12 @@ class ConstitutionalEnvelope:
             sorted(layers),
         )
 
-        return cls(text=text, rule_count=len(deduped), layers=layers)
+        return cls(
+            text=text,
+            rule_count=len(deduped),
+            layers=layers,
+            failure="" if deduped else "the law holds no rule that applies",
+        )
 
     @classmethod
     # ID: 105403a7-ebdd-45a0-9971-bd0b9a4432c1

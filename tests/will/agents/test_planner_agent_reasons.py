@@ -1,7 +1,6 @@
 # tests/will/agents/test_planner_agent_reasons.py
 
-"""What the planner records about a plan it made or refused (#905), and what it
-says about the search of the law (#1734)."""
+"""What the planner records about a plan it made or refused (#905)."""
 
 from __future__ import annotations
 
@@ -32,7 +31,6 @@ async def _plan(outcome: object) -> PlannerAgent:
         agent = PlannerAgent(
             cognitive_service=MagicMock(aget_client_for_role=AsyncMock()),
             repo_path=Path("/repo"),
-            qdrant_service=None,
             max_retries=1,
         )
         agent._load_qa_constraints = MagicMock(return_value="")  # type: ignore[method-assign]
@@ -70,20 +68,3 @@ async def test_a_plan_that_never_became_valid_is_recorded_with_the_reason() -> N
     (decision,) = planner_decisions(await _plan(error))
     assert "step 2 names no action" in decision["rationale"]
     assert decision["chosen_action"] == "Refused the plan after the last retry"
-
-
-@pytest.mark.parametrize("qdrant", [None, MagicMock()])
-def test_only_a_missing_qdrant_is_reported_as_missing(
-    qdrant: MagicMock | None,
-) -> None:
-    with (
-        patch(f"{_AGENT}.PromptModel"),
-        patch(f"{_AGENT}.DecisionTracer"),
-        patch(f"{_AGENT}.PolicyVectorizer"),
-        patch(f"{_AGENT}.logger") as log,
-    ):
-        agent = PlannerAgent(MagicMock(), Path("/repo"), qdrant_service=qdrant)
-
-    warned = any("Qdrant not available" in str(c) for c in log.warning.mock_calls)
-    assert warned is (qdrant is None)
-    assert (agent.policy_vectorizer is None) is (qdrant is None)

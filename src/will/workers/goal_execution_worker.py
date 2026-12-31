@@ -157,12 +157,6 @@ class GoalExecutionWorker(Worker):
                 "started_at": datetime.now(UTC).isoformat(),
                 "action_results_correlation_key": run_id,
             }
-            # Resolve the vector store BEFORE the run's identity is written:
-            # `policy_counsel` below states what this run actually planned
-            # with, so the resolution attempt has to precede the record, not
-            # follow it. (Was after the start report; a bound run whose
-            # registry still resolved CORE's own Qdrant then recorded
-            # "unavailable" while PARSE queried it -- #894 ruling C live run.)
             if self._context.qdrant_service is None:
                 try:
                     self._context.qdrant_service = (
@@ -178,15 +172,12 @@ class GoalExecutionWorker(Worker):
             binding = getattr(self._context, "target_binding", None)
             if binding is not None:
                 start_payload["target_binding"] = binding.to_payload()
-                # Ruling C (2026-09-15): an external run has no target-bound
-                # policy-vector store (QDRANT_URL is bound empty for it); say
-                # so on the run's own identity. Recorded only when a binding
-                # is present so an internal Qdrant outage never changes an
-                # internal run's payload.
-                if self._context.qdrant_service is None:
-                    start_payload["policy_counsel"] = (
-                        "unavailable — no target-bound policy-vector store"
-                    )
+                # Ruling C (2026-09-15): CORE's rules are not for an external
+                # target, so its planner is sent none (ParsePhase); say so on
+                # the run's own identity.
+                start_payload["policy_counsel"] = (
+                    "unavailable — CORE's rules are not for an external target"
+                )
             await self.post_report(f"goal_run.{run_id}.start", start_payload)
 
             if self.create_proposal_only:
@@ -387,7 +378,10 @@ class GoalExecutionWorker(Worker):
     async def _plan_and_solve(self, run_id: str) -> None:
         from will.agents.planner_agent import PlannerAgent
         from will.autonomy.order_run import solve_order
-        from will.autonomy.plan_to_proposal import order_planning_note
+        from will.autonomy.plan_to_proposal import (
+            order_planning_note,
+            order_target_files,
+        )
 
         repo_path = Path(self._context.git_service.repo_path)
         note = order_planning_note(self.goal, repo_path)
@@ -398,9 +392,10 @@ class GoalExecutionWorker(Worker):
             planner = PlannerAgent(
                 cognitive_service=self._context.cognitive_service,
                 repo_path=repo_path,
-                qdrant_service=getattr(self._context, "qdrant_service", None),
             )
-            plan = await planner.create_execution_plan(self.goal, note)
+            plan = await planner.create_execution_plan(
+                self.goal, note, order_target_files(self.goal, repo_path)
+            )
         except Exception as exc:
             failure = str(exc)
         await post_decision_records(

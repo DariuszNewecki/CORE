@@ -4,12 +4,8 @@
 The PlannerAgent is responsible for decomposing a high-level user goal
 into a concrete, step-by-step execution plan.
 
-CONSTITUTIONAL ENHANCEMENT (V2.3.0):
-"Legal Counsel": Now performs RAG (Retrieval Augmented Generation) against
-the Constitution before planning.
-The Planner searches the 'core_policies' vector collection for rules relevant
-to the specific user goal and injects them into the prompt.
-Prevents "Trial by Fire" (proposing illegal plans that get blocked by the Body).
+The planner is sent the rules for the files the goal names, the same way as the
+author of the code: PromptModel adds the ConstitutionalEnvelope (#1734).
 
 HARDENING (V2.3.0):
 - Removed non-deterministic random cleanup to satisfy P1.2.
@@ -23,15 +19,14 @@ import json
 from pathlib import Path
 
 from body.atomic.registry import action_registry
+from shared.ai.constitutional_envelope import ConstitutionalEnvelope
 from shared.ai.prompt_model import PromptModel
-from shared.infrastructure.clients.qdrant_client import QdrantService
 from shared.logger import getLogger
 from shared.models import ExecutionTask, PlanExecutionError
 from shared.path_resolver import PathResolver
 from will.agents.base_planner import build_planning_prompt, parse_and_validate_plan
 from will.orchestration.cognitive_service import CognitiveService
 from will.orchestration.decision_tracer import DecisionTracer
-from will.tools.policy_vectorizer import PolicyVectorizer
 
 
 logger = getLogger(__name__)
@@ -45,7 +40,6 @@ class PlannerAgent:
         self,
         cognitive_service: CognitiveService,
         repo_path: Path,
-        qdrant_service: QdrantService | None = None,
         max_retries: int = 3,
     ):
         self.cognitive_service = cognitive_service
@@ -53,49 +47,41 @@ class PlannerAgent:
         self.max_retries = max_retries
         self.tracer = DecisionTracer()
 
-        # PolicyVectorizer requires qdrant_service ? degrade gracefully if absent
-        self.policy_vectorizer: PolicyVectorizer | None = None
-        if qdrant_service is not None:
-            self.policy_vectorizer = PolicyVectorizer(
-                repo_root=repo_path,
-                cognitive_service=cognitive_service,
-                qdrant_service=qdrant_service,
-            )
-        else:
-            logger.warning("PlannerAgent: Qdrant not available, policy RAG disabled.")
-
         # Load PromptModel artifact once
         self.plan_goal_model = PromptModel.load("plan_goal")
 
     # ID: 52208224-fea7-4d79-baee-d3b07d634624
     async def create_execution_plan(
-        self, goal: str, reconnaissance_report: str = ""
+        self,
+        goal: str,
+        reconnaissance_report: str = "",
+        target_files: list[str] | None = None,
     ) -> list[ExecutionTask]:
         """
         Creates an execution plan from a user goal and a reconnaissance report.
 
         CONSTITUTIONAL COMPLIANCE:
         - P1.2: Pure planning ? no side effects, no random, no cleanup calls.
-        - Legal Counsel: Fetches relevant constitutional rules via RAG before planning.
+        - The rules for target_files travel with the prompt.
         - Tracing: Records decision for every plan created (planning.trace_mandatory).
 
         Args:
             goal: High-level user goal
             reconnaissance_report: Optional context from ReconnaissanceAgent
+            target_files: The files the goal names. Empty when it names none: the
+                rules that always apply are sent. None for a target that CORE's
+                rules are not for: no rules are sent.
 
         Returns:
             List of ExecutionTask objects representing the plan
         """
-        # LEGAL COUNSEL: Fetch relevant constitutional rules for this goal
-        constitutional_context = await self._fetch_constitutional_context(goal)
+        rules = 0 if target_files is None else self._count_rules(goal, target_files)
 
         # Load QA constraints from policy files
         qa_constraints = self._load_qa_constraints()
 
-        # Enrich the reconnaissance report with constitutional rules and QA requirements
-        enriched_recon = (
-            f"{reconnaissance_report}\n{constitutional_context}\n{qa_constraints}"
-        )
+        # Enrich the reconnaissance report with QA requirements
+        enriched_recon = f"{reconnaissance_report}\n{qa_constraints}"
 
         # Build action descriptions from the live Registry
         actions = action_registry.list_all()
@@ -150,6 +136,7 @@ class PlannerAgent:
                 },
                 client=client,
                 user_id="planner_agent",
+                target_files=target_files,
             )
             if response_text:
                 try:
@@ -167,6 +154,7 @@ class PlannerAgent:
                         context={
                             "goal": goal,
                             "steps": len(plan),
+                            "rules": rules,
                             # The planner's own words for each step (#905).
                             "plan": [
                                 {"action": task.action, "purpose": task.step}
@@ -208,45 +196,21 @@ class PlannerAgent:
         )
         return []
 
-    # ID: b3e7f1a2-5c9d-4e8f-a2b6-c8d1e4f7a3b9
-    async def _fetch_constitutional_context(self, goal: str) -> str:
-        """
-        Performs RAG against the Constitution for rules relevant to this goal.
-
-        This is the "Legal Counsel" step: the planner consults constitutional
-        rules before proposing a plan, preventing illegal proposals.
-
-        Args:
-            goal: The planning goal to search against
-
-        Returns:
-            Formatted string of relevant constitutional rules, or empty string
-        """
-        try:
-            if self.policy_vectorizer is None:
-                return ""
-            policy_hits = await self.policy_vectorizer.search_policies(
-                query=goal, limit=5
+    def _count_rules(self, goal: str, target_files: list[str]) -> int:
+        """How many rules the prompt will carry. When there are none, the reason
+        goes on the record: a plan is never made without them in silence."""
+        envelope = ConstitutionalEnvelope.build(target_files)
+        if envelope.failure:
+            logger.warning("Planning without the rules: %s", envelope.failure)
+            self.tracer.record(
+                agent=self.__class__.__name__,
+                decision_type="task_execution",
+                rationale=envelope.failure,
+                chosen_action="Planned without the rules",
+                context={"goal": goal, "rules": 0},
+                confidence=0.0,
             )
-            if not policy_hits:
-                return ""
-
-            rules_text = "\n### Relevant Constitutional Rules\n"
-            for hit in policy_hits:
-                payload = hit.get("payload", {})
-                rule_id = payload.get("rule_id", "unknown")
-                statement = payload.get("statement", "")
-                enforcement = payload.get("enforcement", "reporting")
-                rules_text += f"- [{enforcement.upper()}] {rule_id}: {statement}\n"
-
-            return rules_text
-
-        except Exception as e:
-            # Legal Counsel failure is non-fatal ? plan without it, log the gap
-            logger.warning(
-                "Constitutional context fetch failed (planning without RAG): %s", e
-            )
-            return ""
+        return envelope.rule_count
 
     # ID: fea75695-6623-4696-b164-3f446f5abe11
     def _load_qa_constraints(self) -> str:

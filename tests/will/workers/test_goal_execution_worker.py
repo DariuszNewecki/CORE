@@ -761,50 +761,27 @@ async def test_develop_from_goal_returns_stable_unavailable_message(
     assert worker.run_id in message
 
 
-async def test_policy_counsel_recorded_only_for_bound_run_without_vector_store() -> (
-    None
-):
-    """Ruling C: `policy_counsel` appears when a target binding is present and
-    no qdrant_service is wired; never on an internal run, even with Qdrant down."""
-    bound = _make_worker()
-    bound._context.target_binding = _binding()
-    bound._context.qdrant_service = None
-    orch_patch, registry_patch = _patched_orchestrator(_success_result({}))
-    with orch_patch, registry_patch:
-        await bound.run()
-    _, payload = bound._blackboard.post_report.call_args_list[0].args
-    assert payload["policy_counsel"].startswith("unavailable")
-    assert payload["target_binding"]["seed_hash"] is None
+async def test_a_bound_run_says_that_its_planner_got_no_rules() -> None:
+    """Ruling C: `policy_counsel` is on the identity of a run for an external
+    target, with or without a vector store, and never on an internal run."""
+    for store in (None, MagicMock(name="qdrant")):
+        bound = _make_worker()
+        bound._context.target_binding = _binding()
+        bound._context.qdrant_service = store
+        orch_patch, registry_patch = _patched_orchestrator(_success_result({}))
+        with orch_patch, registry_patch:
+            await bound.run()
+        _, payload = bound._blackboard.post_report.call_args_list[0].args
+        assert payload["policy_counsel"].startswith("unavailable")
+        assert payload["target_binding"]["seed_hash"] is None
 
     internal = _make_worker()
     internal._context.target_binding = None
-    internal._context.qdrant_service = None  # an internal Qdrant outage
     orch_patch, registry_patch = _patched_orchestrator(_success_result({}))
     with orch_patch, registry_patch:
         await internal.run()
     _, payload = internal._blackboard.post_report.call_args_list[0].args
     assert "policy_counsel" not in payload and "target_binding" not in payload
-
-
-async def test_policy_counsel_reflects_the_vector_store_resolved_before_the_record() -> (
-    None
-):
-    """The identity record states what the run actually planned with: the
-    registry resolution happens BEFORE goal_run.<id>.start is posted. A bound
-    run whose registry still hands out a vector store (the ruling C leak the
-    live run found) must not record "unavailable" while PARSE then uses it."""
-    bound = _make_worker()
-    bound._context.target_binding = _binding()
-    bound._context.qdrant_service = None
-    resolved = MagicMock(name="qdrant_from_registry")
-    bound._context.registry.get_qdrant_service = AsyncMock(return_value=resolved)
-    orch_patch, registry_patch = _patched_orchestrator(_success_result({}))
-    with orch_patch, registry_patch:
-        await bound.run()
-    _, payload = bound._blackboard.post_report.call_args_list[0].args
-    assert "policy_counsel" not in payload, "the run HAD a vector store"
-    assert bound._context.qdrant_service is resolved
-    bound._context.registry.get_qdrant_service.assert_awaited_once()
 
 
 # --------------------------------------------------------------------------- plan serialization

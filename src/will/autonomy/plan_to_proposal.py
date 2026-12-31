@@ -52,22 +52,38 @@ _NOT_A_TODO_LIST = (
 )
 
 
+# ID: 5d0c7e62-94b1-4f3a-8a57-2be1c6f09d34
+def files_named_in_order(goal: str, repo_root: Path) -> dict[str, list[str]]:
+    """The source files *goal* names that exist, each with the test files it
+    really has."""
+    found: dict[str, list[str]] = {}
+    for source in dict.fromkeys(_SOURCE_FILE.findall(goal)):
+        if ".." in source or not (repo_root / source).is_file():
+            continue
+        governed = source_to_test_path(source)
+        tests = [governed] if (repo_root / governed).is_file() else []
+        found[source] = tests + sibling_test_paths(repo_root, source)
+    return found
+
+
+# ID: e8a3b1f4-6c2d-4d95-b07e-51f9a4c8d726
+def order_target_files(goal: str, repo_root: Path) -> list[str]:
+    """The files whose rules the planner needs. Empty when *goal* names none."""
+    named = files_named_in_order(goal, repo_root)
+    return [path for source, tests in named.items() for path in (source, *tests)]
+
+
 # ID: f62424db-c3fc-4921-8260-393d7ca6a3c4
 def order_planning_note(goal: str, repo_root: Path) -> str:
     """What the planner of an order is told besides the goal: the shape of the
     plan, and the test files the source files named in *goal* really have. The
     planner reads no files, and guessed a name that did not exist (#1731); nor is
     the list a list of work (#1745)."""
-    lines, listed = [_PLANNING_NOTE], False
-    for source in dict.fromkeys(_SOURCE_FILE.findall(goal)):
-        if ".." in source or not (repo_root / source).is_file():
-            continue
-        governed = source_to_test_path(source)
-        tests = [governed] if (repo_root / governed).is_file() else []
-        tests += sibling_test_paths(repo_root, source)
+    named = files_named_in_order(goal, repo_root)
+    lines = [_PLANNING_NOTE]
+    for source, tests in named.items():
         lines.append(f"- Test files of {source}: {', '.join(tests) or 'none yet'}")
-        listed = listed or bool(tests)
-    if listed:
+    if any(named.values()):
         lines.append(_NOT_A_TODO_LIST)
     return "\n".join(lines)
 
