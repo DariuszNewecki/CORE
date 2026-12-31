@@ -125,3 +125,25 @@ def test_nothing_executed():
     # Failure case: None values explicitly
     assert nothing_executed({"status": None, "exit_code": 0}) is False
     assert nothing_executed({"status": "not_run", "exit_code": None}) is False
+
+
+from body.atomic.validation_details import passed_what_was_asked
+
+
+# ID: 1df324ce-1368-40a1-b2d7-bfff35638cf6
+def test_passed_what_was_asked():
+    # Normal case: status is exactly "passed"
+    assert passed_what_was_asked({"status": "passed"}) is True
+
+    # Failure/partial statuses must not count as passing
+    assert passed_what_was_asked({"status": "partial"}) is False
+    assert passed_what_was_asked({"status": "failed"}) is False
+    assert passed_what_was_asked({"status": "error"}) is False
+
+    # Missing key results in None != "passed"; also guard type/strictness
+    assert passed_what_was_asked({}) is False
+
+    # Non-string values must not be treated as passed
+    assert passed_what_was_asked({"status": None}) is False
+    assert passed_what_was_asked({"status": 1}) is False
+    assert passed_what_was_asked({"status": True}) is False
