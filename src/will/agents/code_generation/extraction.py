@@ -4,7 +4,7 @@
 Code extraction and repair utilities.
 
 Constitutional Compliance:
-- Traced extraction attempts (no silent assumptions)
+- One traced way to take the code (no assumptions)
 - RefusalResult as first-class outcome
 - Explicit confidence scoring
 """
@@ -12,14 +12,54 @@ Constitutional Compliance:
 from __future__ import annotations
 
 import ast
+import re
 
 from shared.component_primitive import ComponentPhase
 from shared.logger import getLogger
 from shared.models.refusal_result import RefusalResult
-from shared.utils.parsing import extract_python_code_from_response
 
 
 logger = getLogger(__name__)
+
+_OPENS = re.compile(r"```(?:python|py)\s*")
+_CLOSES = re.compile(r"```\s*")
+
+
+def _parses(code: str) -> bool:
+    try:
+        ast.parse(code)
+    except (SyntaxError, ValueError):
+        return False
+    return True
+
+
+def _code_of(answer: str) -> tuple[str | None, str]:
+    """The code in *answer*, or None and why there is none to take.
+
+    Only the edges of the block decide what is code; no line inside it is
+    judged or dropped. A file may hold a line of three backticks itself, so
+    the block ends at the last such line that leaves valid Python.
+    """
+    lines = answer.splitlines()
+    opened = [n for n, line in enumerate(lines) if _OPENS.fullmatch(line)]
+    if not opened:
+        # Nothing around it when the whole answer is Python.
+        if answer.strip() and _parses(answer):
+            return answer.strip(), ""
+        return None, "the answer has no ```python block and is not Python as a whole"
+
+    start = opened[0]
+    ends = [n for n, line in enumerate(lines) if n > start and _CLOSES.fullmatch(line)]
+    if not ends:
+        return None, "the ```python block is not closed, so the code may be incomplete"
+    end = next(
+        (n for n in reversed(ends) if _parses("\n".join(lines[start + 1 : n]))), None
+    )
+    if any(n > (end or start) for n in opened):
+        return None, "the answer has more than one ```python block"
+    # Code that is not valid Python goes on as it is: the check that follows
+    # names the error.
+    return "\n".join(lines[start + 1 : end or ends[-1]]).strip(), ""
 
 
 # ID: c9a5ccfc-fcd1-400e-96e6-83fe2d877f8b
@@ -29,12 +69,10 @@ def extract_code_constitutionally(
     tracer,
 ) -> str | RefusalResult:
     """
-    Extract code with constitutional discipline.
+    Take the code from the one ```python block the prompt asks for.
 
-    Constitutional Compliance:
-    1. Primary extraction attempt (traced)
-    2. Fallback extraction attempt (TRACED as assumption)
-    3. Refusal if both fail (not exception)
+    What stands around the block never reaches the file, and an answer in
+    another shape is refused, not guessed at (#1739).
 
     Args:
         raw_response: Raw LLM response
@@ -42,101 +80,29 @@ def extract_code_constitutionally(
         tracer: Decision tracer for logging
 
     Returns:
-        Extracted code string, or RefusalResult if extraction failed
+        Extracted code string, or RefusalResult if there is none to take
     """
-    # EXTRACTION ATTEMPT 1: Primary (standard fenced code blocks)
-    code = extract_python_code_from_response(raw_response)
-
-    if code is not None:
-        # Success - log and return
+    code, problem = _code_of(raw_response)
+    if code:
         tracer.record(
             agent="CodeGenerator",
             decision_type="code_extraction",
-            rationale="Primary extraction successful (fenced code block found)",
-            chosen_action="Using standard extraction method",
-            context={"method": "primary", "code_length": len(code)},
+            rationale="The answer holds one block of code",
+            chosen_action="Using the block as it is",
+            context={"code_length": len(code)},
             confidence=0.95,
         )
         return code
 
-    # EXTRACTION ATTEMPT 2: Fallback (CONSTITUTIONAL: traced as assumption)
-    tracer.record(
-        agent="CodeGenerator",
-        decision_type="extraction_assumption",
-        rationale="Primary extraction failed, attempting fallback heuristics",
-        chosen_action="Using fallback_extract_python",
-        alternatives=["Refuse generation", "Request reformatted response"],
-        context={
-            "assumption": "LLM response may contain code without fences",
-            "confidence_penalty": 0.5,
-        },
-        confidence=0.3,  # Low confidence on fallback
-    )
-
-    code = fallback_extract_python(raw_response)
-
-    if code is not None:
-        # Fallback succeeded - log the assumption
-        tracer.record(
-            agent="CodeGenerator",
-            decision_type="code_extraction",
-            rationale="Fallback extraction succeeded (heuristic code detection)",
-            chosen_action="Using fallback extraction",
-            context={
-                "method": "fallback",
-                "code_length": len(code),
-                "quality_warning": "Code extracted without standard fences",
-            },
-            confidence=0.5,  # Lower confidence for fallback
-        )
-        logger.warning(
-            "⚠️  Code extracted via fallback heuristics. "
-            "Consider improving prompt to include proper code fences."
-        )
-        return code
-
-    # EXTRACTION FAILED: Return RefusalResult (not exception)
-    logger.error("❌ Code extraction failed for task: %s", task_step)
-
-    # CONSTITUTIONAL: Refusal as first-class outcome
+    problem = problem or "the ```python block is empty"
+    logger.error("Code extraction failed for task: %s (%s)", task_step, problem)
     return RefusalResult.extraction_failed(
         component_id="code_generator",
         phase=ComponentPhase.EXECUTION,
-        reason="Cannot extract valid Python code from LLM response. "
-        "Both primary (fenced blocks) and fallback (heuristic) extraction failed. "
-        "LLM may not have followed prompt instructions.",
+        reason=f"Cannot take code from the LLM response: {problem}.",
         llm_response_preview=raw_response[:500],
         original_request=task_step,
     )
-
-
-# ID: a97a30a5-8083-4b02-8de6-fa0892346f8c
-def fallback_extract_python(text: str) -> str | None:
-    """
-    Fallback extraction for messy LLM responses.
-
-    CONSTITUTIONAL NOTE:
-    This method is TRACED when called (see extract_code_constitutionally).
-    It no longer silently repairs malformed output.
-
-    Args:
-        text: Raw LLM response text
-
-    Returns:
-        Extracted Python code or None if not found
-    """
-    lines = text.split("\n")
-    code_lines = []
-    in_code = False
-
-    for line in lines:
-        if line.strip().startswith("```"):
-            in_code = not in_code
-            continue
-        if in_code or (line and not line.startswith("#") and ":" in line):
-            code_lines.append(line)
-
-    return "\n".join(code_lines) if code_lines else None
 
 
 # ID: 79ace64e-4cd5-47ea-b690-6c2571509c63

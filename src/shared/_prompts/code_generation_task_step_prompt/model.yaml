@@ -1,5 +1,5 @@
 id: code_generation_task_step_prompt
-version: "0.2.0"
+version: "0.3.0"
 role: RemoteCoder
 description: Generates code for a single task step.
 
@@ -19,7 +19,7 @@ input:
       forbidden imports or constructs (e.g. body-layer no-settings rule);
       imports already present in the target module that the model should
       reuse rather than re-declare; and the explicit output format (e.g.
-      "method definition only, no fences, no prose"). A caller that
+      "method definition only"). A caller that
       omits any of these invites generic-stub output and import drift —
       observed during the 2026-05-12 RemoteCoder qualification eval.
 
@@ -31,9 +31,11 @@ output:
   # #429). Trust model.max_tokens here; other manifests keep their caps where
   # those caps are legitimate output contracts.
   max_length: 0
+  # The code is asked for in one ```python block; the coder takes only what is
+  # in it (extraction.py) and refuses an answer without one. Not demanded
+  # here: the split planner gets JSON through this prompt.
   must_contain: []
-  must_not_contain:
-    - "```"
+  must_not_contain: []
 
 adr_anchor: "ADR-003"
 
