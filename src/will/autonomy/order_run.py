@@ -189,10 +189,21 @@ async def _write_code(
         for step in detailed_plan.steps
         if step.metadata.get("generation_failed") or not step.params.get("code")
     ]
-    if failed or len(detailed_plan.steps) != len(plan):
+    if failed:
+        stopped = [
+            f"answer {number}: {answer.why_stopped()}"
+            for step in detailed_plan.steps
+            for number, answer in enumerate(step.metadata.get("answers") or [], 1)
+        ]
+        failed.append(f"Why the AI stopped: {'; '.join(stopped) or 'no answer'}")
+        failed.append(
+            "Everything the AI wrote, the failed draft too, is in "
+            f"{context.git_service.repo_path}/{tried['drafts']}"
+        )
+        raise _NotSolvedError("code_generation_failed", "\n".join(failed))
+    if len(detailed_plan.steps) != len(plan):
         raise _NotSolvedError(
-            "code_generation_failed",
-            "\n".join(failed) or "not every planned step was written",
+            "code_generation_failed", "not every planned step was written"
         )
     return {
         step.params["file_path"]: step.params["code"] for step in detailed_plan.steps

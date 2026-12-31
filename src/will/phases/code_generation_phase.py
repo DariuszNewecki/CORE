@@ -15,11 +15,12 @@ import re
 import time
 from dataclasses import asdict
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from shared.infrastructure.context.limb_workspace import LimbWorkspace
 from shared.infrastructure.context.service import ContextService
 from shared.infrastructure.intent.generation_budget import load_generation_budget
+from shared.infrastructure.llm.answer_keeper import keep_answers
 from shared.logger import getLogger
 from shared.models.workflow_models import DetailedPlan, DetailedPlanStep, PhaseResult
 from will.orchestration.decision_tracer import DecisionTracer
@@ -34,6 +35,7 @@ from .code_generation.work_directory_manager import WorkDirectoryManager
 
 if TYPE_CHECKING:
     from shared.context import CoreContext
+    from shared.models.execution_models import ExecutionTask
     from will.agents.coder_agent import CoderAgent
     from will.orchestration.workflow_orchestrator import WorkflowContext
 
@@ -196,7 +198,8 @@ class CodeGenerationPhase:
         )
         detailed_plan_dict = _serialize_detailed_plan(detailed_plan)
 
-        ok = success_rate >= 0.8
+        raised = next((s for s in detailed_steps if s.metadata.get("raised")), None)
+        ok = success_rate >= 0.8 and raised is None
         return PhaseResult(
             name="code_generation",
             ok=ok,
@@ -207,6 +210,8 @@ class CodeGenerationPhase:
             error=(
                 ""
                 if ok
+                else raised.metadata["sensation"]["error"]
+                if raised
                 else (
                     f"code generation succeeded for {success_count}/"
                     f"{len(detailed_steps)} steps (success_rate "
@@ -304,60 +309,29 @@ class CodeGenerationPhase:
 
             logger.info("Processing task: %s", getattr(task, "step", str(task)))
 
-            # Generate or repair code (Reflex #1)
-            code = await coder.generate_or_repair(task, goal)
-
-            # Sense code (Reflex #2)
-            sensation = await self.code_sensor.sense(code, file_path, workspace)
-
-            metadata = {
-                "sensation": sensation,
-                "max_repair_attempts": max_repairs,
-            }
-
-            # If sensation shows pain, attempt repair
-            if not sensation.get("passed", True):
-                pain_signal = sensation.get("error", "Unknown error")
-                logger.warning("Pain detected: %s", pain_signal)
-
-                module_source_context = self._extract_module_sources(
-                    pain_signal, workspace.repo_root
-                )
-
-                current_code = code
-
-                for attempt in range(max_repairs):
-                    logger.info(
-                        "Repair attempt %d/%d...",
-                        attempt + 1,
-                        max_repairs,
+            with keep_answers() as answers:
+                try:
+                    code, metadata = await self._write_step(
+                        task, file_path, coder, workspace, goal, max_repairs
                     )
-                    repaired_code = await coder.generate_or_repair(
-                        task,
-                        goal,
-                        pain_signal=pain_signal,
-                        previous_code=current_code,
-                        module_source_context=module_source_context,
+                except Exception as exc:
+                    # The steps written so far and the answer must not be lost
+                    # with it; execute() saves them and ends the phase (#1732).
+                    logger.warning("Step %d raised", i, exc_info=True)
+                    code, metadata = (
+                        "",
+                        {
+                            "sensation": {
+                                "passed": False,
+                                "error": f"{type(exc).__name__}: {exc}",
+                            },
+                            "generation_failed": True,
+                            "raised": True,
+                        },
                     )
-
-                    # Re-sense
-                    sensation = await self.code_sensor.sense(
-                        repaired_code, file_path, workspace
-                    )
-
-                    if sensation.get("passed"):
-                        code = repaired_code
-                        metadata["repair_succeeded"] = True
-                        metadata["repair_attempts"] = attempt + 1
-                        break
-
-                    # Advance both signal and base code for next attempt
-                    pain_signal = sensation.get("error", "Unknown error")
-                    current_code = repaired_code
-
-                if not sensation.get("passed"):
-                    metadata["repair_failed"] = True
-                    metadata["generation_failed"] = True
+            if metadata.get("generation_failed"):
+                metadata["failed_draft"] = code
+                metadata["answers"] = answers
 
             # What follows in this plan is written and tested against this draft.
             if not metadata.get("generation_failed") and task.action in _WRITES_FILE:
@@ -372,5 +346,70 @@ class CodeGenerationPhase:
             # Attach metadata
             step.metadata = metadata
             detailed_steps.append(step)
+            if metadata.get("raised"):
+                break
 
         return detailed_steps
+
+    async def _write_step(
+        self,
+        task: ExecutionTask,
+        file_path: str,
+        coder: CoderAgent,
+        workspace: LimbWorkspace,
+        goal: str,
+        max_repairs: int,
+    ) -> tuple[str, dict[str, Any]]:
+        """Draft one step and repair it until its check passes or the tries are
+        used up. Returns the last draft, and how it went."""
+        # Generate or repair code (Reflex #1)
+        code = await coder.generate_or_repair(task, goal)
+
+        # Sense code (Reflex #2)
+        sensation = await self.code_sensor.sense(code, file_path, workspace)
+
+        metadata = {
+            "sensation": sensation,
+            "max_repair_attempts": max_repairs,
+        }
+
+        # If sensation shows pain, attempt repair
+        if not sensation.get("passed", True):
+            pain_signal = sensation.get("error", "Unknown error")
+            logger.warning("Pain detected: %s", pain_signal)
+
+            module_source_context = self._extract_module_sources(
+                pain_signal, workspace.repo_root
+            )
+
+            for attempt in range(max_repairs):
+                logger.info(
+                    "Repair attempt %d/%d...",
+                    attempt + 1,
+                    max_repairs,
+                )
+                code = await coder.generate_or_repair(
+                    task,
+                    goal,
+                    pain_signal=pain_signal,
+                    previous_code=code,
+                    module_source_context=module_source_context,
+                )
+
+                # Re-sense
+                sensation = await self.code_sensor.sense(code, file_path, workspace)
+                metadata["sensation"] = sensation
+
+                if sensation.get("passed"):
+                    metadata["repair_succeeded"] = True
+                    metadata["repair_attempts"] = attempt + 1
+                    break
+
+                # Advance the signal for the next attempt
+                pain_signal = sensation.get("error", "Unknown error")
+
+            if not sensation.get("passed"):
+                metadata["repair_failed"] = True
+                metadata["generation_failed"] = True
+
+        return code, metadata

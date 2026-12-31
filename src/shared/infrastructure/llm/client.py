@@ -21,6 +21,7 @@ from shared.infrastructure.config_service import ConfigService, LLMResourceConfi
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 
+from .answer_keeper import record_answer
 from .providers.base import AIProvider
 from .spend_meter import record_call
 
@@ -191,7 +192,7 @@ class LLMClient:
         privacy_level: str = "standard",
     ) -> str:
         """Makes a chat completion request using the configured provider with retries."""
-        usage_sink: dict[str, int] = {}
+        usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:
             result = await self._request_with_retry(
@@ -200,6 +201,7 @@ class LLMClient:
                 user_id,
                 usage_sink=usage_sink,
             )
+            record_answer(result, usage_sink.get("stop_reason"))
             await self._log_exchange(
                 cognitive_role=cognitive_role,
                 usage_sink=usage_sink,
@@ -255,7 +257,7 @@ class LLMClient:
         """
         if max_tokens is None:
             max_tokens = load_operational_config().llm.default_max_tokens
-        usage_sink: dict[str, int] = {}
+        usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:
             result = await self._request_with_retry(
@@ -267,6 +269,7 @@ class LLMClient:
                 response_format=response_format,
                 usage_sink=usage_sink,
             )
+            record_answer(result, usage_sink.get("stop_reason"))
             await self._log_exchange(
                 cognitive_role=cognitive_role,
                 usage_sink=usage_sink,
@@ -291,7 +294,7 @@ class LLMClient:
         privacy_level: str = "standard",
     ) -> list[float]:
         """Gets an embedding using the configured provider with retries."""
-        usage_sink: dict[str, int] = {}
+        usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:
             result = await self._request_with_retry(
@@ -335,7 +338,7 @@ class LLMClient:
         """
         if not texts:
             return []
-        usage_sink: dict[str, int] = {}
+        usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:
             result = await self._request_with_retry(
@@ -362,7 +365,7 @@ class LLMClient:
     async def _log_exchange(
         self,
         cognitive_role: str | None,
-        usage_sink: dict[str, int],
+        usage_sink: dict[str, Any],
         started: float,
         privacy_level: str,
     ) -> None:

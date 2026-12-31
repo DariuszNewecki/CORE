@@ -14,6 +14,7 @@ the change in the file.
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections.abc import Iterator
 from pathlib import Path
@@ -27,6 +28,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from body.atomic.assisted_actions import action_assisted_validate_diff
 from body.services.file_service import FileService
 from shared.context import CoreContext
+from shared.infrastructure.llm.client import LLMClient
 from shared.models.execution_models import ExecutionTask, TaskParams
 from shared.path_resolver import PathResolver
 from will.autonomy import order_run
@@ -181,6 +183,69 @@ async def test_a_draft_its_test_refuses_ends_the_order_after_one_try(
     assert result.reason == "code_generation_failed"
     assert "tests/test_app.py" in result.detail
     assert len(ai.prompts) == 2
+
+
+class _Provider:
+    """A provider that gives fixed answers, under the real ``LLMClient``."""
+
+    model_name = "stand-in"
+
+    def __init__(self, *answers: tuple[str, str]) -> None:
+        self.answers = list(answers)
+
+    async def chat_completion(
+        self, prompt: str, user_id: str, *, usage_sink: dict[str, Any], **_: Any
+    ) -> str:
+        text, usage_sink["stop_reason"] = self.answers.pop(0)
+        return text
+
+
+@pytest.mark.parametrize(
+    ("bad", "error", "draft"),
+    [
+        # Run 4751f546: code that is not Python, and nothing of it was kept.
+        (
+            "```python\nX = 1\nThis ends the file\n```\nDone.",
+            "Syntax Error",
+            "This ends the file",
+        ),
+        # No code at all: the author raises.
+        ("I cannot do that.", "", None),
+    ],
+)
+async def test_a_failed_draft_and_the_answer_are_kept_and_the_outcome_says_where(
+    project: Path, bad: str, error: str, draft: str | None
+) -> None:
+    config = MagicMock(
+        get_rate_limit=AsyncMock(return_value=0), resource_name="stand-in"
+    )
+    ai = LLMClient(_Provider((_NEW_SOURCE, "stop"), (bad, "length")), config)  # type: ignore[arg-type]
+    ai._semaphore = asyncio.Semaphore(1)
+    with (
+        patch.object(LLMClient, "_log_exchange", new=AsyncMock()),
+        patch(
+            "body.infrastructure.repositories.refusal_repository."
+            "RefusalRepository.record_refusal",
+            new=AsyncMock(),
+        ),
+    ):
+        result, submit = await _solve(project, ai)  # type: ignore[arg-type]
+
+    submit.assert_not_awaited()
+    assert result.reason == "code_generation_failed"
+    assert error in result.detail
+    assert "cut off at the token limit (length)" in result.detail
+    folder = project / result.tried["drafts"]
+    assert str(folder) in result.detail
+    kept = {path.name: path.read_text() for path in folder.iterdir()}
+    name = "step_02_file_edit_test_app.py"
+    assert kept[f"{name}.answer_1.txt"].strip() == bad
+    if draft:
+        assert draft in kept[f"{name}.failed_draft.txt"]
+    # The good draft before it is there too, also when the author raised.
+    assert "ANSWER = 42" in kept["step_01_file_edit_app.py"]
+    step = json.loads(kept["generation_report.json"])["steps"][1]
+    assert step["why_the_ai_stopped"] == ["cut off at the token limit (length)"]
 
 
 async def test_a_patch_the_checks_refuse_gives_no_proposal_and_the_reason(

@@ -41,7 +41,7 @@ class OllamaProvider(AIProvider):
         system_prompt: str = "",
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> str:
         """
         Generates a chat completion using the Ollama /api/chat format.
@@ -125,13 +125,15 @@ class OllamaProvider(AIProvider):
                     usage_sink["prompt_tokens"] = int(data["prompt_eval_count"])
                 if "eval_count" in data:
                     usage_sink["completion_tokens"] = int(data["eval_count"])
+                if "done_reason" in data:
+                    usage_sink["stop_reason"] = data["done_reason"]
             return data["message"]["content"]
 
     # ID: fcc3342d-746d-4bb4-b153-8eef9465c0f0
     async def get_embedding(
         self,
         text: str,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[float]:
         """
         Generates an embedding using the Ollama /api/embed format (Ollama 0.4+).
@@ -190,7 +192,7 @@ class OllamaProvider(AIProvider):
     async def get_embeddings_batch(
         self,
         texts: list[str],
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[list[float]]:
         """Generate embeddings for a list of texts in a single round-trip.
 
