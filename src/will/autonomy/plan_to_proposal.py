@@ -10,10 +10,15 @@ or drops a planned target is not.
 
 from __future__ import annotations
 
-from pathlib import PurePosixPath
+import re
+from pathlib import Path, PurePosixPath
 
 from shared.exceptions import CoreError
-from shared.infrastructure.intent.test_coverage_paths import is_test_file
+from shared.infrastructure.intent.test_coverage_paths import (
+    is_test_file,
+    sibling_test_paths,
+    source_to_test_path,
+)
 from shared.models.execution_models import ExecutionTask
 from will.autonomy.proposal import _SCOPE_FILES_MAX_ITEMS
 
@@ -28,14 +33,33 @@ class PlanConversionRefused(CoreError):
 _ORDER_WORKFLOWS = ("code_modification", "coverage_remediation")
 _FILE_STEPS = ("file.create", "file.edit")
 
+_SOURCE_FILE = re.compile(r"\bsrc/[\w./-]+\.py\b")
+
 # Given to the planner with the goal of an order.
-ORDER_PLANNING_NOTE = (
+_PLANNING_NOTE = (
     "### This plan becomes one patch\n"
     f"- Use only these actions: {', '.join(_FILE_STEPS)}. Formatting, imports and "
     "ID comments are added afterwards, without a step.\n"
     "- One step per file. Describe in it everything that changes in that file.\n"
+    "- file.edit is only for a file that exists; a new file is file.create.\n"
     "- A change under src/ needs a step for its tests under tests/ in this plan."
 )
+
+
+# ID: f62424db-c3fc-4921-8260-393d7ca6a3c4
+def order_planning_note(goal: str, repo_root: Path) -> str:
+    """What the planner of an order is told besides the goal: the shape of the
+    plan, and the test files the source files named in *goal* really have. The
+    planner reads no files, and guessed a name that did not exist (#1731)."""
+    lines = [_PLANNING_NOTE]
+    for source in dict.fromkeys(_SOURCE_FILE.findall(goal)):
+        if ".." in source or not (repo_root / source).is_file():
+            continue
+        governed = source_to_test_path(source)
+        tests = [governed] if (repo_root / governed).is_file() else []
+        tests += sibling_test_paths(repo_root, source)
+        lines.append(f"- Test files of {source}: {', '.join(tests) or 'none yet'}")
+    return "\n".join(lines)
 
 
 # ID: 0ab9d65a-3eb9-4c0e-b5a7-ed913d44365d
@@ -49,7 +73,9 @@ def refuse_workflow(workflow_type: str) -> None:
 
 
 # ID: 771e9a2a-3b86-420e-9f28-cf2cde49e5e9
-def check_order_plan(tasks: list[ExecutionTask], *, workflow_type: str) -> None:
+def check_order_plan(
+    tasks: list[ExecutionTask], *, workflow_type: str, repo_root: Path
+) -> None:
     """Raise PlanConversionRefused when *tasks* cannot become one patch."""
     if not tasks:
         raise PlanConversionRefused("the plan is empty")
@@ -66,6 +92,14 @@ def check_order_plan(tasks: list[ExecutionTask], *, workflow_type: str) -> None:
             raise PlanConversionRefused(f"step {number} ({task.step!r}) names no file")
         if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts:
             raise PlanConversionRefused(f"step {number} leaves the repository: {path}")
+        if (
+            task.action == "file.edit"
+            and path not in files  # made by an earlier step
+            and not (repo_root / path).is_file()
+        ):
+            raise PlanConversionRefused(
+                f"step {number} edits a file that does not exist: {path}"
+            )
         files.add(path)
 
     if len(files) > _SCOPE_FILES_MAX_ITEMS:

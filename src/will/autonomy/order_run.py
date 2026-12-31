@@ -11,6 +11,7 @@ execution come later and elsewhere.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from body.services.draft_patch_service import build_draft_patch
@@ -92,7 +93,11 @@ async def _solve(
     tried: dict[str, Any],
 ) -> str:
     try:
-        check_order_plan(plan, workflow_type=workflow_type)
+        check_order_plan(
+            plan,
+            workflow_type=workflow_type,
+            repo_root=Path(context.git_service.repo_path),
+        )
     except PlanConversionRefused as exc:
         raise _NotSolvedError("plan_refused", str(exc)) from exc
 
