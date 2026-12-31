@@ -14,6 +14,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   uses the files the order names) and, apart from them, the opinion of an AI on the order. You type go or no; only go starts
   the order. This needs a terminal: without one the command stops before anything is spent.
 
+### Fixed
+
+- **A submitted change is no longer refused because its test file also holds integration tests (#1688).** The check leaves
+  those tests out on purpose; it now passes when every test that ran passed.
+
 ### Changed
 
 - **CORE knows the price of claude-sonnet-5-5.** One database migration (`20261231_claude_sonnet_5_5_rate`): run
