@@ -14,7 +14,7 @@ import httpx
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 
-from .base import AIProvider
+from .base import WINDOW_TIMEOUT_SEC, AIProvider
 
 
 logger = getLogger(__name__)
@@ -75,6 +75,15 @@ class AnthropicProvider(AIProvider):
         if self.api_key:
             headers["x-api-key"] = self.api_key
         return headers
+
+    async def _read_window(self) -> int | None:
+        api_url = self.api_url if self.api_url else _DEFAULT_API_URL
+        async with httpx.AsyncClient(timeout=WINDOW_TIMEOUT_SEC) as client:
+            response = await client.get(
+                f"{api_url}/v1/models/{self.model_name}", headers=self.headers
+            )
+            response.raise_for_status()
+            return int(response.json().get("max_input_tokens") or 0)
 
     # ID: b9350148-e8e8-42f9-aacf-23b132b8004c
     async def chat_completion(

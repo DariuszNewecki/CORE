@@ -17,11 +17,13 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from shared.exceptions import PromptTooLongError
 from shared.infrastructure.config_service import ConfigService, LLMResourceConfig
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 
 from .answer_keeper import record_answer
+from .prompt_size import tokens_needed
 from .providers.base import AIProvider
 from .spend_meter import record_call
 
@@ -160,6 +162,8 @@ class LLMClient:
                 await self._enforce_rate_limit()
                 try:
                     return await method(*args, **kwargs)
+                except PromptTooLongError:
+                    raise
                 except Exception as e:
                     error_message = (
                         f"Request failed (attempt {attempt + 1}/{total_attempts}): "
@@ -183,6 +187,20 @@ class LLMClient:
             wait_time = backoff_delays[attempt] + random.uniform(0, 0.5)
             await asyncio.sleep(wait_time)
 
+    # ID: bfa137da-c5b2-448d-8ab5-f67549403e28
+    async def model_window(self) -> tuple[str, int | None]:
+        """The model, and the most tokens it can take; None when not known."""
+        return self.model_name, await self.provider.context_window()
+
+    async def _refuse_if_too_long(
+        self, prompt: str, system_prompt: str, answer: int
+    ) -> None:
+        """A prompt that does not fit is never sent: it could be cut (#1762)."""
+        model, window = await self.model_window()
+        needed = tokens_needed(prompt, system_prompt, answer)
+        if window is not None and needed > window:
+            raise PromptTooLongError(model, needed, window)
+
     # ID: 32e259f1-415f-4f2e-9d49-08071b12ceba
     async def make_request_async(
         self,
@@ -192,6 +210,9 @@ class LLMClient:
         privacy_level: str = "standard",
     ) -> str:
         """Makes a chat completion request using the configured provider with retries."""
+        await self._refuse_if_too_long(
+            prompt, "", load_operational_config().llm.default_max_tokens
+        )
         usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:
@@ -257,6 +278,7 @@ class LLMClient:
         """
         if max_tokens is None:
             max_tokens = load_operational_config().llm.default_max_tokens
+        await self._refuse_if_too_long(prompt, system_prompt, max_tokens)
         usage_sink: dict[str, Any] = {}
         started = time.monotonic()
         try:

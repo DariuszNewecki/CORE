@@ -194,6 +194,9 @@ class _Provider:
     def __init__(self, *answers: tuple[str, str]) -> None:
         self.answers = list(answers)
 
+    async def context_window(self) -> int | None:
+        return None
+
     async def chat_completion(
         self, prompt: str, user_id: str, *, usage_sink: dict[str, Any], **_: Any
     ) -> str:

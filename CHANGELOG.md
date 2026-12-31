@@ -16,6 +16,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **A prompt that does not fit the model is no longer cut in silence (#1762).** Ollama used its default window, dropped what did
+  not fit, and reported no error. CORE now asks for the window it needs. If the model can't hold the prompt and the answer,
+  nothing is sent, and CORE says how much is needed, how much the model has, and what to do. `llm-resources setup` and `check`
+  say whether orders fit; an order checks it before its first AI call.
 - **The planner and the author of an order get the rules that apply (#1734).** The planner used to get empty lines instead of
   rules. The author missed the architecture rules when a change touched one layer. If the rules can't be loaded, the order's
   record says so.

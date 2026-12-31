@@ -354,6 +354,7 @@ class GoalExecutionWorker(Worker):
         """
         from body.services.service_registry import service_registry
         from will.autonomy.daily_spend_cap import refuse_when_order_cap_reached
+        from will.autonomy.order_fit import order_fit
 
         try:
             async with service_registry.session() as session:
@@ -361,6 +362,18 @@ class GoalExecutionWorker(Worker):
         except GovernanceInstrumentError as refusal:
             await self._end_without_proposal(
                 run_id, reason="daily_limit_reached", detail=refusal.reason
+            )
+            return
+
+        # Before the advice: that is the first AI call that costs money.
+        fit = await order_fit(
+            self._context.cognitive_service,
+            Path(self._context.git_service.repo_path),
+            self.goal,
+        )
+        if fit.fits is False:
+            await self._end_without_proposal(
+                run_id, reason="does_not_fit_the_model", detail=fit.detail
             )
             return
 

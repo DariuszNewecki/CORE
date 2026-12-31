@@ -330,6 +330,15 @@ setup_models() {
   [[ -z "$LLM_API_KEY_ENV" ]] || args+=(--api-key-env "$LLM_API_KEY_ENV")
   local rerun="poetry run core-admin llm-resources setup --write ${args[*]}"
 
+  cat <<'EOF'
+    What works with which chat model:
+      no model             the offline audit
+      a light local model  search, single AI calls. Orders ("dev refactor") only
+                           if the model's window is large enough. The default,
+                           qwen2.5-coder:7b, is not tested for orders.
+      a strong model       orders too. deepseek-chat has planned and written one.
+    That a prompt fits a model does not mean that the model is good enough.
+EOF
   if [[ "$LLM_SETUP" -eq 0 ]]; then
     warn "skipped (--no-llm). The offline audit works without models; search and code generation need them. Later: ${rerun}"
     return 0

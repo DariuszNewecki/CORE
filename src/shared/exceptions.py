@@ -100,6 +100,26 @@ class ProviderQuotaExhausted(CoreException):
         super().__init__(f"All LLM resources exhausted: {summary}")
 
 
+# ID: 4346c742-97a6-45b8-8e65-05425616c1fc
+class PromptTooLongError(CoreException):
+    """
+    A prompt and its answer do not fit the model's window (#1762).
+
+    Raised before the call: some servers cut a prompt that is too long, without
+    an error, and the model then answers what is left of it. Not a transient
+    error: the same prompt fails again.
+    """
+
+    def __init__(self, model: str, needed: int, window: int):
+        self.model, self.needed, self.window = model, needed, window
+        super().__init__(
+            f"the prompt does not fit the model: with room for the answer it needs "
+            f"about {needed} tokens, {model} has {window}. Use a model with a "
+            f"window of at least {needed} tokens (core-admin llm-resources setup "
+            f"--write --chat-model <model>); nothing was sent"
+        )
+
+
 # ID: 7f7b8042-73a7-4498-82a5-22c33fa51cf0
 class RepositoryBoundaryViolationError(CoreError, ValueError):
     """An execution-time filesystem write resolved outside the bound repository root.

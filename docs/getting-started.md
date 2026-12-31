@@ -197,6 +197,29 @@ for code, tests and reasoning. They are stored in CORE's database, not in `.env`
 `install-core.sh` runs the step below for you once the API is up; run it yourself after
 a manual install, with `--bare` (after `./start.sh`), or to change models.
 
+**What works with which chat model:**
+
+| Chat model | What works | What to know |
+|---|---|---|
+| None | The offline audit. | No search, no AI checks, no orders, no tests written by CORE. |
+| A light local model | Search (it uses the embedding model) and single AI calls. | An order (`core-admin dev refactor`) runs only if its prompts fit the model's window. |
+| A strong model | Orders too. | An order costs money with a hosted model; CORE records what each one cost. |
+
+An order's prompts hold all rules that apply to the change. CORE never shortens them: planning
+and writing code each need a window of about 17,000 tokens or more, with the answer, and more
+for a large file. `setup` and `check` say whether orders fit your model, and an order checks it
+again before its first AI call. If CORE can't find out the window, it says "unknown" and does not
+refuse. Ollama is asked for the window a prompt needs, which takes more memory than its default.
+
+**That it fits does not mean that it is good enough.** What CORE has really been used with:
+
+- `deepseek-chat` planned an order and wrote its code and test, which were approved and merged.
+  It also writes the tests that CORE generates.
+- `claude-sonnet-5-5` gave the advice that is shown before an order is planned. It has not planned
+  or written one.
+- `qwen2.5-coder:7b`, the default, has not been tested for orders. Ollama lists it with a window
+  of 32K tokens, so the prompts of a small order should fit.
+
 **Local, with Ollama** (the default; no key, nothing leaves your machine):
 
 ```bash
@@ -235,7 +258,7 @@ remote models allowed when you give a key), and two model entries, `setup_embedd
 and `setup_chat`, then calls each model once. Check them any time:
 
 ```bash
-poetry run core-admin llm-resources check     # ✓ Embedding model 768 dimensions / ✓ Chat model answered
+poetry run core-admin llm-resources check     # ✓ Embedding model 768 dimensions / ✓ Chat model answered / ✓ Orders fit
 ```
 
 ---

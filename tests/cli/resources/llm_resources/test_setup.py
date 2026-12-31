@@ -150,3 +150,21 @@ async def test_check_exits_1_on_wrong_embedding_size() -> None:
         with pytest.raises(typer.Exit) as exc:
             await mod.llm_resources_check(MagicMock(spec=typer.Context))
     assert exc.value.exit_code == 1
+
+
+@pytest.mark.parametrize(
+    ("fits", "said"),
+    [
+        (True, "Orders fit."),
+        (False, "Orders do not fit."),
+        (None, "Orders: unknown."),
+    ],
+)
+async def test_setup_says_whether_orders_fit_and_never_refuses(
+    capsys: pytest.CaptureFixture[str], fits: bool | None, said: str
+) -> None:
+    data = {**GOOD_CHECK["data"], "orders": {"fits": fits, "detail": "m has 4096"}}
+    await _setup(_client(check={"ok": True, "data": data}))
+    out = capsys.readouterr().out
+    assert said in out
+    assert "m has 4096" in out

@@ -20,6 +20,7 @@ import os
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 
 from api.cli import CoreApiClient
 from cli.utils import core_command
@@ -52,7 +53,23 @@ def render_check(data: dict) -> bool:
             console.print(
                 f"[bold red]✗ {label}[/bold red] {info.get('error', 'no answer')}"
             )
+    _render_orders(data.get("orders") or {})
     return bool(data.get("ok"))
+
+
+def _render_orders(orders: dict) -> None:
+    """Whether CORE can plan and write code for an order with these models."""
+    if "fits" not in orders:
+        return
+    detail = escape(str(orders.get("detail", "")))
+    if orders["fits"] is None:
+        console.print(f"[yellow]? Orders: unknown.[/yellow] {detail}")
+    elif orders["fits"]:
+        console.print(f"[bold green]✓ Orders fit.[/bold green] {detail}")
+        console.print("  That says nothing about how good the model's code is.")
+    else:
+        console.print(f"[bold yellow]! Orders do not fit.[/bold yellow] {detail}")
+        console.print("  Search and the offline audit still work.")
 
 
 @app.command(

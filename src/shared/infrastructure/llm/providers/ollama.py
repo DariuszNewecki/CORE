@@ -6,14 +6,17 @@ Provides an AIProvider implementation for Ollama APIs.
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import httpx
 
+from shared.exceptions import PromptTooLongError
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
 
-from .base import AIProvider
+from ..prompt_size import tokens_needed
+from .base import WINDOW_TIMEOUT_SEC, AIProvider
 
 
 logger = getLogger(__name__)
@@ -25,6 +28,9 @@ _DEFAULT_SYSTEM = "You are a helpful assistant."
 # the vast majority of files.
 _CFG_EMB = load_operational_config().embedding
 
+# Ollama loads the model again when the window changes: few sizes, few loads.
+_SMALLEST_WINDOW = 4096
+
 
 # ID: 3f78f7ca-33b1-4ac3-a701-30885722e7b1
 class OllamaProvider(AIProvider):
@@ -32,6 +38,25 @@ class OllamaProvider(AIProvider):
 
     def _prepare_headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json"}
+
+    async def _read_window(self) -> int | None:
+        async with httpx.AsyncClient(timeout=WINDOW_TIMEOUT_SEC) as client:
+            response = await client.post(
+                f"{self.api_url}/api/show",
+                headers=self.headers,
+                json={"model": self.model_name},
+            )
+            response.raise_for_status()
+            info = response.json().get("model_info") or {}
+            family = info.get("general.architecture")
+            return int(info.get(f"{family}.context_length") or 0)
+
+    def _window_to_ask(self, needed: int) -> int:
+        """A window that holds *needed*, not above the model's own when known."""
+        window = _SMALLEST_WINDOW
+        while window < needed:
+            window *= 2
+        return min(window, self._window) if self._window else window
 
     # ID: b4ddef76-9da6-4b19-ad12-8f92eac28f86
     async def chat_completion(
@@ -81,8 +106,14 @@ class OllamaProvider(AIProvider):
                 {"role": "user", "content": prompt},
             ],
             "stream": False,
+            # Without these, Ollama uses its own default window (4096 tokens on a
+            # small machine), cuts what does not fit, and reports no error (#1762).
+            "truncate": False,
             "options": {
                 "num_predict": max_tokens,
+                "num_ctx": self._window_to_ask(
+                    tokens_needed(prompt, effective_system, max_tokens)
+                ),
             },
         }
 
@@ -118,6 +149,7 @@ class OllamaProvider(AIProvider):
 
         async with httpx.AsyncClient(timeout=self.timeout) as client:
             response = await client.post(endpoint, headers=self.headers, json=payload)
+            self._refuse_a_cut(response, max_tokens)
             response.raise_for_status()
             data = response.json()
             if usage_sink is not None:
@@ -128,6 +160,18 @@ class OllamaProvider(AIProvider):
                 if "done_reason" in data:
                     usage_sink["stop_reason"] = data["done_reason"]
             return data["message"]["content"]
+
+    def _refuse_a_cut(self, response: httpx.Response, answer: int) -> None:
+        """Ollama counted, and the prompt does not fit after all."""
+        if response.status_code != 400:
+            return
+        found = re.search(
+            r"request \((\d+) tokens\) exceeds .*?\((\d+) tokens\)", response.text
+        )
+        if found:
+            raise PromptTooLongError(
+                self.model_name, int(found[1]) + answer, int(found[2])
+            )
 
     # ID: fcc3342d-746d-4bb4-b153-8eef9465c0f0
     async def get_embedding(
