@@ -32,3 +32,14 @@ def test_BaseAnalyzer():
     else:
         raise AssertionError("BaseAnalyzer.phase should be read-only")
     assert analyzer.phase == ComponentPhase.PARSE
+
+
+# ID: c9331a58-38a2-4699-9174-c63e5b925837
+def test_BaseAnalyzer_phase() -> None:
+    class _Analyzer(BaseAnalyzer):
+        pass
+
+    instance = _Analyzer()
+    result = instance.phase
+    assert result is ComponentPhase.PARSE
+    assert result == ComponentPhase.PARSE
