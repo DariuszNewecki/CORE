@@ -16,6 +16,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **The planner and the author of an order get the rules that apply (#1734).** The planner used to get empty lines instead of
+  rules. The author missed the architecture rules when a change touched one layer. If the rules can't be loaded, the order's
+  record says so.
 - **An order works in a normal terminal.** CORE starts ruff with its own Python instead of looking for it on `PATH`.
 - **Search hits in the law are read where a service keeps the law (#1734).** They were reported as not readable when the law is
   kept beside the code. The planner's warning "Qdrant not available" now appears only when that is so.

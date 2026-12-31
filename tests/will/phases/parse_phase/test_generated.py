@@ -19,6 +19,7 @@ async def test_ParsePhase_execute() -> None:
     step.action = "read_file"
     step.step = "inspect"
     plan = [step]
+    phase.context = MagicMock()  # its target_binding: an external target
     phase._planner = MagicMock()
     phase._planner.create_execution_plan = AsyncMock(return_value=plan)
 
@@ -39,7 +40,7 @@ async def test_ParsePhase_execute() -> None:
 
     phase._reconnoitre.assert_awaited_once()
     phase._planner.create_execution_plan.assert_awaited_once_with(
-        "make it faster", "recon text"
+        "make it faster", "recon text", None
     )
 
 
@@ -54,7 +55,6 @@ def test_ParsePhase():
     core_context = MagicMock()
     core_context.git_service.repo_path = "/tmp/repo"
     core_context.cognitive_service = MagicMock()
-    core_context.qdrant_service = MagicMock()
 
     recon_root = Path("/tmp/repo")
     recon_scope = {"mode": "snapshot"}
@@ -97,7 +97,6 @@ def test_ParsePhase():
     planner_cls.assert_called_once_with(
         cognitive_service=core_context.cognitive_service,
         repo_path=Path("/tmp/repo"),
-        qdrant_service=core_context.qdrant_service,
     )
 
     wf_context = MagicMock()
@@ -110,7 +109,7 @@ def test_ParsePhase():
     assert result.ok is True
     assert result.name == "parse"
     mock_planner.create_execution_plan.assert_awaited_once_with(
-        "make it faster", "target has 2 files"
+        "make it faster", "target has 2 files", None
     )
     assert wf_context.results["parse"]["steps_count"] == 1
     assert wf_context.results["planning"] is wf_context.results["parse"]

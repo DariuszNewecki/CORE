@@ -17,7 +17,6 @@ async def test_PlannerAgent_create_execution_plan():
     repo_path = Path("/tmp/repo")
 
     with (
-        patch("will.agents.planner_agent.PolicyVectorizer", MagicMock()),
         patch("will.agents.planner_agent.PromptModel") as prompt_model_cls,
         patch("will.agents.planner_agent.DecisionTracer") as tracer_cls,
     ):
@@ -32,14 +31,12 @@ async def test_PlannerAgent_create_execution_plan():
         agent = PlannerAgent(
             cognitive_service=cognitive_service,
             repo_path=repo_path,
-            qdrant_service=None,
         )
         # Ensure tracer used in method is the mock
         agent.tracer = tracer_instance
 
         expected_plan = [MagicMock(), MagicMock()]
 
-        agent._fetch_constitutional_context = AsyncMock(return_value="CONST RULES")
         agent._load_qa_constraints = MagicMock(return_value="QA CONSTRAINTS")
 
         action = MagicMock()
@@ -79,7 +76,6 @@ async def test_PlannerAgent_create_execution_plan():
 
     # Assert
     assert result == expected_plan
-    agent._fetch_constitutional_context.assert_awaited_once_with("build a thing")
     agent._load_qa_constraints.assert_called_once()
     action_registry.list_all.assert_called_once()
     build_prompt.assert_called_once()
@@ -97,7 +93,6 @@ def test_PlannerAgent():
 
     with (
         patch("will.agents.planner_agent.PromptModel") as mock_prompt_model,
-        patch("will.agents.planner_agent.PolicyVectorizer") as mock_policy_vectorizer,
         patch("will.agents.planner_agent.DecisionTracer") as mock_tracer,
     ):
         mock_prompt_model.load.return_value = MagicMock()
@@ -106,13 +101,10 @@ def test_PlannerAgent():
         agent = PlannerAgent(
             cognitive_service=cognitive_service,
             repo_path=repo_path,
-            qdrant_service=None,
             max_retries=3,
         )
 
         assert agent.cognitive_service is cognitive_service
         assert agent.repo_path == repo_path
         assert agent.max_retries == 3
-        assert agent.policy_vectorizer is None
         mock_prompt_model.load.assert_called_once_with("plan_goal")
-        mock_policy_vectorizer.assert_not_called()

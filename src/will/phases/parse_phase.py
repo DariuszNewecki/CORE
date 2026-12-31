@@ -32,6 +32,7 @@ from will.agents.investigation_planner import (
     investigation_decisions,
 )
 from will.agents.planner_agent import PlannerAgent
+from will.autonomy.plan_to_proposal import order_target_files
 from will.orchestration.goal_run_records import planner_decisions
 
 
@@ -62,13 +63,11 @@ class ParsePhase:
         repo_path: Path = Path(core_context.git_service.repo_path)
 
         # Wire PlannerAgent from CoreContext services.
-        # qdrant_service is optional — PlannerAgent degrades gracefully if absent.
         if core_context.cognitive_service is None:
             raise ValueError("cognitive_service required for ParsePhase")
         self._planner = PlannerAgent(
             cognitive_service=core_context.cognitive_service,
             repo_path=repo_path,
-            qdrant_service=getattr(core_context, "qdrant_service", None),
         )
         self._repo_path = repo_path
         # Reconnaissance reads the subject-only view (ruling M2): the original
@@ -102,9 +101,15 @@ class ParsePhase:
             )
 
         try:
-            # PlannerAgent.create_execution_plan handles constitutional RAG,
-            # action-registry introspection, and plan validation internally.
-            plan = await self._planner.create_execution_plan(goal, recon_text)
+            # PlannerAgent.create_execution_plan handles action-registry
+            # introspection and plan validation internally. CORE's rules are not
+            # for an external target.
+            external = getattr(self.context, "target_binding", None) is not None
+            plan = await self._planner.create_execution_plan(
+                goal,
+                recon_text,
+                None if external else order_target_files(goal, self._repo_path),
+            )
         except Exception as exc:
             logger.error("❌ PARSE: PlannerAgent failed: %s", exc, exc_info=True)
             return PhaseResult(

@@ -16,6 +16,7 @@ from will.autonomy.plan_to_proposal import (
     PlanConversionRefused,
     check_order_plan,
     order_planning_note,
+    order_target_files,
     refuse_workflow,
 )
 from will.autonomy.proposal import _SCOPE_FILES_MAX_ITEMS
@@ -75,6 +76,15 @@ def test_the_planner_is_told_the_test_files_that_exist(repo: Path) -> None:
     assert "src/gone.py" not in note
     # The list tells what exists, not what to change (#1745).
     assert "not automatically one to change" in note.split(line)[1]
+
+
+def test_the_rules_are_looked_up_for_the_same_files(repo: Path) -> None:
+    assert order_target_files("In src/foo.py and src/gone.py, do x.", repo) == [
+        "src/foo.py",
+        "tests/foo/test_generated.py",
+        "tests/test_foo.py",
+    ]
+    assert order_target_files("Do x.", repo) == []
 
 
 def test_without_a_list_nothing_is_said_about_it(repo: Path) -> None:
