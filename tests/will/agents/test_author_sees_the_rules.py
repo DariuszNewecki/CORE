@@ -103,6 +103,7 @@ async def test_the_repair_is_sent_them_too(repo: Path) -> None:
         get_embedding_for_code=AsyncMock(return_value=None),
     )
     coder.tracer = MagicMock()
+    coder.context_service = None
     await coder._repair_code(
         _task("src/will/phases/audit_phase.py", "code_generation"),
         "goal",

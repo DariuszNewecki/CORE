@@ -10,6 +10,7 @@ imported or run, and no database or vector store is asked.
 from __future__ import annotations
 
 import ast
+import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import lru_cache
@@ -37,29 +38,39 @@ class _Found:
 
 
 # ID: 8b3f2c1d-6f0e-4f58-9d43-0a4c7be1d3a2
-def describe_available_code(src_root: Path, source: str) -> str:
+def describe_available_code(src_root: Path, source: str, text: str = "") -> str:
     """The classes and functions *source* imports from CORE, with the public
     methods, their signatures and the typed fields; then the types of the fields
     that *source* uses on them. Empty when it imports nothing of CORE's.
 
+    *text* is what is asked for in words: the CORE classes it names come first,
+    with the types of all their fields, for *source* may not use them yet.
+
     Raises SyntaxError when *source* is not Python."""
     tree = ast.parse(source)
-    direct = _unique(
+    named = _unique(_named_classes(src_root, text))
+    imported = _unique(
         found
         for module, name in [*_own_imports(tree), *_untyped_context(tree)]
         if (found := _resolve(src_root, module, name)) is not None
     )
     used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    followed = _unique(
+    # In the order of need, for what does not fit is left out from the end.
+    wanted = _unique(
         found
-        for owner in direct
-        if isinstance(owner.node, ast.ClassDef)
-        for found in _types_of_used_fields(src_root, owner, used)
+        for group in (
+            named,
+            _types_of_fields(src_root, named, None),
+            imported,
+            _types_of_fields(src_root, imported, used),
+        )
+        for found in group
     )
-    shown = {(f.module, f.node.name) for f in direct}
-    blocks = [_describe(src_root, f) for f in direct]
-    blocks += [
-        _describe(src_root, f) for f in followed if (f.module, f.node.name) not in shown
+    shown = {(f.module, f.node.name): f for f in reversed(wanted)}
+    blocks = [
+        _describe(src_root, f)
+        for f in wanted
+        if f.instance or shown[f.module, f.node.name] is f
     ]
     return _within_cap(blocks)
 
@@ -91,6 +102,23 @@ def _own_imports(tree: ast.AST) -> Iterator[tuple[str, str]]:
         if isinstance(node, ast.ImportFrom) and node.module and not node.level:
             if node.module.split(".")[0] in _OWN_PACKAGES:
                 yield from ((node.module, alias.name) for alias in node.names)
+
+
+def _named_classes(src_root: Path, text: str) -> Iterator[_Found]:
+    """Every class of CORE whose name is a word of *text*. A name that several
+    modules use gives all of them; the title says which is which."""
+    words = set(re.findall(r"\b[A-Z]\w*[a-z]\w*[A-Z]\w*\b", text))
+    if not words:
+        return
+    defined = re.compile(rf"^class ({'|'.join(sorted(words))})\b", re.MULTILINE)
+    for path in sorted(src_root.rglob("*.py")):
+        if defined.search(path.read_text(encoding="utf-8")) is None:
+            continue
+        parts = path.relative_to(src_root).with_suffix("").parts
+        module = ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+        for node in _parse(path, path.stat().st_mtime_ns).body:
+            if isinstance(node, ast.ClassDef) and node.name in words:
+                yield _Found(module, node)
 
 
 def _untyped_context(tree: ast.AST) -> Iterator[tuple[str, str]]:
@@ -196,19 +224,23 @@ def _typed_fields(node: ast.ClassDef) -> list[ast.AnnAssign]:
     ]
 
 
-def _types_of_used_fields(
-    src_root: Path, owner: _Found, used: set[str]
+def _types_of_fields(
+    src_root: Path, owners: list[_Found], used: set[str] | None
 ) -> Iterator[_Found]:
-    for part in _bases(src_root, owner):
+    """The classes in the types of the fields named in *used*; None: of all."""
+    for part in (part for owner in owners for part in _bases(src_root, owner)):
         if not isinstance(part.node, ast.ClassDef):
             continue
         for field in _typed_fields(part.node):
-            if isinstance(field.target, ast.Name) and field.target.id in used:
-                for name in ast.walk(field.annotation):
-                    if isinstance(name, ast.Name):
-                        found = _resolve(src_root, part.module, name.id)
-                        if found is not None and isinstance(found.node, ast.ClassDef):
-                            yield found
+            if not isinstance(field.target, ast.Name):
+                continue
+            if used is not None and field.target.id not in used:
+                continue
+            for name in ast.walk(field.annotation):
+                if isinstance(name, ast.Name):
+                    found = _resolve(src_root, part.module, name.id)
+                    if found is not None and isinstance(found.node, ast.ClassDef):
+                        yield found
 
 
 def _describe(src_root: Path, found: _Found) -> str:

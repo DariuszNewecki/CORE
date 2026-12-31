@@ -112,12 +112,13 @@ class ContextService:
             )
 
     # ID: 6d7af32b-de80-4d4e-b720-a21ececeb424
-    def available_code(self, source: str) -> str:
-        """The CORE classes and functions *source* can use, with their interfaces.
+    def available_code(self, source: str, text: str = "") -> str:
+        """The CORE classes and functions *source* can use, with their interfaces,
+        and before them the CORE classes that *text*, a task in words, names.
 
         Read from the source tree alone: no database, vector store or AI model.
         Raises SyntaxError when *source* is not Python."""
-        return describe_available_code(self.project_root / "src", source)
+        return describe_available_code(self.project_root / "src", source, text)
 
     # ID: 3c7d1f58-2a94-4e6b-8f03-b15e9a6c4d72
     def used_imports(self, source: str, code: str) -> str:
