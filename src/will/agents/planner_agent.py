@@ -77,44 +77,7 @@ class PlannerAgent:
         """
         rules = 0 if target_files is None else self._count_rules(goal, target_files)
 
-        # Load QA constraints from policy files
-        qa_constraints = self._load_qa_constraints()
-
-        # Enrich the reconnaissance report with QA requirements
-        enriched_recon = f"{reconnaissance_report}\n{qa_constraints}"
-
-        # Build action descriptions from the live Registry
-        actions = action_registry.list_all()
-        action_descriptions = json.dumps(
-            [
-                {
-                    "action_id": a.action_id,
-                    "description": a.description,
-                    "impact": a.impact_level,
-                }
-                for a in actions
-            ],
-            indent=2,
-        )
-
-        # Load the planning prompt template
-        path_resolver = PathResolver(self.repo_path)
-        try:
-            prompt_dir = path_resolver.prompt("planner_agent")
-            prompt_template = (prompt_dir / "system.txt").read_text(encoding="utf-8")
-        except FileNotFoundError:
-            logger.error(
-                "Constitutional prompt 'planner_agent/system.txt' missing from src/shared/_prompts/"
-            )
-            raise
-
-        prompt = build_planning_prompt(
-            path_resolver=PathResolver(self.repo_path),
-            goal=goal,
-            action_descriptions_str=action_descriptions,
-            reconnaissance_report=enriched_recon,
-            prompt_template=prompt_template,
-        )
+        prompt_context = self._prompt_context(goal, reconnaissance_report)
 
         client = await self.cognitive_service.aget_client_for_role(
             self.plan_goal_model._artifact.manifest.role
@@ -128,12 +91,7 @@ class PlannerAgent:
             )
 
             response_text = await self.plan_goal_model.invoke(
-                context={
-                    "prompt": prompt,
-                    "goal": goal,
-                    "action_descriptions_str": action_descriptions,
-                    "reconnaissance_report": enriched_recon,
-                },
+                context=prompt_context,
                 client=client,
                 user_id="planner_agent",
                 target_files=target_files,
@@ -195,6 +153,65 @@ class PlannerAgent:
             confidence=0.0,
         )
         return []
+
+    # ID: d4b59ab6-5084-41c7-b8be-a08b6a2ea17e
+    def tokens_needed(
+        self,
+        goal: str,
+        reconnaissance_report: str = "",
+        target_files: list[str] | None = None,
+    ) -> int:
+        """About how many tokens planning this needs, the answer included."""
+        return self.plan_goal_model.tokens_needed(
+            self._prompt_context(goal, reconnaissance_report), target_files
+        )
+
+    def _prompt_context(self, goal: str, reconnaissance_report: str) -> dict[str, str]:
+        """What the plan_goal prompt is filled with."""
+        # Load QA constraints from policy files
+        qa_constraints = self._load_qa_constraints()
+
+        # Enrich the reconnaissance report with QA requirements
+        enriched_recon = f"{reconnaissance_report}\n{qa_constraints}"
+
+        # Build action descriptions from the live Registry
+        actions = action_registry.list_all()
+        action_descriptions = json.dumps(
+            [
+                {
+                    "action_id": a.action_id,
+                    "description": a.description,
+                    "impact": a.impact_level,
+                }
+                for a in actions
+            ],
+            indent=2,
+        )
+
+        # Load the planning prompt template
+        path_resolver = PathResolver(self.repo_path)
+        try:
+            prompt_dir = path_resolver.prompt("planner_agent")
+            prompt_template = (prompt_dir / "system.txt").read_text(encoding="utf-8")
+        except FileNotFoundError:
+            logger.error(
+                "Constitutional prompt 'planner_agent/system.txt' missing from src/shared/_prompts/"
+            )
+            raise
+
+        prompt = build_planning_prompt(
+            path_resolver=PathResolver(self.repo_path),
+            goal=goal,
+            action_descriptions_str=action_descriptions,
+            reconnaissance_report=enriched_recon,
+            prompt_template=prompt_template,
+        )
+        return {
+            "prompt": prompt,
+            "goal": goal,
+            "action_descriptions_str": action_descriptions,
+            "reconnaissance_report": enriched_recon,
+        }
 
     def _count_rules(self, goal: str, target_files: list[str]) -> int:
         """How many rules the prompt will carry. When there are none, the reason

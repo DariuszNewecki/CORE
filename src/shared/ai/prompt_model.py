@@ -41,6 +41,7 @@ from typing import Any
 import yaml
 
 from shared.infrastructure.intent.operational_config import load_operational_config
+from shared.infrastructure.llm.prompt_size import tokens_needed
 from shared.logger import getLogger
 
 
@@ -312,26 +313,8 @@ class PromptModel:
         artifact = self._artifact
         manifest = artifact.manifest
 
-        # 1. Validate inputs
-        self._validate_inputs(context, manifest)
-
-        # 2. Build user turn
-        try:
-            user_prompt = artifact.user_template.format(**context)
-        except KeyError as e:
-            raise PromptInputError(
-                f"PromptModel '{manifest.id}': user.txt references placeholder {e} "
-                "not provided in context."
-            ) from e
-
-        # 3. Resolve target_files for envelope
-        #    Priority: explicit target_files > scope_layers hint from manifest
-        resolved_files = target_files
-        if resolved_files is None:
-            resolved_files = _expand_scope_layers(manifest.scope_layers) or None
-
-        # 4. Assemble system prompt: system.txt + envelope + examples
-        system_prompt = self._build_system_prompt(artifact, resolved_files)
+        # 1-4. The two texts that are sent
+        user_prompt, system_prompt, resolved_files = self._render(context, target_files)
 
         # 5. Build response format contract
         response_format = self._build_response_format(manifest)
@@ -360,6 +343,46 @@ class PromptModel:
         validated = self._validate_output(raw_response, manifest)
 
         return validated
+
+    def _render(
+        self, context: dict[str, Any], target_files: list[str] | None
+    ) -> tuple[str, str, list[str] | None]:
+        """The user turn, the system prompt, and the files the rules are for."""
+        artifact = self._artifact
+        manifest = artifact.manifest
+
+        # 1. Validate inputs
+        self._validate_inputs(context, manifest)
+
+        # 2. Build user turn
+        try:
+            user_prompt = artifact.user_template.format(**context)
+        except KeyError as e:
+            raise PromptInputError(
+                f"PromptModel '{manifest.id}': user.txt references placeholder {e} "
+                "not provided in context."
+            ) from e
+
+        # 3. Resolve target_files for envelope
+        #    Priority: explicit target_files > scope_layers hint from manifest
+        resolved_files = target_files
+        if resolved_files is None:
+            resolved_files = _expand_scope_layers(manifest.scope_layers) or None
+
+        # 4. Assemble system prompt: system.txt + envelope + examples
+        system_prompt = self._build_system_prompt(artifact, resolved_files)
+        return user_prompt, system_prompt, resolved_files
+
+    # ID: 590d07e4-c406-44bb-8398-e2ac493c36b7
+    def tokens_needed(
+        self, context: dict[str, Any], target_files: list[str] | None = None
+    ) -> int:
+        """About how many tokens invoke() with the same arguments needs, the
+        answer included. Nothing is sent."""
+        user_prompt, system_prompt, _ = self._render(context, target_files)
+        return tokens_needed(
+            user_prompt, system_prompt, self._artifact.manifest.model_max_tokens
+        )
 
     # ---------------------------------------------------------------------------
     # Private helpers

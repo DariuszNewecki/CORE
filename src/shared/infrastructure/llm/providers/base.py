@@ -12,6 +12,13 @@ from typing import Any
 import httpx
 
 from shared.infrastructure.intent.operational_config import load_operational_config
+from shared.logger import getLogger
+
+
+logger = getLogger(__name__)
+
+# Asking a server about its model is a small request, unlike a chat call.
+WINDOW_TIMEOUT_SEC = 10.0
 
 
 # ID: 32b9740b-010f-4fd0-8886-f17093aa855f
@@ -19,6 +26,8 @@ class AIProvider(ABC):
     """
     Abstract base class defining the interface for an AI service provider.
     """
+
+    _window: int | None = None
 
     def __init__(
         self,
@@ -39,6 +48,21 @@ class AIProvider(ABC):
     def _prepare_headers(self) -> dict[str, str]:
         """Prepare the specific headers for this provider."""
         pass
+
+    # ID: ee37434a-3347-4e6d-a08f-cd4643554176
+    async def context_window(self) -> int | None:
+        """The most tokens the model can take, prompt and answer together, as its
+        server states it. None when the server does not say: never a guess."""
+        if self._window is None:
+            try:
+                self._window = await self._read_window() or None
+            except (httpx.HTTPError, ValueError, TypeError, AttributeError) as exc:
+                logger.debug("No window known for %s: %s", self.model_name, exc)
+        return self._window
+
+    async def _read_window(self) -> int | None:
+        """Ask the server. The OpenAI-compatible API has no field for it."""
+        return None
 
     @abstractmethod
     # ID: af87b72f-3b74-419d-b6c1-635c4185c033

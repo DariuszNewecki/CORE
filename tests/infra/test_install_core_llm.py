@@ -123,6 +123,7 @@ def test_ollama_with_both_models_is_set_up_with_the_defaults(tmp_path: Path) -> 
         "--chat-model qwen2.5-coder:7b"
     ]
     assert "models set up and answering" in out
+    assert "qwen2.5-coder:7b, is not tested for orders" in out
     assert "ollama pull" not in out
     assert "configure one in .env" not in out
 

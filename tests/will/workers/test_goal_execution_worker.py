@@ -24,6 +24,7 @@ from shared.models.execution_models import ExecutionTask, TaskParams
 from shared.models.workflow_models import PhaseResult, PhaseWorkflowResult
 from shared.workers.base import WorkerSilenceError
 from will.agents.investigation_planner import InvestigationStep
+from will.autonomy.order_fit import OrderFit
 from will.autonomy.order_run import OrderResult
 from will.orchestration.goal_run_records import blackboard_safe
 from will.workers.goal_execution_worker import GoalExecutionWorker
@@ -479,6 +480,7 @@ async def _order(
     workflow_type: str = "code_modification",
     seen: list[str] | None = None,
     ask: Any = None,
+    fit: OrderFit = OrderFit(None, "unknown"),
 ) -> tuple[GoalExecutionWorker, MagicMock]:
     """Run one order; the planner, the solving and the money limit are
     stand-ins, and the workflow engine must stay out of it."""
@@ -502,6 +504,7 @@ async def _order(
             "will.autonomy.daily_spend_cap.refuse_when_order_cap_reached",
             new=AsyncMock(side_effect=cap),
         ),
+        patch("will.autonomy.order_fit.order_fit", new=AsyncMock(return_value=fit)),
         patch("body.services.service_registry.service_registry") as registry,
         patch(
             "will.workers.goal_execution_worker.WorkflowOrchestrator",
@@ -639,6 +642,11 @@ async def test_a_failed_planning_keeps_the_planners_reasons() -> None:
             {"cap": GovernanceInstrumentError("cap", "the limit is USD 0.50")},
             "daily_limit_reached",
             "USD 0.50",
+        ),
+        (
+            {"fit": OrderFit(False, "planning needs 16130 tokens, m has 4096")},
+            "does_not_fit_the_model",
+            "m has 4096",
         ),
     ],
 )

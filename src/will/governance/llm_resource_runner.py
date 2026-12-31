@@ -11,6 +11,7 @@ is needed.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from shared.action_types import ActionResult
@@ -73,9 +74,11 @@ async def run_check_llm(context: CoreContext, session: AsyncSession) -> dict[str
     start-up, before `setup.llm` wrote the rows. Writes nothing. Each part
     reports ok and, when it fails, the error a newcomer can act on. The chat
     call goes through the `llm_setup_check` PromptModel, whose manifest names
-    the role; the expected vector size is the vector store's own.
+    the role; the expected vector size is the vector store's own. ``orders``
+    says whether an order's prompts fit the models; it does not change ``ok``.
     """
     from shared.models.prompt_model import PromptModel
+    from will.autonomy.order_fit import order_fit
 
     service = context.cognitive_service
     if service is None:
@@ -111,4 +114,7 @@ async def run_check_llm(context: CoreContext, session: AsyncSession) -> dict[str
         result["chat"] = {"ok": False, "error": f"{type(exc).__name__}: {exc}"}
 
     result["ok"] = all(part.get("ok") for part in result.values())
+    # Not part of "ok": a model too small for orders still does the rest (#1762).
+    fit = await order_fit(service, Path(context.git_service.repo_path))
+    result["orders"] = {"fits": fit.fits, "detail": fit.detail}
     return result

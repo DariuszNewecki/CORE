@@ -102,6 +102,11 @@ class FallbackAwareLLMClient:
         # pass-through every batch call through a role client failed.
         return await self._call_with_fallback("get_embeddings_batch", *args, **kwargs)
 
+    # ID: e709fc91-6997-4ee0-8361-2f0f6ac5a91d
+    async def model_window(self) -> tuple[str, int | None]:
+        """Of the resource the next call goes to."""
+        return await self._call_with_fallback("model_window")
+
     async def _ensure_client(self, idx: int) -> LLMClient:
         if idx not in self._clients:
             self._clients[idx] = await self._client_factories[idx]()
@@ -136,7 +141,8 @@ class FallbackAwareLLMClient:
 
             try:
                 result = await getattr(client, method_name)(*args, **kwargs)
-                self.served_model = client.model_name
+                if method_name != "model_window":  # not a call to the model
+                    self.served_model = client.model_name
                 return result
             except httpx.HTTPStatusError as e:
                 status = e.response.status_code

@@ -13,6 +13,7 @@ from shared.infrastructure.llm.client import LLMClient
 async def test_LLMClient():
     provider = MagicMock()
     provider.model_name = "test-model"
+    provider.context_window = AsyncMock(return_value=None)
     provider.chat_completion = AsyncMock(return_value="hello response")
 
     resource_config = MagicMock()
@@ -77,6 +78,7 @@ async def test_LLMClient_create():
 async def test_LLMClient_make_request_async():
     provider = MagicMock()
     provider.model_name = "test-model"
+    provider.context_window = AsyncMock(return_value=None)
     provider.chat_completion = AsyncMock(return_value="completion result")
 
     resource_config = MagicMock()
@@ -106,6 +108,7 @@ import pytest
 async def test_LLMClient_make_request_with_system_async():
     provider = MagicMock()
     provider.model_name = "test-model"
+    provider.context_window = AsyncMock(return_value=None)
     provider.chat_completion = AsyncMock(return_value="mock response")
 
     resource_config = MagicMock()
@@ -167,6 +170,7 @@ async def test_LLMClient_get_embeddings_batch():
 
     provider = MagicMock()
     provider.model_name = "test-model"
+    provider.context_window = AsyncMock(return_value=None)
     provider.get_embeddings_batch = AsyncMock(return_value=[[0.1, 0.2], [0.3, 0.4]])
 
     resource_config = MagicMock()
