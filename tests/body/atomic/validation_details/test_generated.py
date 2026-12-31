@@ -94,3 +94,34 @@ def test_describe_findings():
     assert lines[0] == "f1.py:1 [C] m"
     assert lines[-1] == "... and 5 more"
     assert "f25.py:25 [C] m" not in capped_result
+
+
+from body.atomic.validation_details import nothing_executed
+
+
+# ID: 20bd886a-52e5-46b1-9415-89a2bfd879dd
+def test_nothing_executed():
+    # Normal case: status "not_run" and exit code 0 -> nothing executed
+    assert nothing_executed({"status": "not_run", "exit_code": 0}) is True
+    # Normal case with the other allowed exit code (5) -> also nothing executed
+    assert nothing_executed({"status": "not_run", "exit_code": 5}) is True
+
+    # Failure case: status is "not_run" but exit code is not allowed
+    assert nothing_executed({"status": "not_run", "exit_code": 1}) is False
+    assert nothing_executed({"status": "not_run", "exit_code": 2}) is False
+
+    # Failure case: exit code is allowed but status is not "not_run"
+    assert nothing_executed({"status": "passed", "exit_code": 0}) is False
+    assert nothing_executed({"status": "failed", "exit_code": 5}) is False
+
+    # Failure case: both mismatched
+    assert nothing_executed({"status": "failed", "exit_code": 1}) is False
+
+    # Failure case: missing keys (data.get returns None)
+    assert nothing_executed({}) is False
+    assert nothing_executed({"status": "not_run"}) is False
+    assert nothing_executed({"exit_code": 0}) is False
+
+    # Failure case: None values explicitly
+    assert nothing_executed({"status": None, "exit_code": 0}) is False
+    assert nothing_executed({"status": "not_run", "exit_code": None}) is False
