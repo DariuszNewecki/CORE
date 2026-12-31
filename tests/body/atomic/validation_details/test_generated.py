@@ -39,3 +39,58 @@ def test_capped():
 
     # keep_end=True guards the boundary exactly at the limit.
     assert capped(exact, keep_end=True) == exact
+
+
+from body.atomic.validation_details import describe_findings
+
+
+# ID: 4234c2c8-14aa-435c-bf43-cea34d029370
+def test_describe_findings():
+    # Dict finding with file path, line number, and sample issues in context.
+    dict_finding = {
+        "file_path": "a.py",
+        "line_number": 10,
+        "check_id": "R1",
+        "message": "bad thing",
+        "context": {"sample_issues": ["issue one", "issue two"]},
+    }
+
+    # Object finding without a line number and without a file path.
+    # ID: 6f44968e-48c3-4e30-85d9-3fbdfe9efccb
+    class Finding:
+        file_path = None
+        line_number = 0
+        check_id = "R2"
+        message = "other thing"
+        context = None
+
+    obj_finding = Finding()
+
+    result = describe_findings([dict_finding, obj_finding])
+
+    expected_lines = [
+        "a.py:10 [R1] bad thing",
+        "  issue one",
+        "  issue two",
+        "(no file) [R2] other thing",
+    ]
+    assert result == "\n".join(expected_lines)
+
+    # Empty list returns an empty string.
+    assert describe_findings([]) == ""
+
+    # Findings beyond the cap are truncated with a summary line.
+    many = [
+        {
+            "file_path": f"f{i}.py",
+            "line_number": i,
+            "check_id": "C",
+            "message": "m",
+        }
+        for i in range(1, 26)
+    ]
+    capped_result = describe_findings(many)
+    lines = capped_result.split("\n")
+    assert lines[0] == "f1.py:1 [C] m"
+    assert lines[-1] == "... and 5 more"
+    assert "f25.py:25 [C] m" not in capped_result
