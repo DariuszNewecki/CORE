@@ -226,3 +226,156 @@ def test_ModularitySplitter(tmp_path: Path) -> None:
     assert (
         "class Foo(InitMod, MethodAMod, MethodBMod):" in init2 or "class Foo(" in init2
     )
+
+
+from types import SimpleNamespace
+
+import pytest
+
+
+# ID: 0a60d202-5042-4452-823a-62b224be0121
+def test_ModularitySplitter_split(tmp_path):
+    splitter = ModularitySplitter()
+
+    # ------------------------------------------------------------------
+    # Shared source file
+    # ------------------------------------------------------------------
+    src = (
+        "CONST = 1\n"
+        "_SECRET = 2\n"
+        "\n"
+        "def alpha():\n"
+        "    return CONST + _SECRET\n"
+        "\n"
+        "def beta():\n"
+        "    return alpha()\n"
+        "\n"
+        "def gamma():\n"
+        "    return 3\n"
+    )
+    source_path = tmp_path / "mod.py"
+    source_path.write_text(src, encoding="utf-8")
+
+    # ------------------------------------------------------------------
+    # 1) Regular (top-level symbol) branch — normal case
+    # ------------------------------------------------------------------
+    plan = SimpleNamespace(
+        source_file="mod.py",
+        new_package_name="pkg",
+        confidence=0.9,
+        modules=[
+            ModuleSpec(
+                module_name="alpha_mod",
+                symbols=["alpha"],
+                rationale="",
+                is_class_split=False,
+            ),
+            ModuleSpec(
+                module_name="beta_mod",
+                symbols=["beta", "gamma", "_SECRET"],
+                rationale="",
+                is_class_split=False,
+            ),
+        ],
+        validate=lambda: None,
+    )
+
+    result = splitter.split(source_path, plan)
+
+    assert result.original_path == source_path
+    assert result.package_path == tmp_path / "pkg"
+    assert len(result.files) == 3
+
+    files_by_name = {p.name: content for p, content in result.files}
+    assert set(files_by_name) == {"alpha_mod.py", "beta_mod.py", "__init__.py"}
+
+    assert "def alpha" in files_by_name["alpha_mod.py"]
+    assert "def beta" in files_by_name["beta_mod.py"]
+    assert "def gamma" in files_by_name["beta_mod.py"]
+
+    init = files_by_name["__init__.py"]
+    assert "from .alpha_mod import alpha" in init
+    assert "from .beta_mod import beta, gamma" in init
+    assert "_SECRET" not in init
+    for line in init.splitlines():
+        assert not line.strip().endswith("import"), f"malformed line: {line!r}"
+
+    # CONST is referenced by alpha but not in any plan module -> re-exported
+    assert "from .alpha_mod import CONST" in init
+
+    # ------------------------------------------------------------------
+    # 2) Missing symbol raises SplitPlanError
+    # ------------------------------------------------------------------
+    bad_plan = SimpleNamespace(
+        source_file="mod.py",
+        new_package_name="pkg_bad",
+        confidence=0.5,
+        modules=[
+            ModuleSpec(
+                module_name="missing_mod",
+                symbols=["does_not_exist"],
+                rationale="",
+                is_class_split=False,
+            ),
+        ],
+        validate=lambda: None,
+    )
+
+    with pytest.raises(SplitPlanError):
+        splitter.split(source_path, bad_plan)
+
+    # ------------------------------------------------------------------
+    # 3) Class-split branch — dominant class handling
+    # ------------------------------------------------------------------
+    class_src = (
+        "class Widget:\n"
+        "    def __init__(self):\n"
+        "        self.x = 1\n"
+        "\n"
+        "    def render(self):\n"
+        "        return self.x\n"
+        "\n"
+        "    def reset(self):\n"
+        "        self.x = 0\n"
+    )
+    class_path = tmp_path / "widget.py"
+    class_path.write_text(class_src, encoding="utf-8")
+
+    class_plan = SimpleNamespace(
+        source_file="widget.py",
+        new_package_name="widget_pkg",
+        confidence=0.95,
+        modules=[
+            ModuleSpec(
+                module_name="widget_core",
+                symbols=["__init__"],
+                rationale="",
+                is_class_split=True,
+            ),
+            ModuleSpec(
+                module_name="widget_methods",
+                symbols=["render", "reset"],
+                rationale="",
+                is_class_split=True,
+            ),
+        ],
+        validate=lambda: None,
+    )
+
+    class_result = splitter.split(class_path, class_plan)
+
+    class_files = {p.name: c for p, c in class_result.files}
+    assert set(class_files) == {
+        "widget_core.py",
+        "widget_methods.py",
+        "__init__.py",
+    }
+
+    class_init = class_files["__init__.py"]
+    assert "from .widget_core import WidgetCore" in class_init
+    assert "from .widget_methods import WidgetMethods" in class_init
+    assert "class Widget(WidgetCore, WidgetMethods):" in class_init
+    assert "    pass" in class_init
+    assert class_init.index("from .widget_core import WidgetCore") < class_init.index(
+        "from .widget_methods import WidgetMethods"
+    )
