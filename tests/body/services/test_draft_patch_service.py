@@ -1,5 +1,5 @@
 # tests/body/services/test_draft_patch_service.py
-"""A draft's unused imports are gone from the patch (#1743).
+"""What ruff can fix safely is fixed in the patch, and nothing else (#1743, #1747).
 
 A real git repository and the real tools; nothing is a stand-in.
 """
@@ -33,6 +33,14 @@ def numbers(text: str) -> Iterator[Any]:
 """
 
 
+# A project may even ask for unsafe fixes; a draft does not get them.
+_SETTINGS = """[tool.ruff]
+unsafe-fixes = true
+[tool.ruff.lint]
+select = ["F", "I", "RUF"]
+"""
+
+
 @pytest.fixture
 def repo(tmp_path: Path) -> Path:
     def git(*args: str) -> None:
@@ -41,6 +49,7 @@ def repo(tmp_path: Path) -> Path:
     git("init", "-q")
     git("config", "user.name", "t")
     git("config", "user.email", "t@localhost")
+    (tmp_path / "pyproject.toml").write_text(_SETTINGS)
     (tmp_path / "src").mkdir()
     (tmp_path / "src" / "other.py").write_text("import os\n")
     git("add", ".")
@@ -60,6 +69,16 @@ async def test_the_patch_has_only_the_imports_the_draft_uses(repo: Path) -> None
     assert any(line.startswith("from pathlib import Path  # noqa") for line in added)
     assert "    # A line that says: import pytest" in added
     assert "other.py" not in patch  # only drafted files are touched
+
+
+async def test_safe_fixes_are_made_and_unsafe_ones_are_not(repo: Path) -> None:
+    git = GitService(repo)
+    draft = "def ok(a, b, c):\n    unused = a\n    return a and b or c\n"
+    patch = await build_draft_patch(
+        git, {"src/logic.py": draft}, git.get_current_commit()
+    )
+    assert "+    return (a and b) or c" in patch  # RUF021, safe
+    assert "+    unused = a" in patch  # F841, unsafe: left for the check
 
 
 async def test_a_file_that_is_not_an_order_keeps_its_imports(tmp_path: Path) -> None:
