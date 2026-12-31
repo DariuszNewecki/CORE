@@ -16,6 +16,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **CORE knows the price of claude-sonnet-5-5.** One database migration (`20261231_claude_sonnet_5_5_rate`): run
+  `core-admin database migrate --write` after upgrading. Calls made before it stay without a price.
+
 - **CORE records every try of a generated test (#1719).** `tries` in the proposal's record gives each try's number, result, the
   check that refused it, the reason, and the breaks made and noticed. A symbol that is refused in the end keeps them too.
 
