@@ -387,18 +387,20 @@ class GoalExecutionWorker(Worker):
     async def _plan_and_solve(self, run_id: str) -> None:
         from will.agents.planner_agent import PlannerAgent
         from will.autonomy.order_run import solve_order
-        from will.autonomy.plan_to_proposal import ORDER_PLANNING_NOTE
+        from will.autonomy.plan_to_proposal import order_planning_note
 
+        repo_path = Path(self._context.git_service.repo_path)
+        note = order_planning_note(self.goal, repo_path)
         planner = None
         plan = None
         failure = ""
         try:
             planner = PlannerAgent(
                 cognitive_service=self._context.cognitive_service,
-                repo_path=Path(self._context.git_service.repo_path),
+                repo_path=repo_path,
                 qdrant_service=getattr(self._context, "qdrant_service", None),
             )
-            plan = await planner.create_execution_plan(self.goal, ORDER_PLANNING_NOTE)
+            plan = await planner.create_execution_plan(self.goal, note)
         except Exception as exc:
             failure = str(exc)
         await post_decision_records(
