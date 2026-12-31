@@ -19,6 +19,8 @@ from pathlib import Path
 
 # 90% of the files need less than 4,000 characters for their direct imports.
 MAX_CHARS = 12_000
+# A class the task names is shown with its own source up to this length.
+MAX_CLASS_SOURCE_CHARS = 4_000
 
 _OWN_PACKAGES = ("api", "body", "cli", "mind", "shared", "will")
 _MAX_REEXPORTS = 5
@@ -44,7 +46,9 @@ def describe_available_code(src_root: Path, source: str, text: str = "") -> str:
     that *source* uses on them. Empty when it imports nothing of CORE's.
 
     *text* is what is asked for in words: the CORE classes it names come first,
-    with the types of all their fields, for *source* may not use them yet.
+    with the types of all their fields, for *source* may not use them yet. These
+    are shown as they are written: an outline does not say what a field such as
+    ``dict[str, Any]`` holds, their code does (#1749).
 
     Raises SyntaxError when *source* is not Python."""
     tree = ast.parse(source)
@@ -55,12 +59,16 @@ def describe_available_code(src_root: Path, source: str, text: str = "") -> str:
         if (found := _resolve(src_root, module, name)) is not None
     )
     used = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+    asked_for = _unique(
+        found
+        for group in (named, _types_of_fields(src_root, named, None))
+        for found in group
+    )
     # In the order of need, for what does not fit is left out from the end.
     wanted = _unique(
         found
         for group in (
-            named,
-            _types_of_fields(src_root, named, None),
+            asked_for,
             imported,
             _types_of_fields(src_root, imported, used),
         )
@@ -68,7 +76,7 @@ def describe_available_code(src_root: Path, source: str, text: str = "") -> str:
     )
     shown = {(f.module, f.node.name): f for f in reversed(wanted)}
     blocks = [
-        _describe(src_root, f)
+        (f in asked_for and _as_written(src_root, f)) or _describe(src_root, f)
         for f in wanted
         if f.instance or shown[f.module, f.node.name] is f
     ]
@@ -241,6 +249,19 @@ def _types_of_fields(
                     found = _resolve(src_root, part.module, name.id)
                     if found is not None and isinstance(found.node, ast.ClassDef):
                         yield found
+
+
+def _as_written(src_root: Path, found: _Found) -> str | None:
+    """The source of the class; None when it is too long to show whole."""
+    base = src_root.joinpath(*found.module.split("."))
+    path = next(
+        p for p in (base.with_suffix(".py"), base / "__init__.py") if p.exists()
+    )
+    node = found.node
+    first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+    lines = path.read_text(encoding="utf-8").splitlines()[first - 1 : node.end_lineno]
+    text = "\n".join([f"# {found.module}.{node.name}, as written", *lines])
+    return text if len(text) <= MAX_CLASS_SOURCE_CHARS else None
 
 
 def _describe(src_root: Path, found: _Found) -> str:

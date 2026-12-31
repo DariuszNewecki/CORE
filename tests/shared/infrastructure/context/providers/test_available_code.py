@@ -133,7 +133,30 @@ def test_a_class_named_in_the_task_is_shown_with_the_types_of_its_fields(
     )
     shown = describe_available_code(src, "import os\n", "Count what a BookShelf has.")
     assert shown.index("# body.shelf.BookShelf") < shown.index("# body.store.Store")
-    assert "def put(self, key: str, *, twice: bool=False) -> bool: ..." in shown
+    assert "def put(self, key: str, *, twice: bool = False) -> bool:" in shown
+
+
+def test_a_named_class_is_shown_with_its_code_and_an_imported_one_in_outline(
+    src: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Only the code says what an open type such as a dict holds."""
+    (src / "shared" / "order.py").write_text(
+        "from dataclasses import dataclass\n\n\n@dataclass\nclass BookOrder:\n"
+        "    details: dict\n\n    def title(self) -> str:\n"
+        "        return self.details['title']\n"
+    )
+    use = "from shared.order import BookOrder\n"
+    asked = describe_available_code(src, use, "Print each BookOrder.")
+    assert "# shared.order.BookOrder, as written\n@dataclass\nclass" in asked
+    assert "return self.details['title']" in asked
+    assert asked.count("class BookOrder:") == 1
+
+    imported = describe_available_code(src, use, "Print each one.")
+    assert "class BookOrder:" in imported and "['title']" not in imported
+
+    # Too long to show whole: the outline is better than nothing.
+    monkeypatch.setattr(available_code, "MAX_CLASS_SOURCE_CHARS", 50)
+    assert describe_available_code(src, use, "Print each BookOrder.") == imported
 
 
 def test_what_the_task_names_is_kept_when_there_is_no_room_for_all(
