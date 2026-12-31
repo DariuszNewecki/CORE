@@ -637,6 +637,9 @@ async def _validate_general(
 
     touched_py = [p for p in touched if p.endswith(".py")]
     checks["ruff"] = ToolRunner.run_ruff_paths(wt_path, touched_py)
+    details: dict[str, str] = {}
+    if not checks["ruff"]:
+        details["ruff"] = capped(ToolRunner.ruff_report(wt_path, touched_py))
 
     # The full audit over the patched tree with the tree's own engine (ADR-141
     # D3, extended to every rule): candidate code, so a sandbox job whose
@@ -660,6 +663,12 @@ async def _validate_general(
             for r in audit.get("skipped_rules") or []
         ]
         checks["full_audit"] = audit_verdict in _GATE_VERDICTS and not blocking
+    if not checks["full_audit"]:
+        details["full_audit"] = (
+            describe_findings(blocking)
+            or audit_error
+            or f"the audit's verdict is {audit_verdict}"
+        )
 
     # The Class B write-time rules (code.tests.*, code.imports.generated_*)
     # bind every producer, not only CORE's own test generator (proposal 0011).
@@ -669,9 +678,20 @@ async def _validate_general(
         class_b = {"rules": [], "checked": [], "violations": []}
     else:
         checks["class_b_rules"] = not class_b.get("violations")
+    if not checks["class_b_rules"]:
+        details["class_b_rules"] = (
+            "\n".join(
+                f"{v.get('file_path')} [{v.get('rule_id')}] {v.get('message')}"
+                for v in class_b["violations"]
+            )
+            or "the rules for tests were not evaluated"
+        )
 
     tests_run = _general_test_targets(wt_path, touched_py)
-    checks["tests"] = await _run_test_files(aid, wt_path, tests_run)
+    test_failures: list[str] = []
+    checks["tests"] = await _run_test_files(aid, wt_path, tests_run, test_failures)
+    if not checks["tests"]:
+        details["tests"] = capped("\n\n".join(test_failures), keep_end=True)
 
     data: dict[str, Any] = {
         "validation_mode": "general",
@@ -700,6 +720,9 @@ async def _validate_general(
     }
     if audit_error is not None:
         data["audit_error"] = audit_error
+    if details:
+        data["failure_details"] = details
+        data["error"] = failure_message(details)
     return ActionResult(
         action_id=aid,
         ok=all(checks.values()),
@@ -763,8 +786,11 @@ def _general_test_targets(wt_path: Path, touched_py: list[str]) -> list[str]:
     return sorted(t for t in targets if (wt_path / t).is_file())
 
 
-async def _run_test_files(aid: str, wt_path: Path, targets: list[str]) -> bool:
-    """True when every test file in *targets* passes in *wt_path*.
+async def _run_test_files(
+    aid: str, wt_path: Path, targets: list[str], failures: list[str]
+) -> bool:
+    """True when every test file in *targets* passes in *wt_path*; why not is
+    added to *failures*.
 
     No targets is False: zero tests collected verified nothing, so it is a
     failure, not a pass. A target that collects no test is already not ok
@@ -773,6 +799,7 @@ async def _run_test_files(aid: str, wt_path: Path, targets: list[str]) -> bool:
     from body.sandbox.repo_tests import run_tests
 
     if not targets:
+        failures.append("No test covers this change.")
         return False
     passed = True
     for target in targets:
@@ -784,6 +811,7 @@ async def _run_test_files(aid: str, wt_path: Path, targets: list[str]) -> bool:
         )
         if not result.ok:
             passed = False
+            failures.append(f"{target}: {describe_test_failure(result.data)}")
     return passed
 
 

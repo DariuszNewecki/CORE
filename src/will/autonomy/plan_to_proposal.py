@@ -1,108 +1,79 @@
 # src/will/autonomy/plan_to_proposal.py
-"""Bridge: PlannerAgent execution plan -> Proposal shape (ADR-160 D3).
+"""Which orders and plans can become a proposal (ADR-160 D3, #1728).
 
-`PlannerAgent.create_execution_plan()` produces `list[ExecutionTask]` for
-direct `ActionExecutor` dispatch via `DetailedPlanStep.from_execution_task`
-(`shared/models/workflow_models.py:105`). Nothing converted that plan into
-the `ProposalScope` + `list[ProposalAction]` shape `Proposal.compute_risk()`
-and `safe_auto_approval_envelope.validate_envelope()` operate on -- this
-module is that bridge, built for ADR-160 D3's first staged conversion
-(`POST /develop/goal` / `develop_from_goal`'s `create_proposal_only` mode).
-
-Fail-closed throughout: any plan this converter cannot represent faithfully
-as a Proposal is a refusal, never a partial or best-effort Proposal.
-Refusing is cheap and reversible; a Proposal that understates or drops a
-planned target is not.
+An order's proposal carries the code CORE wrote, as one patch. This module
+refuses what cannot get there: a workflow that does not follow its plan
+(before any AI call), and a plan with a step that is not a file CORE writes
+(before the code is paid for). Refusing is cheap; a proposal that understates
+or drops a planned target is not.
 """
 
 from __future__ import annotations
 
+from pathlib import PurePosixPath
+
 from shared.exceptions import CoreError
+from shared.infrastructure.intent.test_coverage_paths import is_test_file
 from shared.models.execution_models import ExecutionTask
-from will.autonomy.proposal import (
-    _SCOPE_FILES_MAX_ITEMS,
-    ProposalAction,
-    ProposalScope,
-)
+from will.autonomy.proposal import _SCOPE_FILES_MAX_ITEMS
 
 
 # ID: 182c6297-d0bc-49f8-b899-35647f371661
 class PlanConversionRefused(CoreError):
-    """A planner-produced execution plan cannot be faithfully represented
-    as a Proposal.
-
-    Raised instead of emitting a partial, truncated, or best-guess
-    Proposal -- per ADR-160 D3, a conversion the bridge cannot perform
-    faithfully must refuse, not degrade silently.
-    """
+    """This order or plan cannot become a proposal; the message says why."""
 
 
-# `refactor_modularity` bypasses the planner's own action choice entirely:
-# `code_generation_phase.py`'s `execute()` routes to `DeterministicSplitPlanner.execute`
-# unconditionally for this workflow_type (line 95-96), which always dispatches
-# `refactor.apply_split` via `ModularitySplitter` regardless of what
-# `PlannerAgent.create_execution_plan()` proposed. Converting the *planned*
-# tasks into a Proposal for this workflow_type would describe actions that
-# will never execute and omit the one that will -- refuse rather than
-# construct a Proposal that misrepresents the run.
-_WORKFLOW_TYPES_PLAN_DESCRIBES_EXECUTION = frozenset(
-    {"code_modification", "coverage_remediation"}
+# `refactor_modularity` is not one of them: CodeGenerationPhase hands it to
+# DeterministicSplitPlanner, which never looks at the planned steps.
+_ORDER_WORKFLOWS = ("code_modification", "coverage_remediation")
+_FILE_STEPS = ("file.create", "file.edit")
+
+# Given to the planner with the goal of an order.
+ORDER_PLANNING_NOTE = (
+    "### This plan becomes one patch\n"
+    f"- Use only these actions: {', '.join(_FILE_STEPS)}. Formatting, imports and "
+    "ID comments are added afterwards, without a step.\n"
+    "- One step per file. Describe in it everything that changes in that file.\n"
+    "- A change under src/ needs a step for its tests under tests/ in this plan."
 )
 
 
-# ID: 7cac4c39-394a-4f48-8f80-158a1e05eb0e
-def convert_execution_plan(
-    tasks: list[ExecutionTask], *, workflow_type: str
-) -> tuple[ProposalScope, list[ProposalAction]]:
-    """Convert a PlannerAgent execution plan into a ProposalScope + actions.
-
-    Raises PlanConversionRefused -- never returns a partial result -- when:
-    - `workflow_type` is one whose actual execution path does not follow
-      the planned tasks (currently: `refactor_modularity`);
-    - the plan is empty;
-    - any task has no resolvable file target (`params.file_path` unset);
-    - the resulting scope would exceed `Proposal`'s own constitutional
-      blast bound (`_SCOPE_FILES_MAX_ITEMS`, `proposal.py:42`).
-
-    `ProposalScope.files` is built as the exact set of action target files
-    by construction (not by convention) -- `validate_envelope()` rejects any
-    mismatch between the two, so this bridge must not be able to produce one.
-    """
-    if workflow_type not in _WORKFLOW_TYPES_PLAN_DESCRIBES_EXECUTION:
+# ID: 0ab9d65a-3eb9-4c0e-b5a7-ed913d44365d
+def refuse_workflow(workflow_type: str) -> None:
+    """Raise PlanConversionRefused when an order cannot use this workflow."""
+    if workflow_type not in _ORDER_WORKFLOWS:
         raise PlanConversionRefused(
-            f"workflow_type {workflow_type!r} does not execute the planned "
-            "tasks as proposed (e.g. refactor_modularity always dispatches "
-            "a deterministic split regardless of the plan) -- converting "
-            "the plan to a Proposal would misrepresent what will run"
+            f"workflow {workflow_type!r} cannot become a proposal; "
+            f"use one of: {', '.join(_ORDER_WORKFLOWS)}"
         )
 
+
+# ID: 771e9a2a-3b86-420e-9f28-cf2cde49e5e9
+def check_order_plan(tasks: list[ExecutionTask], *, workflow_type: str) -> None:
+    """Raise PlanConversionRefused when *tasks* cannot become one patch."""
     if not tasks:
-        raise PlanConversionRefused("plan is empty -- nothing to propose")
+        raise PlanConversionRefused("the plan is empty")
 
-    actions: list[ProposalAction] = []
-    target_files: set[str] = set()
-
-    for order, task in enumerate(tasks):
-        file_path = task.params.file_path
-        if not file_path or not isinstance(file_path, str):
+    files: set[str] = set()
+    for number, task in enumerate(tasks, 1):
+        path = task.params.file_path
+        if task.action not in _FILE_STEPS:
             raise PlanConversionRefused(
-                f"task {order} (action={task.action!r}, step={task.step!r}) "
-                "has no resolvable file target -- refusing rather than "
-                "emitting a Proposal with an incomplete scope"
+                f"step {number} ({task.step!r}) uses {task.action!r}; a patch can "
+                f"carry only {', '.join(_FILE_STEPS)}"
             )
+        if not path:
+            raise PlanConversionRefused(f"step {number} ({task.step!r}) names no file")
+        if PurePosixPath(path).is_absolute() or ".." in PurePosixPath(path).parts:
+            raise PlanConversionRefused(f"step {number} leaves the repository: {path}")
+        files.add(path)
 
-        parameters = task.params.model_dump(exclude_none=True)
-        actions.append(
-            ProposalAction(action_id=task.action, parameters=parameters, order=order)
-        )
-        target_files.add(file_path)
-
-    if len(target_files) > _SCOPE_FILES_MAX_ITEMS:
+    if len(files) > _SCOPE_FILES_MAX_ITEMS:
         raise PlanConversionRefused(
-            f"plan targets {len(target_files)} distinct files, exceeding "
-            f"the constitutional blast bound of {_SCOPE_FILES_MAX_ITEMS} "
-            "(ProposalScope.json files.maxItems) -- refusing rather than "
-            "truncating, splitting, or dropping targets"
+            f"the plan changes {len(files)} files; a proposal may change at most "
+            f"{_SCOPE_FILES_MAX_ITEMS}"
         )
-
-    return ProposalScope(files=sorted(target_files)), actions
+    if workflow_type == "code_modification" and not any(map(is_test_file, files)):
+        raise PlanConversionRefused(
+            "the plan has no step for a test; a change and its test travel in one patch"
+        )

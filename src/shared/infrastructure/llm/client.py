@@ -22,6 +22,7 @@ from shared.infrastructure.intent.operational_config import load_operational_con
 from shared.logger import getLogger
 
 from .providers.base import AIProvider
+from .spend_meter import record_call
 
 
 logger = getLogger(__name__)
@@ -374,6 +375,7 @@ class LLMClient:
         duration_ms = int((time.monotonic() - started) * 1000)
         prompt_tokens = usage_sink.get("prompt_tokens")
         completion_tokens = usage_sink.get("completion_tokens")
+        cost_estimate: Decimal | None = None
         try:
             from shared.infrastructure.database.models.llm_config import (
                 LlmExchangeLog,
@@ -383,7 +385,6 @@ class LLMClient:
             async with get_session() as session:
                 rate = await _lookup_model_rate(session, self.model_name)
                 if rate is None:
-                    cost_estimate: Decimal | None = None
                     logger.warning(
                         "no llm_resource_rates entry for model=%s; "
                         "cost_estimate left NULL (role=%s resource=%s)",
@@ -414,3 +415,5 @@ class LLMClient:
                 self.resource_config.resource_name,
                 e,
             )
+        finally:
+            record_call(cost_estimate)

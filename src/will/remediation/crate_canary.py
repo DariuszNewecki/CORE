@@ -8,26 +8,20 @@ No LLM calls. No Blackboard writes.
 
 from __future__ import annotations
 
-import asyncio
-import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 from body.atomic.tool_runner import ToolRunner
-from shared.infrastructure.intent.operational_config import load_operational_config
+from body.services.draft_patch_service import align_python_file
 from shared.logger import getLogger
 from shared.models import AuditFinding, AuditSeverity
 from shared.path_resolver import PathResolver
-from shared.utils.subprocess_utils import run_command_async
 
 from ._host import HostBase
 
 
 logger = getLogger(__name__)
-
-_CFG = load_operational_config().workers.violation_remediator
-
 
 # The checks CrateProcessingService reports when the trial itself did not run.
 _INFRA_PREFIX = "infra."
@@ -102,51 +96,7 @@ class CrateCanaryMixin(HostBase):
             )
             return
 
-        staged_str = str(staged)
-
-        for label, cmd in (
-            # The running interpreter's own tools: the release runtime has no
-            # Poetry, and its venv is not necessarily first on PATH.
-            ("black", [sys.executable, "-m", "black", staged_str]),
-            (
-                "ruff-isort",
-                [
-                    sys.executable,
-                    "-m",
-                    "ruff",
-                    "check",
-                    "--select",
-                    "I",
-                    "--fix",
-                    staged_str,
-                ],
-            ),
-        ):
-            try:
-                proc = await asyncio.wait_for(
-                    run_command_async(cmd), timeout=_CFG.ceremony_timeout_sec
-                )
-                if proc.returncode == 0:
-                    logger.info(
-                        "RemediationCeremony: %s aligned %s",
-                        label,
-                        file_path,
-                    )
-                else:
-                    logger.warning(
-                        "RemediationCeremony: %s returned %d for %s - %s",
-                        label,
-                        proc.returncode,
-                        file_path,
-                        (proc.stderr or "")[:300],
-                    )
-            except Exception as exc:
-                logger.warning(
-                    "RemediationCeremony: %s failed for %s - %s",
-                    label,
-                    file_path,
-                    exc,
-                )
+        await align_python_file(staged)
 
     async def _run_canary(self, crate_id: str) -> CanaryVerdict:
         """Run canary validation on the crate; the verdict and its reasons."""

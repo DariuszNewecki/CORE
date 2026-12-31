@@ -425,3 +425,16 @@ def uncovered_source_files(
         uncovered.append(source_file)
 
     return uncovered
+
+
+# ID: ad3abe3d-1193-4ea2-8e84-8df74d518bd4
+def is_test_file(path: str, config: dict[str, Any] | None = None) -> bool:
+    """True when the repo-relative *path* is a file pytest collects tests from."""
+    if config is None:
+        config = load_test_coverage_config()
+    pure = PurePosixPath(path)
+    return (
+        path.startswith(f"{config.get('test_root', _FALLBACK_TEST_ROOT)}/")
+        and pure.name.startswith("test_")
+        and pure.suffix == ".py"
+    )

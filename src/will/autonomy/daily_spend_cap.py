@@ -12,6 +12,10 @@ a later day, and no symbol attempt is spent. A call logged without a price
 today counts as reaching the cap (fail closed). Every Coder call counts,
 not only test generation's: the log carries no task link, and counting more
 stops earlier, never later.
+
+Orders have a cap of their own (#1728): ``budgets.code_modification
+.daily_spend_usd_max``, against today's spend of every role an order asks
+(``ORDER_ROLES``). It is checked before the first AI call of an order.
 """
 
 from __future__ import annotations
@@ -27,12 +31,14 @@ from shared.infrastructure.intent.generation_budget import load_generation_budge
 INSTRUMENT = "daily_spend_cap"
 TEST_GEN_FLOW = "flow.build_test_for_symbol"
 TEST_GEN_ROLE = "Coder"
+# plan_goal, code_generation_task_step_prompt and coder_repair.
+ORDER_ROLES = ("Planner", "RemoteCoder", "Coder")
 
 _TODAY_SQL = text(
     "SELECT coalesce(sum(cost_estimate), 0), "
     "count(*) FILTER (WHERE cost_estimate IS NULL) "
     "FROM core.llm_exchange_log "
-    "WHERE cognitive_role = :role "
+    "WHERE cognitive_role = ANY(:roles) "
     "AND ts >= date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'"
 )
 
@@ -49,11 +55,23 @@ async def refuse_when_daily_spend_cap_reached(session: Any, actions: Any) -> Non
     run with today's spend at or over the cap. No cap in the law: no check."""
     if not is_test_generation(actions):
         return
-    cap = load_generation_budget().for_task_type("test_generation").daily_spend_usd_max
+    await _refuse_at_cap(session, "test_generation", (TEST_GEN_ROLE,))
+
+
+# ID: 8631d8bc-160e-414c-90cf-4f4c5475fcf1
+async def refuse_when_order_cap_reached(session: Any) -> None:
+    """Raise GovernanceInstrumentError when today's spend is at or over the
+    cap for orders. No cap in the law: no check."""
+    await _refuse_at_cap(session, "code_modification", ORDER_ROLES)
+
+
+async def _refuse_at_cap(session: Any, budget: str, roles: tuple[str, ...]) -> None:
+    cap = load_generation_budget().for_task_type(budget).daily_spend_usd_max
     if cap is None:
         return
+    names = "/".join(roles)
     try:
-        row = (await session.execute(_TODAY_SQL, {"role": TEST_GEN_ROLE})).one()
+        row = (await session.execute(_TODAY_SQL, {"roles": list(roles)})).one()
         spent, unpriced = float(row[0]), int(row[1])
     except Exception as exc:
         # Fail closed, but blocked rather than failed: a symbol attempt is
@@ -66,12 +84,12 @@ async def refuse_when_daily_spend_cap_reached(session: Any, actions: Any) -> Non
         raise GovernanceInstrumentError(
             instrument=INSTRUMENT,
             reason=(
-                f"{unpriced} {TEST_GEN_ROLE} call(s) today have no price; "
+                f"{unpriced} {names} call(s) today have no price; "
                 f"counted as the cap (USD {cap:.2f}/day) being reached"
             ),
         )
     if spent >= cap:
         raise GovernanceInstrumentError(
             instrument=INSTRUMENT,
-            reason=f"today's {TEST_GEN_ROLE} spend USD {spent:.4f} >= cap USD {cap:.2f}",
+            reason=f"today's {names} spend USD {spent:.4f} >= cap USD {cap:.2f}",
         )

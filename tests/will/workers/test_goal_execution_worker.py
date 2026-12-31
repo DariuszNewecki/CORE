@@ -13,14 +13,17 @@ so a schema/loader break would fail these tests too.
 from __future__ import annotations
 
 import asyncio
+from decimal import Decimal
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
+from shared.exceptions import GovernanceInstrumentError
 from shared.models.execution_models import ExecutionTask, TaskParams
 from shared.models.workflow_models import PhaseResult, PhaseWorkflowResult
 from shared.workers.base import WorkerSilenceError
 from will.agents.investigation_planner import InvestigationStep
+from will.autonomy.order_run import OrderResult
 from will.orchestration.goal_run_records import blackboard_safe
 from will.workers.goal_execution_worker import GoalExecutionWorker
 
@@ -446,76 +449,6 @@ def test_default_create_proposal_only_is_false() -> None:
     assert worker.create_proposal_only is False
 
 
-async def test_create_proposal_only_success_persists_pending_and_never_touches_orchestrator() -> (
-    None
-):
-    """A convertible plan creates a PENDING Proposal via ProposalRepository
-    and reports its id — WorkflowOrchestrator/ActionExecutor are never
-    reached, so no write occurs regardless of `write`. PENDING, not a
-    holding state: the Proposal must be visible in the approval queue
-    from the moment it exists (#885)."""
-    worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
-    )
-
-    fake_planner = MagicMock()
-    fake_planner.create_execution_plan = AsyncMock(
-        return_value=[_task("file.edit", "src/foo.py")]
-    )
-
-    fake_session = MagicMock()
-    fake_session.commit = AsyncMock()
-    fake_repo = MagicMock()
-    fake_repo.create = AsyncMock(return_value="proposal-123")
-
-    orchestrator_never_called = MagicMock()
-    orchestrator_never_called.execute_goal = AsyncMock(
-        side_effect=AssertionError(
-            "orchestrator must not run in create_proposal_only mode"
-        )
-    )
-
-    with (
-        patch("will.agents.planner_agent.PlannerAgent", return_value=fake_planner),
-        patch(
-            "will.autonomy.proposal_repository.ProposalRepository",
-            return_value=fake_repo,
-        ),
-        patch("body.services.service_registry.service_registry") as fake_registry,
-        patch(
-            "will.workers.goal_execution_worker.WorkflowOrchestrator",
-            return_value=orchestrator_never_called,
-        ),
-        patch("will.workers.goal_execution_worker.PhaseRegistry"),
-    ):
-        fake_registry.session = MagicMock(return_value=_FakeSessionCM(fake_session))
-        await worker.run()
-
-    orchestrator_never_called.execute_goal.assert_not_called()
-    fake_repo.create.assert_awaited_once()
-    fake_session.commit.assert_awaited_once()
-
-    from will.autonomy.proposal import Proposal, ProposalStatus
-
-    (created,) = fake_repo.create.call_args.args
-    assert isinstance(created, Proposal)
-    assert created.status is ProposalStatus.PENDING
-    assert created.created_by == "api.develop_goal"
-
-    assert worker.proposal_id == "proposal-123"
-    # file.edit resolves to `moderate` in action_risk.yaml -> requires approval.
-    assert worker.proposal_approval_required is True
-    assert worker.result is not None and worker.result.ok is True
-
-    outcome_call = worker._blackboard.post_report.call_args_list[-1]
-    _, payload = outcome_call.args
-    assert payload["mode"] == "create_proposal_only"
-    assert payload["proposal_id"] == "proposal-123"
-    assert payload["approval_required"] is True
-    assert payload["scope_files"] == ["src/foo.py"]
-    worker._blackboard.post_observation.assert_not_called()
-
-
 def _planner(*, plan: list | None = None, error: Exception | None = None) -> MagicMock:
     """A planner that records one decision with a real tracer record."""
     from will.orchestration.decision_tracer import Decision
@@ -537,160 +470,140 @@ def _planner(*, plan: list | None = None, error: Exception | None = None) -> Mag
     return planner
 
 
-async def test_a_goal_proposal_names_the_run_that_holds_the_planners_reasons() -> None:
-    """#905: the reasons are posted before the proposal exists, and the
-    proposal says under which run."""
+async def _order(
+    planner: MagicMock,
+    solve: AsyncMock | None = None,
+    *,
+    cap: Exception | None = None,
+    workflow_type: str = "code_modification",
+    seen: list[str] | None = None,
+) -> tuple[GoalExecutionWorker, MagicMock]:
+    """Run one order; the planner, the solving and the money limit are
+    stand-ins, and the workflow engine must stay out of it."""
     worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
+        workflow_type=workflow_type, write=True, create_proposal_only=True
     )
-    order: list[str] = []
-    worker._blackboard.post_report = AsyncMock(
-        side_effect=lambda subject, *_a, **_k: order.append(subject)
-    )
-    session = MagicMock(commit=AsyncMock())
-    repo = MagicMock()
-
-    async def create(_proposal: object) -> str:
-        order.append("proposal")
-        return "proposal-123"
-
-    repo.create = AsyncMock(side_effect=create)
-    planner = _planner(plan=[_task("file.edit", "src/foo.py")])
+    if seen is not None:
+        worker._blackboard.post_report = AsyncMock(
+            side_effect=lambda subject, *_a, **_k: seen.append(subject)
+        )
+    session = MagicMock()
     with (
-        patch("will.agents.planner_agent.PlannerAgent", return_value=planner),
         patch(
-            "will.autonomy.proposal_repository.ProposalRepository", return_value=repo
+            "will.agents.planner_agent.PlannerAgent", return_value=planner
+        ) as planner_cls,
+        patch("will.autonomy.order_run.solve_order", new=solve or AsyncMock()),
+        patch(
+            "will.autonomy.daily_spend_cap.refuse_when_order_cap_reached",
+            new=AsyncMock(side_effect=cap),
         ),
         patch("body.services.service_registry.service_registry") as registry,
+        patch(
+            "will.workers.goal_execution_worker.WorkflowOrchestrator",
+            side_effect=AssertionError("an order must not run the workflow"),
+        ),
     ):
         registry.session = MagicMock(return_value=_FakeSessionCM(session))
         await worker.run()
+    return worker, planner_cls
+
+
+async def test_an_order_reports_its_proposal_after_the_planners_reasons() -> None:
+    """#905: the reasons are recorded before anyone can see the proposal,
+    which names the run. #1728: the outcome says what the order cost."""
+    from shared.infrastructure.llm.spend_meter import record_call
+
+    seen: list[str] = []
+
+    async def solve(*_a: object, **_k: object) -> OrderResult:
+        seen.append("solved")
+        record_call(Decimal("0.02"))
+        return OrderResult(
+            proposal_id="proposal-123", tried={"checks": {"tests": True}}
+        )
+
+    worker, _ = await _order(
+        _planner(plan=[_task("file.edit", "src/foo.py")]),
+        AsyncMock(side_effect=solve),
+        seen=seen,
+    )
 
     run = f"goal_run.{worker.run_id}"
-    assert order == [f"{run}.start", f"{run}.decision.1", "proposal", f"{run}.outcome"]
-    _, payload = worker._blackboard.post_report.call_args_list[1].args
-    assert payload["rationale"] == "the goal names one file"
-    assert payload["index"] == 1
-    (created,) = repo.create.call_args.args
-    assert created.provenance.anchor_refs == [worker.goal, run]
+    assert seen == [f"{run}.start", f"{run}.decision.1", "solved", f"{run}.outcome"]
+    assert worker.proposal_id == "proposal-123"
+    assert worker.proposal_approval_required is True
+    assert worker.result is not None and worker.result.ok is True
+    _, payload = worker._blackboard.post_report.call_args_list[-1].args
+    assert payload["mode"] == "create_proposal_only"
+    assert payload["proposal_id"] == "proposal-123"
+    assert payload["checks"] == {"tests": True}
+    assert payload["ai_cost"] == {"usd": 0.02, "calls": 1, "unpriced": 0}
+    worker._blackboard.post_observation.assert_not_called()
+
+
+async def test_an_order_that_could_not_be_solved_records_what_was_tried() -> None:
+    worker, _ = await _order(
+        _planner(plan=[_task("file.edit", "src/foo.py")]),
+        AsyncMock(
+            return_value=OrderResult(
+                reason="checks_failed",
+                detail="tests: 1 failed",
+                tried={"checks": {"tests": False}},
+            )
+        ),
+    )
+
+    assert worker.proposal_id is None
+    assert worker.result is not None and worker.result.ok is False
+    assert worker.result.phase_results[0].error == "could not solve: tests: 1 failed"
+    subject, outcome = worker._blackboard.post_observation.call_args.args
+    assert subject == f"goal_run.{worker.run_id}.outcome"
+    assert outcome["outcome"] == "could_not_solve"
+    assert outcome["reason"] == "checks_failed"
+    assert outcome["tried"] == {"checks": {"tests": False}}
+
+
+async def test_a_failed_planning_keeps_the_planners_reasons() -> None:
+    solve = AsyncMock()
+    worker, _ = await _order(_planner(error=RuntimeError("not a valid plan")), solve)
+
+    _, outcome = worker._blackboard.post_observation.call_args.args
+    assert outcome["reason"] == "planning_failed"
+    assert "not a valid plan" in outcome["detail"]
+    subjects = [c.args[0] for c in worker._blackboard.post_report.call_args_list]
+    assert f"goal_run.{worker.run_id}.decision.1" in subjects
+    solve.assert_not_called()
 
 
 @pytest.mark.parametrize(
-    ("planner", "reason"),
+    ("setup", "reason", "detail"),
     [
-        (_planner(error=RuntimeError("not a valid plan")), "planning_failed"),
-        (_planner(plan=[]), "empty_plan"),
-        (_planner(plan=[_task("file.edit", None)]), "plan_conversion_refused"),
+        (
+            {"workflow_type": "refactor_modularity"},
+            "workflow_cannot_become_proposal",
+            "code_modification",
+        ),
+        (
+            {"cap": GovernanceInstrumentError("cap", "the limit is USD 0.50")},
+            "daily_limit_reached",
+            "USD 0.50",
+        ),
     ],
 )
-async def test_a_refused_plan_keeps_the_planners_reasons(
-    planner: MagicMock, reason: str
+async def test_an_order_refused_beforehand_asks_no_ai(
+    setup: dict, reason: str, detail: str
 ) -> None:
-    worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
-    )
-    with patch("will.agents.planner_agent.PlannerAgent", return_value=planner):
-        await worker.run()
+    planner = _planner(plan=[])
+    worker, planner_cls = await _order(planner, **setup)
 
+    planner_cls.assert_not_called()
+    planner.create_execution_plan.assert_not_called()
+    assert worker.result is not None and worker.result.ok is False
     _, outcome = worker._blackboard.post_observation.call_args.args
+    assert outcome["outcome"] == "not_started"
     assert outcome["reason"] == reason
-    subjects = [c.args[0] for c in worker._blackboard.post_report.call_args_list]
-    assert f"goal_run.{worker.run_id}.decision.1" in subjects
-
-
-async def test_create_proposal_only_refuses_on_refactor_modularity() -> None:
-    """refactor_modularity bypasses the planner's own action choice
-    entirely -- the plan cannot describe what will execute, so the
-    converter refuses and no Proposal is created."""
-    worker = _make_worker(
-        workflow_type="refactor_modularity", write=True, create_proposal_only=True
-    )
-
-    fake_planner = MagicMock()
-    fake_planner.create_execution_plan = AsyncMock(
-        return_value=[_task("refactor.apply_split", "src/big.py")]
-    )
-    fake_repo = MagicMock()
-    fake_repo.create = AsyncMock()
-
-    with (
-        patch("will.agents.planner_agent.PlannerAgent", return_value=fake_planner),
-        patch(
-            "will.autonomy.proposal_repository.ProposalRepository",
-            return_value=fake_repo,
-        ),
-    ):
-        await worker.run()
-
-    fake_repo.create.assert_not_called()
-    assert worker.proposal_id is None
-    assert worker.result is not None and worker.result.ok is False
-
-    subject, payload = worker._blackboard.post_observation.call_args.args
-    assert subject == f"goal_run.{worker.run_id}.outcome"
-    assert payload["reason"] == "plan_conversion_refused"
-    assert "refactor_modularity" in payload["detail"]
-
-
-async def test_create_proposal_only_refuses_on_planning_exception() -> None:
-    worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
-    )
-    fake_planner = MagicMock()
-    fake_planner.create_execution_plan = AsyncMock(side_effect=RuntimeError("llm down"))
-
-    with patch("will.agents.planner_agent.PlannerAgent", return_value=fake_planner):
-        await worker.run()
-
-    assert worker.result is not None and worker.result.ok is False
-    _, payload = worker._blackboard.post_observation.call_args.args
-    assert payload["reason"] == "planning_failed"
-    assert "llm down" in payload["detail"]
-
-
-async def test_create_proposal_only_refuses_on_empty_plan() -> None:
-    worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
-    )
-    fake_planner = MagicMock()
-    fake_planner.create_execution_plan = AsyncMock(return_value=[])
-
-    with patch("will.agents.planner_agent.PlannerAgent", return_value=fake_planner):
-        await worker.run()
-
-    assert worker.result is not None and worker.result.ok is False
-    _, payload = worker._blackboard.post_observation.call_args.args
-    assert payload["reason"] == "empty_plan"
-
-
-async def test_create_proposal_only_refuses_high_risk_proposal_unapproved() -> None:
-    """A dangerous-classified action resolves to Proposal overall_risk
-    'high'; Proposal.validate() requires approved_by for high-risk
-    proposals, which create_proposal_only mode never sets -- refuse
-    rather than persist an invalid Proposal."""
-    worker = _make_worker(
-        workflow_type="code_modification", write=True, create_proposal_only=True
-    )
-    fake_planner = MagicMock()
-    fake_planner.create_execution_plan = AsyncMock(
-        return_value=[_task("fix.vulture_heal", "src/dead.py")]
-    )
-    fake_repo = MagicMock()
-    fake_repo.create = AsyncMock()
-
-    with (
-        patch("will.agents.planner_agent.PlannerAgent", return_value=fake_planner),
-        patch(
-            "will.autonomy.proposal_repository.ProposalRepository",
-            return_value=fake_repo,
-        ),
-    ):
-        await worker.run()
-
-    fake_repo.create.assert_not_called()
-    assert worker.result is not None and worker.result.ok is False
-    _, payload = worker._blackboard.post_observation.call_args.args
-    assert payload["reason"] == "proposal_invalid"
+    assert detail in outcome["detail"]
+    assert outcome["ai_cost"]["calls"] == 0
 
 
 # --- #894 Unit 3: run identity carries the binding; unavailability is recorded ---
