@@ -158,13 +158,16 @@ def _resolve_layers(target_files: list[str]) -> set[str]:
 
 
 # ID: 46e767e4-5e45-4f75-bf3d-60811d262030
-def _rule_category(policy_name: str) -> str:
+def _rule_category(rule_entry: dict[str, Any]) -> str:
     """
-    Extract the top-level category from a policy_name.
+    The folder of .intent/rules/ a rule comes from.
 
-    Example: 'code/purity' → 'code', 'architecture/layers' → 'architecture'
+    Read from policy_id ('rules/code/purity' → 'code'). policy_name is only
+    the file's own name: matched against folders it never fits, and the
+    envelope was empty for every prompt (#1733).
     """
-    return policy_name.split("/")[0] if policy_name else ""
+    parts = str(rule_entry.get("policy_id") or "").split("/")
+    return parts[1] if len(parts) > 2 and parts[0] == "rules" else ""
 
 
 # ID: 2d46e3ce-1222-4eb2-95a4-c35caef6dffe
@@ -183,7 +186,7 @@ def _is_relevant(rule_entry: dict[str, Any], layers: set[str]) -> bool:
     if enforcement not in _include_enforcement_levels():
         return False
 
-    category = _rule_category(rule_entry.get("policy_name", ""))
+    category = _rule_category(rule_entry)
 
     if category in _always_include_categories():
         return True
@@ -220,7 +223,7 @@ def _format_envelope(rules: list[dict[str, Any]], layers: set[str]) -> str:
 
     current_category: str | None = None
     for entry in rules:
-        category = _rule_category(entry["policy_name"])
+        category = _rule_category(entry)
         rule = entry["rule"]
 
         if category != current_category:
@@ -310,7 +313,7 @@ class ConstitutionalEnvelope:
         relevant.sort(
             key=lambda r: (
                 _AUTHORITY_ORDER.get(r["rule"].get("authority", "advisory"), 99),
-                _rule_category(r.get("policy_name", "")),
+                _rule_category(r),
                 r["rule"].get("id", ""),
             )
         )
