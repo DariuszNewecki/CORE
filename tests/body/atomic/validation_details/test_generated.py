@@ -246,3 +246,47 @@ def test_describe_test_failure():
     assert result.startswith("E_")
     assert len(result) < len(long_error)
     assert not result.endswith("_END")
+
+
+from body.atomic.validation_details import failure_message
+
+
+# ID: ea38a903-32df-4013-8887-ff51c3813ed3
+def test_failure_message():
+    import body.atomic.validation_details as vd
+
+    # Normal case: order preserved, one "check: text" line per detail, joined by newline.
+    result = failure_message({"alpha": "first text", "beta": "second text"})
+    assert result == "alpha: first text\nbeta: second text"
+
+    # Single entry.
+    assert failure_message({"only": "one"}) == "only: one"
+
+    # Empty details -> empty string (join of nothing).
+    assert failure_message({}) == ""
+
+    # The result must be routed through capped().
+    calls = []
+
+    # ID: 82912e6c-b45f-426c-a561-4694e352d19b
+    def fake_capped(text):
+        calls.append(text)
+        return text
+
+    original_capped = vd.capped
+    vd.capped = fake_capped
+    try:
+        details = {"check_a": "boom", "check_b": "bang"}
+        out = failure_message(details)
+    finally:
+        vd.capped = original_capped
+
+    assert calls == ["check_a: boom\ncheck_b: bang"]
+    assert out == "check_a: boom\ncheck_b: bang"
+
+    # capped() truncating result is propagated.
+    vd.capped = lambda text: text[:5]
+    try:
+        assert failure_message({"check": "very long text"}) == "check"
+    finally:
+        vd.capped = original_capped
