@@ -70,9 +70,15 @@ def test_the_planner_is_told_the_test_files_that_exist(repo: Path) -> None:
     note = order_planning_note(
         "In src/foo.py, do x. Also src/foo.py and src/gone.py.", repo
     )
-    assert note.endswith(
-        "- Test files of src/foo.py: tests/foo/test_generated.py, tests/test_foo.py"
-    )
+    line = "- Test files of src/foo.py: tests/foo/test_generated.py, tests/test_foo.py"
+    assert note.count(line) == 1
+    assert "src/gone.py" not in note
+    # The list tells what exists, not what to change (#1745).
+    assert "not automatically one to change" in note.split(line)[1]
+
+
+def test_without_a_list_nothing_is_said_about_it(repo: Path) -> None:
+    assert "listed" not in order_planning_note("Do x.", repo)
 
 
 def test_the_first_real_order_gets_the_test_file_it_missed() -> None:

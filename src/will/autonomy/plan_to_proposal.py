@@ -44,14 +44,21 @@ _PLANNING_NOTE = (
     "- file.edit is only for a file that exists; a new file is file.create.\n"
     "- A change under src/ needs a step for its tests under tests/ in this plan."
 )
+# Without this the planner made a step for every file on the list.
+_NOT_A_TODO_LIST = (
+    "- The test files are listed so that you know which exist. A listed file is not "
+    "automatically one to change: plan a step for it only when the goal calls for a "
+    "change in that file."
+)
 
 
 # ID: f62424db-c3fc-4921-8260-393d7ca6a3c4
 def order_planning_note(goal: str, repo_root: Path) -> str:
     """What the planner of an order is told besides the goal: the shape of the
     plan, and the test files the source files named in *goal* really have. The
-    planner reads no files, and guessed a name that did not exist (#1731)."""
-    lines = [_PLANNING_NOTE]
+    planner reads no files, and guessed a name that did not exist (#1731); nor is
+    the list a list of work (#1745)."""
+    lines, listed = [_PLANNING_NOTE], False
     for source in dict.fromkeys(_SOURCE_FILE.findall(goal)):
         if ".." in source or not (repo_root / source).is_file():
             continue
@@ -59,6 +66,9 @@ def order_planning_note(goal: str, repo_root: Path) -> str:
         tests = [governed] if (repo_root / governed).is_file() else []
         tests += sibling_test_paths(repo_root, source)
         lines.append(f"- Test files of {source}: {', '.join(tests) or 'none yet'}")
+        listed = listed or bool(tests)
+    if listed:
+        lines.append(_NOT_A_TODO_LIST)
     return "\n".join(lines)
 
 
