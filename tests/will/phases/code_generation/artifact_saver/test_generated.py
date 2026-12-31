@@ -12,6 +12,7 @@ def test_artifact_saver_save_generation_artifacts():
 
     step = MagicMock()
     step.params = {"code": "print('hello')"}
+    step.metadata = {}
 
     report_data = {"goal": "test goal", "steps": [{"step": 1}]}
 

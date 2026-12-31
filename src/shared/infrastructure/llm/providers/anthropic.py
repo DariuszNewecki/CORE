@@ -84,7 +84,7 @@ class AnthropicProvider(AIProvider):
         system_prompt: str = "",
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> str:
         """
         Generates a chat completion using the Anthropic Messages API.
@@ -140,13 +140,15 @@ class AnthropicProvider(AIProvider):
                     usage_sink["prompt_tokens"] = int(usage["input_tokens"])
                 if "output_tokens" in usage:
                     usage_sink["completion_tokens"] = int(usage["output_tokens"])
+                if "stop_reason" in data:
+                    usage_sink["stop_reason"] = data["stop_reason"]
             return _answer_text(data)
 
     # ID: eb185ea3-e901-46c7-94ca-725a6ece1c25
     async def get_embedding(
         self,
         text: str,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[float]:
         """Not supported — Anthropic does not offer an embeddings endpoint."""
         raise NotImplementedError(

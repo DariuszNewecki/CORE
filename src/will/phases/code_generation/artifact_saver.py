@@ -77,6 +77,8 @@ class ArtifactSaver:
                 self._save_code_artifact(
                     step, i, work_dir_rel, report_data["steps"][i - 1]
                 )
+            if step.metadata.get("generation_failed"):
+                self._save_failure(step, i, work_dir_rel, report_data["steps"][i - 1])
 
         # Save generation report
         self._save_report(report_data, work_dir_rel)
@@ -140,6 +142,28 @@ class ArtifactSaver:
         else:
             step_info["error"] = step.metadata.get("error", "Unknown error")
             logger.warning("   → Saved (FAILED): %s", artifact_filename)
+
+    def _save_failure(
+        self,
+        step: DetailedPlanStep,
+        step_number: int,
+        work_dir_rel: str,
+        step_info: dict,
+    ) -> None:
+        """Keep what a failed step leaves: its last draft and every answer the
+        AI gave, as text files, since neither need be valid Python (#1732)."""
+        name = self._generate_artifact_filename(step, step_number)
+        kept = {}
+        if step.metadata.get("failed_draft"):
+            kept[f"{name}.failed_draft.txt"] = step.metadata["failed_draft"]
+        answers = step.metadata.get("answers") or []
+        for number, answer in enumerate(answers, 1):
+            kept[f"{name}.answer_{number}.txt"] = answer.text
+        for filename, text in kept.items():
+            self.file_service.write(f"{work_dir_rel}/{filename}", text)
+        step_info["error"] = (step.metadata.get("sensation") or {}).get("error")
+        step_info["kept_files"] = list(kept)
+        step_info["why_the_ai_stopped"] = [a.why_stopped() for a in answers]
 
     def _generate_artifact_filename(
         self, step: DetailedPlanStep, step_number: int

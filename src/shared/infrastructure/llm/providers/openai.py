@@ -38,7 +38,7 @@ class OpenAIProvider(AIProvider):
         system_prompt: str = "",
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> str:
         """
         Generates a chat completion using the OpenAI chat/completions format.
@@ -99,6 +99,8 @@ class OpenAIProvider(AIProvider):
                     usage_sink["prompt_tokens"] = int(usage["prompt_tokens"])
                 if "completion_tokens" in usage:
                     usage_sink["completion_tokens"] = int(usage["completion_tokens"])
+                if "finish_reason" in data["choices"][0]:
+                    usage_sink["stop_reason"] = data["choices"][0]["finish_reason"]
             return data["choices"][0]["message"]["content"]
 
     @staticmethod
@@ -151,7 +153,7 @@ class OpenAIProvider(AIProvider):
     async def get_embedding(
         self,
         text: str,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[float]:
         """Generates an embedding using the OpenAI embeddings format."""
         endpoint = f"{self.api_url}/embeddings"

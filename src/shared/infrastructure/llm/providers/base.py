@@ -49,7 +49,7 @@ class AIProvider(ABC):
         system_prompt: str = "",
         max_tokens: int | None = None,
         response_format: dict[str, Any] | None = None,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> str:
         """
         Generates a text completion for a given prompt.
@@ -92,7 +92,7 @@ class AIProvider(ABC):
     async def get_embedding(
         self,
         text: str,
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[float]:
         """Generate an embedding vector for a given text.
 
@@ -107,7 +107,7 @@ class AIProvider(ABC):
     async def get_embeddings_batch(
         self,
         texts: list[str],
-        usage_sink: dict[str, int] | None = None,
+        usage_sink: dict[str, Any] | None = None,
     ) -> list[list[float]]:
         """Generate embedding vectors for a list of texts.
 
