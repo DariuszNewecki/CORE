@@ -194,3 +194,128 @@ def test_SplitPlan():
     )
     with pytest.raises(SplitPlanError, match="at least 2 modules"):
         SplitPlan.from_llm_json(bad_modules)
+
+
+# ID: 504b07f7-f5c9-4cc4-968c-1074f335bec0
+def test_SplitPlan_validate():
+    from unittest.mock import MagicMock
+
+    # Discover the module-spec class name used by SplitPlan (e.g. ModuleSpec)
+    # by inspecting how a plan is built, without importing a non-existent name.
+    spec_cls = None
+    for name in dir(__import__("body.atomic.split_plan", fromlist=["*"])):
+        obj = getattr(__import__("body.atomic.split_plan", fromlist=["*"]), name)
+        if isinstance(obj, type) and name not in ("SplitPlan", "SplitPlanError"):
+            if hasattr(obj, "__annotations__") or hasattr(obj, "__dataclass_fields__"):
+                spec_cls = obj
+                break
+
+    # ID: 9a9a2908-ad63-460e-9c93-4af8669e5964
+    def make_module(module_name, symbols):
+        if spec_cls is not None:
+            try:
+                return spec_cls(module_name=module_name, symbols=symbols)
+            except TypeError:
+                try:
+                    return spec_cls(name=module_name, symbols=symbols)
+                except TypeError:
+                    pass
+        m = MagicMock()
+        m.module_name = module_name
+        m.symbols = symbols
+        return m
+
+    # Normal case: valid plan
+    plan = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a", "b"]),
+            make_module("beta_mod", ["c"]),
+        ],
+        source_file="/some/path/my_package.py",
+        new_package_name="my_package",
+    )
+    plan.validate()  # should not raise
+
+    # No source_file: package name not checked
+    plan_no_source = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a"]),
+            make_module("beta_mod", ["b"]),
+        ],
+        source_file=None,
+        new_package_name="anything",
+    )
+    plan_no_source.validate()  # should not raise
+
+    # Failure: fewer than 2 modules
+    plan_one = SplitPlan(
+        modules=[make_module("alpha_mod", ["a"])],
+        source_file=None,
+        new_package_name="x",
+    )
+    with pytest.raises(SplitPlanError, match="at least 2 modules"):
+        plan_one.validate()
+
+    plan_empty = SplitPlan(modules=[], source_file=None, new_package_name="x")
+    with pytest.raises(SplitPlanError, match="at least 2 modules"):
+        plan_empty.validate()
+
+    # Failure: empty symbol list
+    plan_empty_syms = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a"]),
+            make_module("beta_mod", []),
+        ],
+        source_file=None,
+        new_package_name="x",
+    )
+    with pytest.raises(SplitPlanError, match="empty symbol list"):
+        plan_empty_syms.validate()
+
+    # Failure: invalid identifier (non-identifier)
+    plan_bad_ident = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a"]),
+            make_module("bad-name", ["b"]),
+        ],
+        source_file=None,
+        new_package_name="x",
+    )
+    with pytest.raises(SplitPlanError, match="not a valid Python identifier"):
+        plan_bad_ident.validate()
+
+    # Failure: keyword as module name
+    plan_keyword = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a"]),
+            make_module("class", ["b"]),
+        ],
+        source_file=None,
+        new_package_name="x",
+    )
+    with pytest.raises(SplitPlanError, match="not a valid Python identifier"):
+        plan_keyword.validate()
+
+    # Failure: duplicate symbol across modules
+    plan_dup = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a", "dup"]),
+            make_module("beta_mod", ["dup"]),
+        ],
+        source_file=None,
+        new_package_name="x",
+    )
+    with pytest.raises(SplitPlanError, match="more than one module"):
+        plan_dup.validate()
+
+    # Failure: new_package_name does not match source file stem
+    plan_mismatch = SplitPlan(
+        modules=[
+            make_module("alpha_mod", ["a"]),
+            make_module("beta_mod", ["b"]),
+        ],
+        source_file="/some/path/expected_pkg.py",
+        new_package_name="wrong_name",
+    )
+    with pytest.raises(SplitPlanError, match="must match"):
+        plan_mismatch.validate()
