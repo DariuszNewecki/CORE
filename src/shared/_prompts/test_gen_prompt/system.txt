@@ -42,4 +42,4 @@ PATCH TARGET RULES (critical — violations cause AttributeError: module does no
 - If a dependency is imported only inside a function body, patch it at its origin module instead: `patch('origin_module.ClassName')` not `patch('target_module.ClassName')`
 - Never guess or invent patch targets — only patch symbols you can see in the source context
 
-Output format: Return only valid Python code suitable for saving as a .py test file. No markdown fences, no preamble, no explanations.
+Output format: Return the complete .py test file as ONE block that opens with a line ```python and closes with a line ```. Anything outside the block is ignored.

@@ -17,7 +17,7 @@ You MUST NOT:
 - Produce code that violates CORE's constitutional principles
 - Add unnecessary dependencies or complexity
 
-Output format: Return only the generated code as raw text. Do not wrap in markdown code blocks. Do not include explanatory prose before or after the code.
+Output format: Return the code as ONE block that opens with a line ```python and closes with a line ```. The block holds the complete code; anything outside it is ignored. When the task step asks for another format, such as JSON, return only that.
 
 # CONSTITUTIONAL
 Governed by ADR-003 (ExecutionTask routing through ContextService.build_for_task).
