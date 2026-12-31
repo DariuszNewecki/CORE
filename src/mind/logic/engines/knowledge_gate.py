@@ -12,10 +12,8 @@ V2.2: Added constitutional table name whitelist — prevents SQL injection via Y
 
 from __future__ import annotations
 
-import ast
 import fnmatch
 import json
-import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
@@ -30,6 +28,7 @@ from mind.logic.engines.base import BaseEngine, EngineResult, EvidenceClass
 from shared.logger import getLogger
 from shared.models import AuditFinding, AuditSeverity
 from shared.utils.glob_match import matches_glob
+from shared.utils.import_graph import ImportGraph, is_excluded
 
 
 if TYPE_CHECKING:
@@ -518,189 +517,22 @@ class KnowledgeGateEngine(BaseEngine):
             logger.warning("orphan_file_check: src/ not found at %s", src_root)
             return findings
 
-        # 1. Collect all Python files under src/
-        all_files: set[Path] = set(src_root.rglob("*.py"))
-
-        # 2. Filter out excluded patterns
-        # ID: 51b8b5d5-9742-4412-87dc-e3ac585bd94e
-        def is_excluded(path: Path) -> bool:
-            rel = str(path.relative_to(repo_path))
-            return any(fnmatch.fnmatch(rel, pat) for pat in exclude_patterns)
-
-        candidate_files = {f for f in all_files if not is_excluded(f)}
-
-        # 3. Resolve entry point files
-        seeds: set[Path] = set()
-        for ep in entry_point_dirs:
-            ep_path = repo_path / ep
-            if ep_path.is_dir():
-                seeds.update(ep_path.rglob("*.py"))
-            elif ep_path.is_file():
-                seeds.add(ep_path)
-
+        graph = ImportGraph(repo_path)
+        candidate_files = {
+            f
+            for f in src_root.rglob("*.py")
+            if not is_excluded(str(f.relative_to(repo_path)), exclude_patterns)
+        }
+        seeds = graph.entry_files(entry_point_dirs)
         if not seeds:
             logger.warning(
                 "orphan_file_check: no entry point files found in %s", entry_point_dirs
             )
             return findings
+        seeds.update(graph.declared_modules(context.intent_repo).files)
+        reachable = graph.reachable(seeds)
 
-        # 4. Build import graph via AST traversal
-        # ID: e3057022-9b5d-4e38-a71b-01e92b47e96d
-        def resolve_import(module_name: str, current_file: Path) -> Path | None:
-            """Resolve a dotted module name to an absolute file path."""
-            parts = module_name.split(".")
-            # Try absolute from src/
-            candidate = src_root.joinpath(*parts).with_suffix(".py")
-            if candidate.exists():
-                return candidate
-            # Try as package __init__
-            init_candidate = src_root.joinpath(*parts, "__init__.py")
-            if init_candidate.exists():
-                return init_candidate
-            # Try relative from current file's directory
-            rel_candidate = current_file.parent.joinpath(*parts).with_suffix(".py")
-            if rel_candidate.exists():
-                return rel_candidate
-            return None
-
-        # ID: 0096be73-23f5-4bcc-b521-4befdaa4c860
-        def get_imports(file_path: Path) -> list[Path]:
-            """Extract all local imports from a Python file via AST."""
-            imports: list[Path] = []
-            try:
-                tree = ast.parse(
-                    file_path.read_text(encoding="utf-8"), filename=str(file_path)
-                )
-            except (SyntaxError, OSError):
-                return imports
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Import):
-                    for alias in node.names:
-                        resolved = resolve_import(alias.name, file_path)
-                        if resolved:
-                            imports.append(resolved)
-                elif isinstance(node, ast.ImportFrom):
-                    level = node.level or 0
-                    if level > 0:
-                        # Explicit relative import (`from .x` / `from ..x`).
-                        # `level` is the dot-count: the base package is `level`
-                        # levels up from the importing module. Resolving from
-                        # src-root or the file's own directory (the level==0
-                        # paths below) cannot reach a `..`-relative target, so
-                        # such files were falsely flagged orphan when reachable
-                        # only via relative imports.
-                        base = file_path.parent
-                        for _ in range(level - 1):
-                            base = base.parent
-                        if node.module:
-                            mod_parts = node.module.split(".")
-                            for cand in (
-                                base.joinpath(*mod_parts).with_suffix(".py"),
-                                base.joinpath(*mod_parts, "__init__.py"),
-                            ):
-                                if cand.exists():
-                                    imports.append(cand)
-                            sub_base = base.joinpath(*mod_parts)
-                        else:
-                            # `from . import x` — names are submodules of base.
-                            sub_base = base
-                        for alias in node.names:
-                            if alias.name == "*":
-                                continue
-                            for cand in (
-                                sub_base.joinpath(alias.name).with_suffix(".py"),
-                                sub_base.joinpath(alias.name, "__init__.py"),
-                            ):
-                                if cand.exists():
-                                    imports.append(cand)
-                    elif node.module:
-                        resolved = resolve_import(node.module, file_path)
-                        if resolved:
-                            imports.append(resolved)
-                        # `from X import Y` may bind submodule Y from package X;
-                        # resolve each name as a potential submodule path so the
-                        # BFS reaches files imported via package re-exports or
-                        # FastAPI-style `from api.v1 import audit_routes` patterns.
-                        # Non-submodule names (attributes, classes, functions)
-                        # resolve to None and are silently ignored.
-                        for alias in node.names:
-                            if alias.name == "*":
-                                continue
-                            resolved_sub = resolve_import(
-                                f"{node.module}.{alias.name}", file_path
-                            )
-                            if resolved_sub:
-                                imports.append(resolved_sub)
-            # String literals naming a src/ module are dynamic-load edges:
-            # dotted class/module paths (service_registry KERNEL_SERVICES,
-            # importlib.import_module("...")) and "src/....py" paths (child
-            # processes launched by file). Bare string statements (docstrings)
-            # are skipped so a prose mention does not count as a use.
-            docstrings = {
-                id(n.value)
-                for n in ast.walk(tree)
-                if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)
-            }
-            for node in ast.walk(tree):
-                if (
-                    isinstance(node, ast.Constant)
-                    and isinstance(node.value, str)
-                    and id(node) not in docstrings
-                ):
-                    target = _string_module_target(node.value, repo_path, src_root)
-                    if target is not None:
-                        imports.append(target)
-            return imports
-
-        # 3b. Seed from constitutionally declared workers (via IntentRepository)
-        try:
-            for worker_id in context.intent_repo.list_workers():
-                try:
-                    worker_decl = context.intent_repo.load_worker(worker_id)
-                    module_path = worker_decl.get("implementation", {}).get("module")
-                    if module_path:
-                        resolved = resolve_import(module_path, repo_path / "src")
-                        if resolved and resolved.exists():
-                            seeds.add(resolved)
-                            logger.debug(
-                                "orphan_file_check: seeded from %s → %s",
-                                worker_id,
-                                resolved,
-                            )
-                except Exception as worker_err:
-                    logger.warning(
-                        "orphan_file_check: could not load worker %s: %s",
-                        worker_id,
-                        worker_err,
-                    )
-        except Exception as e:
-            logger.warning("orphan_file_check: worker seeding failed: %s", e)
-
-        # 3c. Seed from constitutionally declared phases (phase_registry loads
-        # each `implementation: module.Class` by import_module).
-        try:
-            for phase_id in context.intent_repo.list_phases():
-                impl = context.intent_repo.load_phase(phase_id).get("implementation")
-                if isinstance(impl, str):
-                    target = _string_module_target(impl, repo_path, src_root)
-                    if target is not None:
-                        seeds.add(target)
-        except Exception as e:
-            logger.warning("orphan_file_check: phase seeding failed: %s", e)
-
-        # 5. BFS from seeds
-        reachable: set[Path] = set()
-        queue = list(seeds)
-        while queue:
-            current = queue.pop()
-            if current in reachable:
-                continue
-            reachable.add(current)
-            for imported in get_imports(current):
-                if imported not in reachable:
-                    queue.append(imported)
-
-        # 6. Orphans = candidates not reachable
+        # Orphans = candidates not reachable
         orphans = candidate_files - reachable
 
         for orphan in sorted(orphans):
@@ -725,31 +557,3 @@ class KnowledgeGateEngine(BaseEngine):
         )
 
         return findings
-
-
-_DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
-
-
-def _string_module_target(value: str, repo_path: Path, src_root: Path) -> Path | None:
-    """The src/ file a string literal names, if any.
-
-    Accepts a ``"src/....py"`` path, a dotted module path, or a dotted
-    ``module.Class`` path (resolved by dropping the last segment). Anything
-    else, including dotted strings that resolve to nothing, returns None.
-    """
-    if value.startswith("src/") and value.endswith(".py"):
-        candidate = repo_path / value
-        return candidate if candidate.is_file() else None
-    if not _DOTTED_NAME.fullmatch(value):
-        return None
-    parts = value.split(".")
-    for end in (len(parts), len(parts) - 1):
-        if end < 1:
-            continue
-        for candidate in (
-            src_root.joinpath(*parts[:end]).with_suffix(".py"),
-            src_root.joinpath(*parts[:end], "__init__.py"),
-        ):
-            if candidate.is_file():
-                return candidate
-    return None

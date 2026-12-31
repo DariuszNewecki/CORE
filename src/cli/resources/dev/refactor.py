@@ -13,6 +13,7 @@ import typer
 from dotenv import load_dotenv
 from rich.console import Console
 
+from cli.logic.order_question import OrderQuestion, has_terminal
 from cli.utils import core_command
 from shared.cli.command_meta import (
     CommandBehavior,
@@ -64,6 +65,10 @@ async def dev_refactor_cmd(
     read_file) to navigate the codebase and propose a fix — without
     being handed code directly.
 
+    With --write, CORE first looks up facts about the order and asks an AI for
+    advice. You read both and type go or no; only go starts the order. This
+    needs a terminal.
+
     Examples:
       core-admin dev refactor "Fix logic.logging.standard_only violations"
       core-admin dev refactor "Improve modularity of executor.py"
@@ -72,7 +77,14 @@ async def dev_refactor_cmd(
     from will.autonomy.autonomous_developer import (
         develop_from_goal,
     )
+    from will.autonomy.order_advice import NO
 
+    if write and not has_terminal():
+        console.print(
+            "[red]❌ Not started: an order needs your go, and there is no terminal "
+            "to ask in. Nothing was spent.[/red]"
+        )
+        raise typer.Exit(code=1)
     context: CoreContext = ctx.obj
     load_dotenv()
     async with get_session() as session:
@@ -89,18 +101,25 @@ async def dev_refactor_cmd(
         f"[bold cyan]🤖 CORE Autonomous Refactor[/bold cyan] ([yellow]{workflow_type}[/yellow] / {mode})"
     )
     console.print(f"[dim]Goal: {goal}[/dim]\n")
+    if write:
+        console.print("[dim]CORE looks up the facts and asks an AI for advice.[/dim]")
     # ADR-160 D3: --write writes nothing itself. CORE writes and checks the
     # change and records it as a Proposal pending the governor's approval; only the
     # approved Proposal is applied, as for POST /develop/goal.
+    question = OrderQuestion(console)
     success, message = await develop_from_goal(
         context=context,
         goal=goal,
         workflow_type=workflow_type,
         write=write,
         task_id=None,
+        ask_governor=question if write else None,
     )
     if success:
         console.print(f"\n[bold green]✅ Success:[/bold green] {message}")
+    elif question.answer == NO:
+        console.print("\nNot started, as you decided.")
+        console.print(message.splitlines()[-1], markup=False)
     else:
         console.print(f"\n[bold red]❌ Failed:[/bold red] {message}")
         raise typer.Exit(code=1)

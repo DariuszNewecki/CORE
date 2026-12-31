@@ -1044,6 +1044,10 @@ CORE will use its own sensory tools (search_vectors, lookup_symbol,
 read_file) to navigate the codebase and propose a fix — without
 being handed code directly.
 
+With --write, CORE first looks up facts about the order and asks an AI for
+advice. You read both and type go or no; only go starts the order. This
+needs a terminal.
+
 Examples:
   core-admin dev refactor "Fix logic.logging.standard_only violations"
   core-admin dev refactor "Improve modularity of executor.py"
