@@ -401,3 +401,32 @@ def test_ActionRegistry_get_by_category() -> None:
     result = registry.get_by_category("security")
     assert result == [sec_a, sec_b]
     assert all(a.category == "security" for a in result)
+
+
+# ID: 87c088bc-5c11-46de-81e9-6fd41c74a716
+def test_list_all():
+    registry = ActionRegistry()
+
+    # Empty registry returns an empty list
+    assert registry.list_all() == []
+    assert isinstance(registry.list_all(), list)
+
+    # Populate internal actions mapping directly
+    action_a = object()
+    action_b = object()
+    registry._actions["a"] = action_a
+    registry._actions["b"] = action_b
+
+    result = registry.list_all()
+    assert isinstance(result, list)
+    assert result == [action_a, action_b]
+    assert len(result) == 2
+
+    # Returned list must be a new copy, not the internal storage
+    result.append(object())
+    assert len(result) == 3
+    assert len(registry.list_all()) == 2
+
+    # The internal dict itself is untouched by mutating the returned list
+    assert set(registry._actions.keys()) == {"a", "b"}
+    assert registry.list_all() == [action_a, action_b]
