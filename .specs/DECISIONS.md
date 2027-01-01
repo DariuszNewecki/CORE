@@ -35,10 +35,11 @@ The governor accepted CORE's 18 system requirements, CORE-REQ-001 to CORE-REQ-01
 baseline of 2026-12-30.  
 Numbers are permanent: a number is never reused, not even when a requirement is dropped.  
 They replace UR-01 to UR-08; the requirements file shows where each old number went.  
-The only copy is `src/mind/coherence/data/CORE-REQUIREMENTS.md`. Status and evidence are kept
-elsewhere.  
+The only copy is `.intent/requirements/CORE-REQUIREMENTS.md`: the governor owns it and CORE reads it
+to decide (ADR-001). Status and evidence are kept elsewhere.  
 Read by: the SPECGAP check, through `.intent/enforcement/config/phase_responsibility.yaml`.
-It reports "skipped", never "ok", when it cannot read them.
+It reports "skipped", never "ok", when it cannot read them; a project without the file gets
+"no requirements found", never CORE's own requirements.
 
 ## ADR-001 — Establish the .specs/ layer
 

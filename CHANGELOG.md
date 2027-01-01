@@ -54,8 +54,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   API say so, with what was tried and the last reason. The installer brings core-cli 2.1.6, which shows it in
   `core lane next`.
 
-- **CORE's 18 system requirements are in the repository (#1709).** `src/mind/coherence/data/CORE-REQUIREMENTS.md` replaces UR-01 to
-  UR-08. The SPECGAP check reads it, and reports "skipped" with the reason, never "ok", when the requirements or the phase
+- **CORE's 18 system requirements are in the repository (#1709).** `.intent/requirements/CORE-REQUIREMENTS.md` replaces UR-01 to
+  UR-08. They are law: CORE reads them from the law folder, and a project without that file gets "no requirements found". The SPECGAP check reads it, and reports "skipped" with the reason, never "ok", when the requirements or the phase
   mapping are missing or the mapping names an unknown number. A project whose `phase_responsibility.yaml` still names UR
   numbers gets that "skipped" until it takes the new file from the floor.
 

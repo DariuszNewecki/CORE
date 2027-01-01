@@ -36,6 +36,9 @@ classifications:
   - path: .intent/constitution/CORE-CONSTITUTION.md
     governance_namespace: framework
   # ---------------------------------------------------------------------
+  - path: .intent/requirements/CORE-REQUIREMENTS.md
+    governance_namespace: project::core
+
   - path: .intent/phases/audit.yaml
     governance_namespace: framework
   - path: .intent/phases/execution.yaml

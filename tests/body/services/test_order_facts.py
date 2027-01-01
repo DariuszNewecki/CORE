@@ -195,8 +195,10 @@ def test_the_evidence_holds_the_file_its_users_and_the_decision(repo: Path) -> N
 
 def test_a_source_that_is_missing_is_named(repo: Path) -> None:
     found = _evidence(repo, "Change src/app/imported.py")
-    assert any("CORE-REQUIREMENTS.md: not found" in what for what in found.unread)
-    assert "CORE-REQUIREMENTS.md: not found" in found.text
+    assert any(
+        "CORE-REQUIREMENTS.md: no requirements found" in what for what in found.unread
+    )
+    assert "CORE-REQUIREMENTS.md: no requirements found" in found.text
 
 
 def test_the_evidence_stays_within_its_limit_and_lists_what_is_left_out(
@@ -219,6 +221,9 @@ def test_law_beside_the_code_is_read_where_it_is(
     from shared.config import settings
 
     law = tmp_path_factory.mktemp("law")
+    requirements = repo / ".intent/requirements/CORE-REQUIREMENTS.md"
+    requirements.parent.mkdir()
+    requirements.write_text("### CORE-REQ-901: From the law folder\n")
     for name in (".intent", ".specs"):
         (repo / name).rename(law / name)
     monkeypatch.setattr(settings, "REPO_PATH", repo)
@@ -227,4 +232,6 @@ def test_law_beside_the_code_is_read_where_it_is(
     assert _facts(repo, "src/app/my_worker.py") == [
         "src/app/my_worker.py: declared as a worker in .intent/workers/my_worker"
     ]
-    assert "ADR-001 LonelyThing stays" in _evidence(repo, "LonelyThing").text
+    found = _evidence(repo, "LonelyThing")
+    assert "ADR-001 LonelyThing stays" in found.text
+    assert "CORE-REQ-901: From the law folder" in found.text

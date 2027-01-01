@@ -63,7 +63,7 @@ def test_SpecGapCheck(tmp_path: Path):
         return_value=[
             (
                 "CORE-REQ-001",
-                "src/mind/coherence/data/CORE-REQUIREMENTS.md",
+                ".intent/requirements/CORE-REQUIREMENTS.md",
                 "The P1 phase must halt on error.",
             )
         ]
