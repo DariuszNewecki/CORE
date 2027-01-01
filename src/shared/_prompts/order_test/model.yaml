@@ -1,0 +1,25 @@
+# src/shared/_prompts/order_test/model.yaml
+# The wording was tried on six old orders (#1774); change it only with a new trial.
+id: order_test
+version: "1.0.0"
+role: Planner
+description: >
+  The independent test of an order, written from the order alone. Another AI
+  writes the change and never sees this test.
+
+model:
+  max_tokens: 16000
+
+input:
+  required:
+    - order
+    - sources
+    - types
+    - second_try
+
+output:
+  format: raw_text
+
+success_criteria: >
+  One complete pytest file in one python block, with at least one test that fails
+  on today's code; or CANNOT TEST and one question for the governor.

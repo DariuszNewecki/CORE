@@ -133,6 +133,7 @@ def build_general_proposal(
     created_by: str,
     provenance: ProposalProvenance,
     step_zero: dict[str, Any],
+    tests_note: str | None = None,
 ) -> Proposal:
     """The human-gated proposal for a change not born from a finding.
 
@@ -140,7 +141,8 @@ def build_general_proposal(
     lanes — ``assisted.apply_diff`` with the exact validated patch, its
     digest and base SHA, approval always required (A7: never auto-approved)
     — anchored by *provenance* instead of finding ids, carrying the step-0
-    report (R4) for the approver.
+    report (R4) for the approver. *tests_note* is shown to the approver like the
+    candidate's own.
     """
     if candidate.finding_ids:
         raise ValueError("A general proposal carries no finding ids.")
@@ -173,6 +175,7 @@ def build_general_proposal(
             "validated_base_sha": candidate.validated_base_sha,
             "candidate_created_at": candidate.created_at.isoformat(),
             **_check_notes(candidate),
+            **({"tests_note": tests_note} if tests_note else {}),
             "step_zero": step_zero,
         },
         provenance=provenance,

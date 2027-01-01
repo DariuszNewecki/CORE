@@ -1,8 +1,9 @@
 # src/will/autonomy/order_run.py
 """From a plan to a proposal that carries the code (#1728).
 
-Each step is an existing part: CodeGenerationPhase writes the files, the draft
-patch service makes one patch of them, ``assisted.validate_diff`` (general
+Another AI first writes the test that decides (``order_tester``). Each step after
+it is an existing part: CodeGenerationPhase writes the files, the draft patch
+service makes one patch of them, ``assisted.validate_diff`` (general
 mode) checks source and tests together, and ``submit_producer_change`` records
 the pending proposal. Nothing is written to the checkout; approval and
 execution come later and elsewhere.
@@ -21,7 +22,12 @@ from shared.logger import getLogger
 from shared.models.execution_models import ExecutionTask
 from shared.models.validated_remediation_candidate import CandidateConstructionError
 from will.autonomy.goal_proposal_reasons import GOAL_PROPOSAL_CREATED_BY, goal_run_ref
-from will.autonomy.plan_to_proposal import PlanConversionRefused, check_order_plan
+from will.autonomy.order_tester import NoOrderTestError, OrderTest, write_order_test
+from will.autonomy.plan_to_proposal import (
+    PlanConversionRefused,
+    changed_sources,
+    check_order_plan,
+)
 from will.autonomy.producer_submission import (
     ProducerSubmissionError,
     submit_producer_change,
@@ -34,6 +40,12 @@ if TYPE_CHECKING:
     from shared.context import CoreContext
 
 logger = getLogger(__name__)
+
+# All the builder is told about the test, never what it checks.
+_BUILDER_NOTE = (
+    "An independent test of this order exists and decides whether it is solved; "
+    "you will not see it. Write no new tests."
+)
 
 
 @dataclass
@@ -112,7 +124,20 @@ async def _solve(
             f"these files have changes that are not committed: {', '.join(unsaved)}",
         )
 
-    files = await _write_code(context, goal, workflow_type, plan, tried)
+    test: OrderTest | None = None
+    brief = goal
+    if sources := changed_sources(plan):
+        try:
+            test = await write_order_test(
+                context, order=goal, run_id=run_id, sources=sources, tried=tried
+            )
+        except NoOrderTestError as exc:
+            raise _NotSolvedError(exc.reason, str(exc)) from exc
+        brief = f"{goal}\n\n{_BUILDER_NOTE}"
+
+    files = await _write_code(context, brief, workflow_type, plan, tried)
+    if test is not None:
+        files[test.path] = test.code
     try:
         patch = await build_draft_patch(git, files, base_sha)
     except Exception as exc:
@@ -134,10 +159,14 @@ async def _solve(
     tried["validation_run_id"] = validation_run_id
     tried["checks"] = checked.data.get("validation_results") or {}
     if not checked.ok:
-        raise _NotSolvedError(
-            "checks_failed",
-            str(checked.data.get("error") or "the checks did not pass"),
-        )
+        why = str(checked.data.get("error") or "the checks did not pass")
+        not_met = test.not_met(checked.data.get("failed_tests") or []) if test else []
+        if not_met:
+            tried["test"]["not_met"] = not_met
+            why = "\n- ".join(["the independent test was not met:", *not_met]) + (
+                f"\n{why}"
+            )
+        raise _NotSolvedError("checks_failed", why)
 
     try:
         submitted = await submit_producer_change(
@@ -150,13 +179,31 @@ async def _solve(
             anchor_refs=[goal, goal_run_ref(run_id)],
             producer="core:goal_execution",
             created_by=GOAL_PROPOSAL_CREATED_BY,
+            tests_note=_who_wrote_what(test, tried) if test else None,
         )
     except (ProducerSubmissionError, CandidateConstructionError) as exc:
         raise _NotSolvedError("submission_refused", str(exc)) from exc
-    # The proposal holds the patch now.
+    # The proposal holds the patch now, and the test in it.
     del tried["patch"]
+    if test is not None:
+        del tried["test"]["code"]
     tried["scope_files"] = submitted["scope_files"]
     return str(submitted["proposal_id"])
+
+
+def _who_wrote_what(test: OrderTest, tried: dict[str, Any]) -> str:
+    """For the approver: the two authors, and what the test showed."""
+    builders = tried.get("code_written_by") or ["unknown model"]
+    lines = [
+        f"Independent test {test.path}, written by {test.written_by} before the "
+        f"code; the code was written by {', '.join(builders)}"
+    ]
+    if test.written_by in builders and test.written_by != "unknown model":
+        lines.append(
+            "The same model wrote the test and the code, in separate calls: both "
+            "can hold the same misunderstanding"
+        )
+    return "\n".join([*lines, *test.kept_promises()])
 
 
 async def _write_code(
@@ -188,6 +235,9 @@ async def _write_code(
             "code_generation_failed", phase.error or "no code was written"
         )
     tried["drafts"] = phase.data.get("work_directory")
+    tried["code_written_by"] = sorted(
+        {m for step in detailed_plan.steps for m in step.metadata.get("models") or []}
+    )
     failed = [
         f"{step.params.get('file_path')}: "
         f"{(step.metadata.get('sensation') or {}).get('error') or 'no code'}"

@@ -689,7 +689,10 @@ async def _validate_general(
 
     tests_run = _general_test_targets(wt_path, touched_py)
     test_failures: list[str] = []
-    checks["tests"] = await _run_test_files(aid, wt_path, tests_run, test_failures)
+    failed_tests: list[str] = []
+    checks["tests"] = await _run_test_files(
+        aid, wt_path, tests_run, test_failures, failed_tests
+    )
     if not checks["tests"]:
         details["tests"] = capped("\n\n".join(test_failures), keep_end=True)
 
@@ -713,6 +716,7 @@ async def _validate_general(
         "class_b": class_b,
         "not_evaluated": not_evaluated,
         "tests_run": tests_run,
+        "failed_tests": failed_tests,
         "tests_not_run_markers": _GENERAL_TEST_MARKERS,
         "patch_sha256": hashlib.sha256(patch.encode("utf-8")).hexdigest(),
         "validated_base_sha": validated_base_sha,
@@ -787,10 +791,15 @@ def _general_test_targets(wt_path: Path, touched_py: list[str]) -> list[str]:
 
 
 async def _run_test_files(
-    aid: str, wt_path: Path, targets: list[str], failures: list[str]
+    aid: str,
+    wt_path: Path,
+    targets: list[str],
+    failures: list[str],
+    failed_tests: list[str] | None = None,
 ) -> bool:
     """True when every test file in *targets* passes in *wt_path*; why not is
-    added to *failures*.
+    added to *failures*, and the tests that failed to *failed_tests*: pytest's
+    node ids, or the file itself when none of its tests could run.
 
     No targets is False: zero tests collected verified nothing, so it is a
     failure, not a pass. A target that collects no test is already not ok
@@ -813,6 +822,8 @@ async def _run_test_files(
         if not result.ok and not passed_what_was_asked(result.data):
             passed = False
             failures.append(f"{target}: {describe_test_failure(result.data)}")
+            if failed_tests is not None:
+                failed_tests += result.data.get("failed_ids") or [target]
     return passed
 
 

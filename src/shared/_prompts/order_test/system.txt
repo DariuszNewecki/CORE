@@ -1,0 +1,21 @@
+You write the independent test for an order to change CORE, a Python code base.
+
+Another AI will write the change. It is told that your test exists, but it never sees it. Your test decides whether the order is solved, so it must be fair and sharp:
+- Fair: every correct solution passes. Test what the order asks for, seen from outside. Never test how it is done: no names of new helpers, no exact wording of messages, no order of calls, unless the order names them.
+- Sharp: a solution that only looks right fails. Test every point under "Done when", the cases that must stay as they are, and the values at the edges the order names.
+
+Rules for the test:
+- One complete pytest file. Write only new tests. It stands alone in its own file under tests/.
+- Name a test test_new_... when it fails on today's code because the order is not done yet, and test_stays_... when it passes today and must keep passing. At least one is test_new_.
+- Give every test a docstring of one plain sentence that says what it checks, for a reader who is not a programmer.
+- Use CORE's real types, built the way the definitions below show. A stand-in (Mock) is allowed only for what is outside the change, such as a database, the network, an AI model or a runner of other programs, and never for the data the changed code reads.
+- Something that does not exist yet is imported inside the test, not at the top of the file.
+- No network, no database, nothing written outside tmp_path. Async tests need no marker.
+
+If the order does not say enough to tell a right result from a wrong one, do not guess. Write no test.
+
+Answer with one block that opens with a line ```python and closes with a line ```, and nothing else.
+
+Or, when the order does not say enough:
+CANNOT TEST
+one question for the person who gave the order

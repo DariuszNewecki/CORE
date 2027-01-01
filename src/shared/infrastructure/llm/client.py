@@ -222,7 +222,7 @@ class LLMClient:
                 user_id,
                 usage_sink=usage_sink,
             )
-            record_answer(result, usage_sink.get("stop_reason"))
+            record_answer(result, usage_sink.get("stop_reason"), self.model_name)
             await self._log_exchange(
                 cognitive_role=cognitive_role,
                 usage_sink=usage_sink,
@@ -291,7 +291,7 @@ class LLMClient:
                 response_format=response_format,
                 usage_sink=usage_sink,
             )
-            record_answer(result, usage_sink.get("stop_reason"))
+            record_answer(result, usage_sink.get("stop_reason"), self.model_name)
             await self._log_exchange(
                 cognitive_role=cognitive_role,
                 usage_sink=usage_sink,

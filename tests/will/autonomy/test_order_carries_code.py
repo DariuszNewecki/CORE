@@ -1,6 +1,8 @@
 # tests/will/autonomy/test_order_carries_code.py
 """An order ends in a proposal that carries the code CORE wrote (#1728).
 
+Another AI writes the test that decides, before the code (#1774).
+
 The AI is a stand-in that answers with fixed text. Real are: the planner and
 the coder around it, the draft run of the test, the one patch, and the checks
 on it (hermetic worktree, ruff, the project's own engine and tests in the
@@ -28,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from body.atomic.assisted_actions import action_assisted_validate_diff
 from body.services.file_service import FileService
 from shared.context import CoreContext
+from shared.infrastructure.llm.answer_keeper import record_answer
 from shared.infrastructure.llm.client import LLMClient
 from shared.models.execution_models import ExecutionTask, TaskParams
 from shared.path_resolver import PathResolver
@@ -59,25 +62,65 @@ _STEPS = [
     },
 ]
 _NEW_SOURCE = "ANSWER = 42\n\n\ndef answer():\n    return ANSWER\n"
+_TESTER_TEST = '''```python
+import app
+
+
+def test_new_the_answer_is_42():
+    """The answer is 42."""
+    assert app.answer() == 42
+
+
+def test_stays_a_whole_number():
+    """The answer is still a whole number."""
+    assert isinstance(app.ANSWER, int)
+```'''
+_TESTER_FILE = "tests/app/test_order_r-1.py"
 _NEW_TEST = "import app\n\n\ndef test_answer():\n    assert app.answer() == 42\n"
 # It works, but ruff refuses the unused variable, and nothing takes that out.
 _REFUSED = "ANSWER = 42\n\n\ndef answer():\n    unused = 1\n    return ANSWER\n"
 
 
 class _StandInAI:
-    """Answers by role and by the file the step is about; keeps the prompts."""
+    """Answers by role and by the file the step is about; keeps the prompts.
+    What the author of the independent test was sent is kept apart."""
 
-    def __init__(self, source: str = _NEW_SOURCE, test: str = _NEW_TEST) -> None:
+    def __init__(
+        self,
+        source: str = _NEW_SOURCE,
+        test: str = _NEW_TEST,
+        tester: tuple[str, ...] = (_TESTER_TEST,),
+        tester_model: str = "tester-model",
+    ) -> None:
         self.source, self.test = source, test
+        self.tester, self.tester_model = list(tester), tester_model
         self.prompts: list[tuple[str, str]] = []
+        self.tester_prompts: list[str] = []
+        self.builder_was_sent = ""
 
     async def make_request_with_system_async(
-        self, *, prompt: str, cognitive_role: str, **_: Any
+        self,
+        *,
+        prompt: str,
+        system_prompt: str,
+        cognitive_role: str,
+        user_id: str,
+        max_tokens: int,
+        **_: Any,
     ) -> str:
+        if user_id == "order_test":
+            assert (cognitive_role, max_tokens) == ("Planner", 16000)
+            self.tester_prompts.append(prompt)
+            answer = self.tester.pop(0)
+            record_answer(answer, "stop", self.tester_model)
+            return answer
         self.prompts.append((cognitive_role, prompt))
         if cognitive_role == "Planner":
             return json.dumps({"plan": _STEPS})
-        return self.test if _STEPS[0]["step"] in prompt else self.source
+        self.builder_was_sent += system_prompt + prompt
+        answer = self.test if _STEPS[0]["step"] in prompt else self.source
+        record_answer(answer, "stop", "builder-model")
+        return answer
 
 
 def _context(repo: Path, ai: _StandInAI) -> CoreContext:
@@ -150,7 +193,9 @@ async def test_an_order_submits_the_code_it_wrote_as_one_checked_patch(
     assert sent["validation_run_id"] == "run-1"
     assert sent["anchor_refs"] == [_GOAL, "goal_run.r-1"]
     assert "+ANSWER = 42" in sent["patch"]
-    assert "+    assert app.answer() == 42" in sent["patch"]
+    # The author of the test wrote it; CORE chose where it goes.
+    assert f"+++ b/{_TESTER_FILE}" in sent["patch"]
+    assert "+def test_new_the_answer_is_42():" in sent["patch"]
     # A new public function gets its ID; the audit blocks on one without.
     assert "+# ID: " in sent["patch"]
     assert all(result.tried["checks"].values())
@@ -223,7 +268,8 @@ async def test_a_failed_draft_and_the_answer_are_kept_and_the_outcome_says_where
     config = MagicMock(
         get_rate_limit=AsyncMock(return_value=0), resource_name="stand-in"
     )
-    ai = LLMClient(_Provider((_NEW_SOURCE, "stop"), (bad, "length")), config)  # type: ignore[arg-type]
+    answers = ((_TESTER_TEST, "stop"), (_NEW_SOURCE, "stop"), (bad, "length"))
+    ai = LLMClient(_Provider(*answers), config)  # type: ignore[arg-type]
     ai._semaphore = asyncio.Semaphore(1)
     with (
         patch.object(LLMClient, "_log_exchange", new=AsyncMock()),
@@ -265,14 +311,184 @@ async def test_a_patch_the_checks_refuse_gives_no_proposal_and_the_reason(
     assert "+ANSWER = 42" in result.tried["patch"]
 
 
-async def test_a_plan_without_a_test_is_refused_before_the_code_is_paid_for(
+# The existing test of the project expects 41, so it goes with the change; here
+# the plan changes the source alone and leaves ANSWER as the old test wants it.
+_ONLY_SOURCE = "ANSWER = 41\n\n\ndef answer():\n    return 42\n"
+
+
+async def test_a_plan_without_a_test_step_is_accepted(project: Path) -> None:
+    ai = _StandInAI(source=_ONLY_SOURCE)
+    result, submit = await _solve(project, ai, plan=_plan()[1:])
+    assert result.proposal_id == "p-1", result
+    assert _TESTER_FILE in submit.await_args.kwargs["patch"]
+    assert len(ai.prompts) == 1
+
+
+async def test_the_approver_sees_both_authors_and_every_sentence(
+    project: Path,
+) -> None:
+    result, submit = await _solve(project, _StandInAI())
+    note = submit.await_args.kwargs["tests_note"]
+    assert note.splitlines() == [
+        f"Independent test {_TESTER_FILE}, written by tester-model before the "
+        "code; the code was written by builder-model",
+        "New: failed before, passes now - The answer is 42.",
+        "Stays as it was - The answer is still a whole number.",
+    ]
+    assert result.tried["test"]["written_by"] == "tester-model"
+
+
+async def test_the_same_model_for_both_is_said_and_goes_on(project: Path) -> None:
+    ai = _StandInAI(tester_model="builder-model")
+    result, submit = await _solve(project, ai)
+    assert result.proposal_id == "p-1", result
+    assert (
+        "The same model wrote the test and the code"
+        in (submit.await_args.kwargs["tests_note"])
+    )
+
+
+async def test_wrong_code_ends_the_order_with_the_sentence_it_did_not_meet(
+    project: Path,
+) -> None:
+    ai = _StandInAI(source=_ONLY_SOURCE.replace("42", "43"))
+    result, submit = await _solve(project, ai, plan=_plan()[1:])
+
+    submit.assert_not_awaited()
+    assert result.reason == "checks_failed"
+    checks = result.tried["checks"]
+    assert [name for name, ok in checks.items() if not ok] == ["tests"]
+    assert result.tried["test"]["not_met"] == ["The answer is 42."]
+    assert result.detail.startswith(
+        "the independent test was not met:\n- The answer is 42.\n"
+    )
+    # Test, draft and patch are kept.
+    assert "test_new_the_answer_is_42" in result.tried["test"]["code"]
+    assert "return 43" in result.tried["patch"]
+    assert (project / result.tried["drafts"]).is_dir()
+
+
+async def test_code_on_which_the_test_cannot_even_run_says_so(project: Path) -> None:
+    ai = _StandInAI(source="raise RuntimeError('broken')\n")
+    result, _ = await _solve(project, ai, plan=_plan()[1:])
+    assert result.tried["test"]["not_met"] == [
+        "none of it could be run on the changed code: The answer is 42.",
+        "none of it could be run on the changed code: The answer is still a whole number.",
+    ]
+
+
+async def test_the_builder_is_told_that_a_test_exists_and_nothing_of_it(
     project: Path,
 ) -> None:
     ai = _StandInAI()
-    result, _ = await _solve(project, ai, plan=_plan()[1:])
-    assert result.reason == "plan_refused"
-    assert "no step for a test" in result.detail
+    await _solve(project, ai)
+    sent = ai.builder_was_sent
+    assert "An independent test of this order exists" in sent
+    for secret in (
+        "test_order_",
+        "test_new_",
+        "test_stays_",
+        "The answer is 42.",
+        "still a whole number",
+        "isinstance(app.ANSWER",
+    ):
+        assert secret not in sent, secret
+
+
+async def test_the_tester_gets_the_order_and_today_s_code_but_not_the_plan(
+    project: Path,
+) -> None:
+    ai = _StandInAI()
+    await _solve(project, ai)
+    [asked] = ai.tester_prompts
+    assert asked.startswith(f"# The order\n{_GOAL}\n")
+    assert "## src/app.py\n```python\nANSWER = 41\n" in asked
+    assert asked.endswith("(none)\n")
+    for step in _STEPS:
+        assert step["step"] not in asked
+
+
+_FAILS_NOWHERE = _TESTER_TEST.replace("app.answer() == 42", "app.ANSWER == 41")
+_STAYS_FAILS = _TESTER_TEST.replace("isinstance(app.ANSWER, int)", "app.ANSWER == 7")
+_BAD_TESTS = {
+    "not_python": ("```python\ndef test_new_x(:\n```", "not valid Python"),
+    "no_block": ("I would test it by hand.", "no ```python block"),
+    "does_not_import": (
+        _TESTER_TEST.replace("import app\n", "import app, gone\n"),
+        "pytest ran no test in it",
+    ),
+    "nothing_fails": (_FAILS_NOWHERE, "no test_new_... test fails on today's code"),
+    "stays_fails": (_STAYS_FAILS, "fails on today's code: test_stays_a_whole_number"),
+    "no_sentence": (
+        _TESTER_TEST.replace('    """The answer is 42."""\n', ""),
+        "no docstring that says what it checks: test_new_the_answer_is_42",
+    ),
+    "other_name": (_TESTER_TEST.replace("test_stays_", "test_"), "not named"),
+    "left_out": (
+        _TESTER_TEST.replace(
+            "def test_stays", "@pytest.mark.integration\ndef test_stays"
+        ).replace("import app\n", "import app\nimport pytest\n"),
+        "was not run: test_stays_a_whole_number",
+    ),
+}
+
+
+@pytest.mark.parametrize(("bad", "why"), _BAD_TESTS.values(), ids=_BAD_TESTS.keys())
+async def test_a_test_that_cannot_be_used_gets_one_more_try(
+    project: Path, bad: str, why: str
+) -> None:
+    ai = _StandInAI(tester=(bad, _TESTER_TEST))
+    result, _ = await _solve(project, ai)
+    assert result.proposal_id == "p-1", result
+    first, second = ai.tester_prompts
+    assert second.startswith(first.rstrip("\n"))
+    assert "Your test cannot be used yet." in second
+    assert bad in second and why in second
+
+    ai = _StandInAI(tester=(bad, bad, _TESTER_TEST))
+    result, submit = await _solve(project, ai)
+    submit.assert_not_awaited()
+    assert result.reason == "no_usable_test"
+    assert why in result.detail
+    assert [t["answer"] for t in result.tried["test"]["tries"]] == [bad, bad]
     assert ai.prompts == []
+
+
+async def test_a_question_instead_of_a_test_ends_the_order(project: Path) -> None:
+    ai = _StandInAI(tester=("CANNOT TEST\nWhich answer, 42 or 43?",))
+    result, submit = await _solve(project, ai)
+    submit.assert_not_awaited()
+    assert result.reason == "order_cannot_be_tested"
+    assert result.detail.endswith("Question: Which answer, 42 or 43?")
+    assert ai.prompts == []
+
+
+async def test_a_run_that_did_not_happen_is_not_held_against_the_test(
+    project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "will.test_generation.sandbox.run_in_sandbox",
+        AsyncMock(side_effect=OSError("no sandbox here")),
+    )
+    ai = _StandInAI(tester=(_TESTER_TEST, _TESTER_TEST))
+    result, _ = await _solve(project, ai)
+    assert result.reason == "test_not_run"
+    assert "no sandbox here" in result.detail
+    assert len(ai.tester_prompts) == 1
+    assert ai.prompts == []
+
+
+async def test_a_plan_that_only_changes_tests_does_not_ask_the_tester(
+    project: Path,
+) -> None:
+    ai = _StandInAI(
+        test="import app\n\n\ndef test_answer():\n    assert 41 == app.ANSWER\n"
+    )
+    result, submit = await _solve(project, ai, plan=_plan()[:1])
+    assert result.proposal_id == "p-1", result
+    assert submit.await_args.kwargs["tests_note"] is None
+    assert ai.tester_prompts == []
+    assert "independent test" not in ai.builder_was_sent
 
 
 async def test_a_file_with_uncommitted_changes_is_left_alone(project: Path) -> None:
@@ -298,6 +514,9 @@ async def test_an_order_from_goal_to_the_change_in_the_file(
     await daemon._register()
     outcome = await screen_pending_proposals(ctx, daemon._worker_uuid)
     assert outcome.passed == [pid], outcome
+    async with ProposalService.open() as service:
+        shown = (await service.get(pid)).risk.risk_factors
+    assert "New: failed before, passes now - The answer is 42." in shown
     assert (project / "src/app.py").read_text() == "ANSWER = 41\n"
 
     async with ProposalService.open() as service:
@@ -309,7 +528,8 @@ async def test_an_order_from_goal_to_the_change_in_the_file(
     )
     assert done["ok"] is True, done
     changed = _git(project, "show", "--name-only", "--format=", "HEAD").splitlines()
-    assert changed == ["src/app.py", "tests/test_app.py"]
+    test_file = next(path for path in changed if "test_order_" in path)
+    assert changed == ["src/app.py", test_file, "tests/test_app.py"]
     assert "ANSWER = 42" in (project / "src/app.py").read_text()
 
 

@@ -48,6 +48,7 @@ async def submit_producer_change(
     producer: str,
     retires: list[str] | None = None,
     created_by: str = "producer-submission",
+    tests_note: str | None = None,
 ) -> dict[str, Any]:
     """Create the pending proposal; returns its id, scope and step-0 report.
 
@@ -55,6 +56,8 @@ async def submit_producer_change(
     lane), malformed provenance or a malformed proposal, and lets
     ``CandidateConstructionError`` through for a validation run that does
     not bind this patch.
+
+    *tests_note* is what the approver is told about the change's tests.
     """
     if anchor_kind == "finding":
         raise ProducerSubmissionError(
@@ -91,6 +94,7 @@ async def submit_producer_change(
         created_by=created_by,
         provenance=provenance,
         step_zero=step_zero,
+        tests_note=tests_note,
     )
     proposal.compute_risk()
     errors = proposal.check_submission()
