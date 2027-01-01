@@ -32,6 +32,7 @@ import yaml
 
 from shared.infrastructure.intent.law_roots import (
     intent_root_for,
+    law_path,
 )
 
 from .base import CheckSkipped, CoherenceCandidate
@@ -41,12 +42,9 @@ if TYPE_CHECKING:
     from shared.governance.coherence_harvester import NormativeMarkerRegister
 
 
-# Package data: the requirements are read by this check, so they ship with it
-# rather than living in the human record under .specs/.
-_REQUIREMENTS_PATH = (
-    Path(__file__).resolve().parents[1] / "data" / "CORE-REQUIREMENTS.md"
-)
-_REQUIREMENTS_REL = "src/mind/coherence/data/CORE-REQUIREMENTS.md"
+# The requirements are the governor's and this check reads them to decide, so they
+# are law (ADR-001). A repository without them has none: CORE's own are never used.
+_REQUIREMENTS_REL = ".intent/requirements/CORE-REQUIREMENTS.md"
 _REQUIREMENT_HEADING = re.compile(r"^###\s+(CORE-REQ-\d{3}):\s*(.+?)\s*$", re.MULTILINE)
 _ANY_SECTION_HEADING = re.compile(r"^#{1,3}\s", re.MULTILINE)
 
@@ -182,9 +180,12 @@ class SpecGapCheck:
 
         A section ends at the next heading, so text after the last requirement
         is not read as part of it."""
-        if not _REQUIREMENTS_PATH.exists():
-            raise CheckSkipped("requirements_file_missing")
-        content = _REQUIREMENTS_PATH.read_text(encoding="utf-8")
+        path = law_path(self._repo_root, _REQUIREMENTS_REL)
+        if not path.exists():
+            raise CheckSkipped(
+                f"no requirements found: {_REQUIREMENTS_REL} does not exist"
+            )
+        content = path.read_text(encoding="utf-8")
         result: list[tuple[str, str, str]] = []
         for m in _REQUIREMENT_HEADING.finditer(content):
             following = _ANY_SECTION_HEADING.search(content, m.end())
@@ -192,7 +193,7 @@ class SpecGapCheck:
             for paragraph in _iter_paragraphs(section):
                 result.append((m.group(1), _REQUIREMENTS_REL, paragraph))
         if not result:
-            raise CheckSkipped("requirements_file_has_no_requirements")
+            raise CheckSkipped(f"no requirements found: {_REQUIREMENTS_REL} holds none")
         return result
 
     # ID: b891e1a5-db39-4243-a3e9-79f5425e8bdc

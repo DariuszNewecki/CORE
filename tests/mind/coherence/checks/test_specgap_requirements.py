@@ -15,6 +15,7 @@ from mind.coherence.checker import CoherenceChecker
 from mind.coherence.checks import specgap
 from mind.coherence.checks.base import CheckSkipped
 from mind.coherence.checks.specgap import SpecGapCheck
+from shared.config import settings
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -25,6 +26,10 @@ MAPPINGS = [
     REPO_ROOT / "src" / "shared" / "_machinery_floor" / MAPPING_REL,
     REPO_ROOT / "examples" / "starter-intent" / ".intent" / MAPPING_REL,
 ]
+
+
+REQUIREMENTS_REL = ".intent/requirements/CORE-REQUIREMENTS.md"
+MAPPING = {"phases": {"parse": {"operationalizes_urs": ["CORE-REQ-901"]}}}
 
 
 def _check(repo_root: Path = REPO_ROOT) -> SpecGapCheck:
@@ -39,8 +44,38 @@ def _repo_with_mapping(tmp_path: Path, mapping: dict | None) -> Path:
     return tmp_path
 
 
+def _write_requirements(law_parent: Path, text: str) -> None:
+    path = law_parent / REQUIREMENTS_REL
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def _ids(check: SpecGapCheck) -> set[str]:
+    return {ur_id for ur_id, _, _ in check._extract_ur_paragraphs()}
+
+
+def test_requirements_are_law_and_have_no_copy_in_the_code() -> None:
+    assert specgap._REQUIREMENTS_REL == REQUIREMENTS_REL
+    assert list((REPO_ROOT / "src").rglob("CORE-REQUIREMENTS.md")) == []
+
+
+def test_read_from_the_repository(tmp_path) -> None:
+    _write_requirements(tmp_path, "### CORE-REQ-901: Mine\nIt must stop.\n")
+    assert _ids(_check(tmp_path)) == {"CORE-REQ-901"}
+
+
+def test_read_from_the_law_beside_the_code(tmp_path, monkeypatch) -> None:
+    """In live the law is not in the clone; a file left in the clone is not read."""
+    clone, law = tmp_path / "clone", tmp_path / "law"
+    _write_requirements(clone, "### CORE-REQ-902: Stale\nIt must stop.\n")
+    _write_requirements(law, "### CORE-REQ-901: Mine\nIt must stop.\n")
+    monkeypatch.setattr(settings, "REPO_PATH", clone)
+    monkeypatch.setattr(settings, "MIND", law / ".intent")
+    assert _ids(_check(clone)) == {"CORE-REQ-901"}
+
+
 def test_shipped_file_has_each_requirement_once() -> None:
-    text = specgap._REQUIREMENTS_PATH.read_text(encoding="utf-8")
+    text = (REPO_ROOT / REQUIREMENTS_REL).read_text(encoding="utf-8")
     headings = Counter(re.findall(r"^### (\S+):", text, re.MULTILINE))
     assert headings == Counter(dict.fromkeys(ALL_IDS, 1))
     read = Counter(ur_id for ur_id, _, _ in _check()._extract_ur_paragraphs())
@@ -67,21 +102,22 @@ async def test_shipped_requirements_and_mapping_are_checked() -> None:
     assert isinstance(await _check().run(), list)
 
 
-async def test_missing_requirements_file_is_skipped(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(specgap, "_REQUIREMENTS_PATH", tmp_path / "gone.md")
-    with pytest.raises(CheckSkipped, match="requirements_file_missing"):
-        await _check().run()
+@pytest.mark.parametrize(
+    "mapping", [MAPPING, yaml.safe_load(MAPPINGS[1].read_text(encoding="utf-8"))]
+)
+async def test_project_without_requirements_gets_none(tmp_path, mapping) -> None:
+    """Also with the floor's mapping, which names CORE's numbers."""
+    check = _check(_repo_with_mapping(tmp_path, mapping))
+    with pytest.raises(CheckSkipped, match=r"no requirements found: .* does not exist"):
+        await check.run()
 
 
 @pytest.mark.parametrize("content", ["", "# Moved\n\nSee elsewhere.\n"])
-async def test_file_without_requirements_is_skipped(
-    tmp_path, monkeypatch, content
-) -> None:
-    path = tmp_path / "empty.md"
-    path.write_text(content, encoding="utf-8")
-    monkeypatch.setattr(specgap, "_REQUIREMENTS_PATH", path)
-    with pytest.raises(CheckSkipped, match="requirements_file_has_no_requirements"):
-        await _check().run()
+async def test_file_without_requirements_is_skipped(tmp_path, content) -> None:
+    check = _check(_repo_with_mapping(tmp_path, MAPPING))
+    _write_requirements(tmp_path, content)
+    with pytest.raises(CheckSkipped, match=r"no requirements found: .* holds none"):
+        await check.run()
 
 
 @pytest.mark.parametrize(
@@ -94,6 +130,7 @@ async def test_file_without_requirements_is_skipped(
 )
 async def test_unknown_number_in_mapping_is_skipped(tmp_path, mapping) -> None:
     check = _check(_repo_with_mapping(tmp_path, mapping))
+    _write_requirements(tmp_path, "### CORE-REQ-901: Mine\nIt must stop.\n")
     with pytest.raises(CheckSkipped, match="unknown_requirement: CORE-REQ-999"):
         await check.run()
 
@@ -101,15 +138,14 @@ async def test_unknown_number_in_mapping_is_skipped(tmp_path, mapping) -> None:
 @pytest.mark.parametrize("mapping", [None, {}], ids=["missing", "empty"])
 async def test_no_mapping_is_skipped(tmp_path, mapping) -> None:
     check = _check(_repo_with_mapping(tmp_path, mapping))
+    _write_requirements(tmp_path, "### CORE-REQ-901: Mine\nIt must stop.\n")
     with pytest.raises(CheckSkipped, match="phase_responsibility_"):
         await check.run()
 
 
-async def test_run_with_skipped_specgap_does_not_read_as_clean(
-    tmp_path, monkeypatch
-) -> None:
-    monkeypatch.setattr(specgap, "_REQUIREMENTS_PATH", tmp_path / "gone.md")
-    checker = CoherenceChecker(MagicMock(), AsyncMock(), REPO_ROOT, AsyncMock())
+async def test_run_with_skipped_specgap_does_not_read_as_clean(tmp_path) -> None:
+    _repo_with_mapping(tmp_path, MAPPING)
+    checker = CoherenceChecker(MagicMock(), AsyncMock(), tmp_path, AsyncMock())
     others = [
         "dispatch_parity.DispatchParityCheck",
         "row3_citation.Row3CitationCheck",
@@ -132,7 +168,7 @@ async def test_run_with_skipped_specgap_does_not_read_as_clean(
             p.stop()
 
     assert status["SPECGAP"]["status"] == "skipped"
-    assert status["SPECGAP"]["reason"] == "requirements_file_missing"
+    assert status["SPECGAP"]["reason"].startswith("no requirements found")
     coverage = check_class_coverage(
         [{"domain": "_meta", "type": "check_classes_run", "check_status": status}]
     )

@@ -8,8 +8,9 @@
 #   responsible for operationalizing. Used as the SPECGAP bridge (ADR-073 D7
 #   condition 2) when a requirement does not mention a phase by name, which is
 #   the common case, including issue #459 (CORE-REQ-005, a contradictory order
-#   is refused -> interpret-phase). The requirements ship with CORE in
-#   mind/coherence/data/CORE-REQUIREMENTS.md.
+#   is refused -> interpret-phase). SPECGAP reads the requirements from
+#   .intent/requirements/CORE-REQUIREMENTS.md; a project without that file gets
+#   "no requirements found", never CORE's own.
 #
 # RULE: every phase in {interpret, parse, load, runtime, audit, execution}
 #   declares either operationalizes_urs (non-empty) OR cross_cutting: true.

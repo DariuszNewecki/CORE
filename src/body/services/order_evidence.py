@@ -1,7 +1,7 @@
 # src/body/services/order_evidence.py
 """What an AI may read when it gives advice on an order.
 
-Collected by rule, never chosen for one order: CORE's requirements, the files
+Collected by rule, never chosen for one order: the repository's requirements, the files
 the order names, the code that uses them, the decisions, papers and
 constitution that mention something it names, and the commands in a command
 group it names. At most ``LIMIT`` characters; what did not fit is listed.
@@ -24,7 +24,7 @@ from shared.utils.import_graph import ImportGraph
 
 LIMIT = 60_000  # characters for the whole evidence
 _WHOLE = 14_000  # a longer text is shown in parts
-_REQUIREMENTS = "src/mind/coherence/data/CORE-REQUIREMENTS.md"
+_REQUIREMENTS = ".intent/requirements/CORE-REQUIREMENTS.md"
 _DECISIONS = ".specs/DECISIONS.md"
 _LAW_TEXTS = (".specs/papers/", ".intent/constitution/")
 _NOTES = 3_000  # kept free for the list of what is missing
@@ -52,9 +52,12 @@ def gather_evidence(
 ) -> Evidence:
     """Collect the evidence for *order*."""
     unread: list[str] = []
-    for source in (_REQUIREMENTS, _DECISIONS):
+    for source, missing in (
+        (_REQUIREMENTS, "no requirements found"),
+        (_DECISIONS, "not found"),
+    ):
         if source not in repo.names:
-            unread.append(f"{source}: not found")
+            unread.append(f"{source}: {missing}")
 
     words = {word for word in names.words if len(word) > 6}
     commands = set(re.findall(r"`([a-z]+(?: [a-z-]+)+)`", order))
