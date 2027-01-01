@@ -44,6 +44,7 @@ from api.v1 import (
     lint_routes,
     llm_resource_routes,
     onboard_routes,
+    order_routes,
     project_routes,
     proposals_read_routes,
     proposals_routes,
@@ -150,6 +151,7 @@ def create_app(lifespan=None) -> FastAPI:
                 "description": "Read-only state introspection (public).",
             },
             {"name": "Proposals", "description": "Autonomous-proposal queue (public)."},
+            {"name": "Orders", "description": "The story of each order (public)."},
             {"name": "Fix", "description": "Atomic-action dispatch (public)."},
             {"name": "Actions", "description": "Atomic-action registry (public)."},
             {"name": "Knowledge", "description": "Knowledge-graph query (public)."},
@@ -177,6 +179,7 @@ def create_app(lifespan=None) -> FastAPI:
     v1.include_router(development_routes.router, tags=["Development"])
     v1.include_router(proposals_routes.router, tags=["Proposals"])
     v1.include_router(proposals_read_routes.router, tags=["Proposals"])
+    v1.include_router(order_routes.router, tags=["Orders"])
     v1.include_router(findings_routes.router, tags=["Findings"])
     v1.include_router(lane_routes.router, tags=["Lane"])
     v1.include_router(secrets_routes.router, tags=["Secrets"])

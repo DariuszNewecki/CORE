@@ -10,6 +10,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Added
 
+- **The story of an order, through the API (#1580).** `GET /v1/orders` lists the newest orders. `GET /v1/orders/{run_id}` tells
+  one from request to release: the order, the advice and your answer, the plan, the independent test, the result and its cost,
+  the proposal, the commit, and whether the running release contains it. What is not there yet, what never happened and what
+  CORE does not record read differently. Nothing is guessed. Both routes only read.
 - **An order is proven by a test its author did not write (#1774).** Another AI call writes the test first, from the order
   alone, and CORE runs it on today's code before the change is paid for. The AI that writes the change knows that the test
   exists and never sees it. The proposal shows who wrote the test and the code, and in plain sentences what the test checks.

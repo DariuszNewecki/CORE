@@ -224,7 +224,7 @@ class ConsequenceLogService:
 
     # ID: 01083b24-5d71-460e-a5f7-a09d9930ff69
     async def get_chain_for_proposal(
-        self, proposal_id: str, session: AsyncSession
+        self, proposal_id: str, session: AsyncSession, *, with_findings: bool = True
     ) -> dict | None:
         """
         Return the full governance chain for a proposal using a caller-supplied session.
@@ -233,6 +233,9 @@ class ConsequenceLogService:
         separately fetches linked core.blackboard_entries where
         payload->>'proposal_id' = proposal_id. Returns None when no proposal row
         exists. consequence is None when the proposal has not yet been executed.
+
+        The findings half has no index and reads the whole entries table (0.45 s on
+        live, 2027-01-01). *with_findings* False leaves it out, and the key with it.
         """
         proposal_row = (
             await session.execute(
@@ -256,22 +259,8 @@ class ConsequenceLogService:
         if proposal_row is None:
             return None
 
-        findings_rows = (
-            await session.execute(
-                text(
-                    "SELECT id::text AS entry_id, subject, payload, "
-                    "status, created_at "
-                    "FROM core.blackboard_entries "
-                    "WHERE entry_type = 'finding' "
-                    "AND payload->>'proposal_id' = :proposal_id "
-                    "ORDER BY created_at"
-                ),
-                {"proposal_id": proposal_id},
-            )
-        ).fetchall()
-
         has_consequence = proposal_row.consequence_recorded_at is not None
-        return {
+        chain: dict = {
             "proposal": {
                 "proposal_id": proposal_row.proposal_id,
                 "goal": proposal_row.goal,
@@ -289,21 +278,6 @@ class ConsequenceLogService:
                 "created_at": proposal_row.created_at.isoformat(),
                 "failure_reason": proposal_row.failure_reason,
             },
-            "findings": [
-                {
-                    "entry_id": r.entry_id,
-                    "subject": r.subject,
-                    "status": r.status,
-                    "check_id": (r.payload or {}).get("check_id"),
-                    "rule_id": (r.payload or {}).get("rule_id"),
-                    "file_path": (r.payload or {}).get("file_path"),
-                    "severity": (r.payload or {}).get("severity"),
-                    "evidence": (r.payload or {}).get("context"),
-                    "evidence_class": (r.payload or {}).get("evidence_class"),
-                    "created_at": r.created_at.isoformat() if r.created_at else None,
-                }
-                for r in findings_rows
-            ],
             "consequence": {
                 "pre_execution_sha": proposal_row.pre_execution_sha,
                 "post_execution_sha": proposal_row.post_execution_sha,
@@ -315,6 +289,38 @@ class ConsequenceLogService:
             if has_consequence
             else None,
         }
+        if not with_findings:
+            return chain
+
+        findings_rows = (
+            await session.execute(
+                text(
+                    "SELECT id::text AS entry_id, subject, payload, "
+                    "status, created_at "
+                    "FROM core.blackboard_entries "
+                    "WHERE entry_type = 'finding' "
+                    "AND payload->>'proposal_id' = :proposal_id "
+                    "ORDER BY created_at"
+                ),
+                {"proposal_id": proposal_id},
+            )
+        ).fetchall()
+        chain["findings"] = [
+            {
+                "entry_id": r.entry_id,
+                "subject": r.subject,
+                "status": r.status,
+                "check_id": (r.payload or {}).get("check_id"),
+                "rule_id": (r.payload or {}).get("rule_id"),
+                "file_path": (r.payload or {}).get("file_path"),
+                "severity": (r.payload or {}).get("severity"),
+                "evidence": (r.payload or {}).get("context"),
+                "evidence_class": (r.payload or {}).get("evidence_class"),
+                "created_at": r.created_at.isoformat() if r.created_at else None,
+            }
+            for r in findings_rows
+        ]
+        return chain
 
     # ID: ef53e3b4-6668-49a5-a712-491a6fef4514
     async def get_finding_proposal_link(
