@@ -430,3 +430,49 @@ def test_list_all():
     # The internal dict itself is untouched by mutating the returned list
     assert set(registry._actions.keys()) == {"a", "b"}
     assert registry.list_all() == [action_a, action_b]
+
+
+# ID: 71e133cb-e0b8-433d-b07e-780d8e7c77fe
+def test_ActionRegistry_apply_risk_config():
+    registry = ActionRegistry()
+    action_a = MagicMock()
+    action_a.impact_level = None
+    action_a.artifact_type = ()
+    action_b = MagicMock()
+    action_b.impact_level = None
+    action_b.artifact_type = ()
+    registry._actions = {"ACT_A": action_a, "ACT_B": action_b}
+
+    with (
+        patch(
+            "shared.infrastructure.intent.action_risk._extract_impact_level",
+            side_effect=lambda action_id, raw: (
+                raw if isinstance(raw, str) else raw["impact_level"]
+            ),
+        ),
+        patch(
+            "shared.infrastructure.intent.action_risk._extract_artifact_types",
+            side_effect=lambda raw: (
+                () if isinstance(raw, str) else tuple(raw.get("artifact_types", []))
+            ),
+        ),
+    ):
+        # Failure case: missing action_id from mapping raises ConstitutionalError
+        with pytest.raises(ConstitutionalError) as exc_info:
+            registry.apply_risk_config({"ACT_A": "high"})
+        message = str(exc_info.value)
+        assert "ACT_B" in message
+        assert "missing impact_level" in message
+
+        # Normal case: both flat-string and dict formats are applied
+        registry.apply_risk_config(
+            {
+                "ACT_A": "high",
+                "ACT_B": {"impact_level": "medium", "artifact_types": ["code"]},
+            }
+        )
+
+    assert action_a.impact_level == "high"
+    assert action_a.artifact_type == ()
+    assert action_b.impact_level == "medium"
+    assert action_b.artifact_type == ("code",)
