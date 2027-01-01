@@ -138,3 +138,36 @@ def test_CanaryExecutor():
     empty_result = empty.enforce({"anything": 123})
     assert empty_result.passed is True
     assert empty_result.violations == []
+
+
+# ID: a9603a32-f815-41ba-a459-167bff27edc6
+def test_CanaryExecutor_derive_metrics_from_audit():
+    executor = CanaryExecutor({"enabled": True})
+
+    # Empty list -> all zeros
+    empty = executor.derive_metrics_from_audit([])
+    assert empty == {
+        "audit.errors": 0.0,
+        "audit.warnings": 0.0,
+        "audit.findings": 0.0,
+    }
+    for value in empty.values():
+        assert isinstance(value, float)
+
+    # Mixed severities: only BLOCK counts as errors, only HIGH counts as warnings
+    findings = [
+        AuditFinding(check_id="c1", severity=AuditSeverity.BLOCK, message="m1"),
+        AuditFinding(check_id="c2", severity=AuditSeverity.BLOCK, message="m2"),
+        AuditFinding(check_id="c3", severity=AuditSeverity.HIGH, message="m3"),
+        AuditFinding(check_id="c4", severity=AuditSeverity.LOW, message="m4"),
+        AuditFinding(check_id="c5", severity=AuditSeverity.HIGH, message="m5"),
+        AuditFinding(check_id="c6", severity=AuditSeverity.MEDIUM, message="m6"),
+    ]
+    result = executor.derive_metrics_from_audit(findings)
+    assert result == {
+        "audit.errors": 2.0,
+        "audit.warnings": 2.0,
+        "audit.findings": 6.0,
+    }
+    for value in result.values():
+        assert isinstance(value, float)
