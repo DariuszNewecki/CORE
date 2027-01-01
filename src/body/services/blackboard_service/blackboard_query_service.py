@@ -818,7 +818,9 @@ class BlackboardQueryService:
         return sorted(payloads, key=lambda payload: int(payload.get("index") or 0))
 
     # ID: 1f795cbe-a9c4-4d2d-a8d1-6f7c5d5af3a3
-    async def fetch_entries_by_run_id(self, run_id: str) -> list[dict[str, Any]]:
+    async def fetch_entries_by_run_id(
+        self, run_id: str, *, by_subject_only: bool = False
+    ) -> list[dict[str, Any]]:
         """
         Return every blackboard entry correlated to one goal-driven run, as
         full rows, in posting order (``created_at`` ascending, tie-broken by
@@ -836,27 +838,39 @@ class BlackboardQueryService:
         the query reads the whole table (362 ms on 2.25M rows, 2026-09-14);
         accepted knowingly for a query that runs once per reconstruction.
 
+        *by_subject_only* leaves the payload half out, for a reader that runs
+        often and wants only what the run posted under its own name: the prefix
+        index serves it.
+
         It returns the whole row: reconstructing a run wants the record, not a
         projection.
         """
         from body.services.service_registry import ServiceRegistry
 
+        where = "subject LIKE :subject_prefix"
+        params = {"subject_prefix": f"goal_run.{run_id}.%"}
+        if by_subject_only:
+            # An unescaped underscore is a wildcard and ends the index prefix.
+            params = {"subject_prefix": rf"goal\_run.{run_id}.%"}
+        else:
+            where += " OR payload->>'run_id' = :run_id"
+            params["run_id"] = run_id
+
         async with ServiceRegistry.session() as session:
             result = await session.execute(
                 text(
-                    """
+                    f"""
                     SELECT id, worker_uuid, entry_type, phase, status, subject,
                            payload, first_payload, resolution_mechanism,
                            claimed_by, claimed_at, resolved_at,
                            created_at, updated_at, last_seen_at,
                            occurrence_count, orphan_release_count
                     FROM core.blackboard_entries
-                    WHERE subject LIKE :subject_prefix
-                       OR payload->>'run_id' = :run_id
+                    WHERE {where}
                     ORDER BY created_at ASC, id ASC
                     """
                 ),
-                {"subject_prefix": f"goal_run.{run_id}.%", "run_id": run_id},
+                params,
             )
             rows = result.fetchall()
 

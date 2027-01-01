@@ -12,7 +12,7 @@ CONSTITUTIONAL:
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -474,3 +474,177 @@ class IntegrateResponse(BaseModel):
     message: str | None = None
     error: str | None = None
     exit_code: int
+
+
+# ── Orders ────────────────────────────────────────────────────────────────────
+
+
+# ID: 01f9694d-c67c-4c3a-8f97-3d1423eca8c2
+class OrderCost(BaseModel):
+    """What the order's AI calls cost. With `unpriced` above 0 the sum is incomplete."""
+
+    usd: float | None = None
+    calls: int | None = None
+    unpriced: int | None = None
+
+
+# ID: a6e05410-469d-48fa-ba89-a9dc2938181a
+class OrderSummary(BaseModel):
+    """One order in the list. `notes` says why a field is empty."""
+
+    run_id: str
+    order: str | None = None
+    started_at: str | None = None
+    state: str
+    ai_cost: OrderCost | None = None
+    proposal_id: str | None = None
+    notes: dict[str, str] = {}
+
+
+# ID: cafe0c80-a27a-4d39-a6c9-d6c4bcbcd448
+class OrderListResponse(BaseModel):
+    """GET /v1/orders response, newest first."""
+
+    count: int
+    orders: list[OrderSummary]
+
+
+# ID: 381d9dff-0c6e-4305-9937-da873bce8359
+class StoryPart[T](BaseModel):
+    """One part of an order's story.
+
+    `reason` says why `value` is null. `notes` has, by field, why a field of
+    `value` is empty or how to read it.
+    """
+
+    status: Literal["recorded", "not yet", "did not happen", "not recorded"]
+    reason: str | None = None
+    value: T | None = None
+    notes: dict[str, str] = {}
+
+
+# ID: b40a9d52-1091-42e5-84c5-a9805cac8f45
+class OrderAsked(BaseModel):
+    """The order, word for word, and when it started."""
+
+    order: str | None = None
+    started_at: str | None = None
+
+
+# ID: 0be6fde6-bf90-4905-84b8-9868d5bec263
+class OrderAdviceGiven(BaseModel):
+    """The advice before the order was planned. CORE looked up the facts; the
+    answer is an AI's opinion.
+    """
+
+    facts: list[str] = []
+    outcome: str | None = None
+    answer: str | None = None
+    model: str | None = None
+    cost_usd: float | None = None
+
+
+# ID: 85c4a238-10da-4a99-88c5-3753fde9920e
+class OrderGovernorAnswer(BaseModel):
+    """`answer` is `go`, `no` or `no answer`."""
+
+    answer: str | None = None
+    answered_at: str | None = None
+    detail: str | None = None
+
+
+# ID: a3f1de3c-7546-4733-b6e0-add5d50a1590
+class OrderDecision(BaseModel):
+    """One decision of the planner, as recorded."""
+
+    index: int | None = None
+    recorded_at: str | None = None
+    record: dict[str, Any] = {}
+
+
+# ID: 9fbd1d21-089a-4cf5-887c-b674674df819
+class OrderPlan(BaseModel):
+    """The planner's decisions, in order."""
+
+    decisions: list[OrderDecision] = []
+
+
+# ID: a2cfab08-a3fb-4390-b27f-c6fd2c8525a5
+class OrderIndependentTest(BaseModel):
+    """The test another AI wrote before the code. `not_met` has the sentences of
+    the test that the change did not meet.
+    """
+
+    path: str | None = None
+    written_by: str | None = None
+    tries: int
+    not_met: list[str] = []
+
+
+# ID: a27b1faa-287e-4b25-b150-b463fda4b1f7
+class OrderResultResponse(BaseModel):
+    """How CORE's own work on the order ended."""
+
+    ok: bool | None = None
+    reason: str | None = None
+    detail: str | None = None
+    files: list[str] = []
+    checks: dict[str, bool] = {}
+    drafts: str | None = None
+    code_written_by: list[str] = []
+
+
+# ID: 8b46b1f3-ee58-4636-9692-53d849b7be04
+class OrderProposal(BaseModel):
+    """The proposal that carries the change."""
+
+    proposal_id: str
+    status: str
+    approved_by: str | None = None
+    approved_at: str | None = None
+    failure_reason: str | None = None
+
+
+# ID: a32f9924-5572-4c09-a59a-991e76a07539
+class OrderCommit(BaseModel):
+    """CORE's commit of the approved change."""
+
+    sha: str
+    files_changed: list[str] = []
+    recorded_at: str | None = None
+
+
+# ID: 9548d444-fb11-4392-9eb1-529061bc08df
+class OrderInRelease(BaseModel):
+    """Whether the commit is in the running release. `no` means only that."""
+
+    answer: Literal["yes", "no", "unknown"]
+    release_commit: str | None = None
+    reason: str
+
+
+# ID: a376a76f-63f2-4477-8a37-500e0709cfe8
+class NotRecorded(BaseModel):
+    """Something CORE does not record, or not for this order."""
+
+    what: str
+    why: str
+
+
+# ID: 0f7b38cb-ff18-4d5d-bb5d-93d19b05502b
+class OrderStoryResponse(BaseModel):
+    """GET /v1/orders/{run_id} response: one order from request to release."""
+
+    run_id: str
+    state: str
+    asked: StoryPart[OrderAsked]
+    advice: StoryPart[OrderAdviceGiven]
+    governor_answer: StoryPart[OrderGovernorAnswer]
+    plan: StoryPart[OrderPlan]
+    independent_test: StoryPart[OrderIndependentTest]
+    result: StoryPart[OrderResultResponse]
+    ai_cost: StoryPart[OrderCost]
+    proposal: StoryPart[OrderProposal]
+    commit: StoryPart[OrderCommit]
+    in_running_release: StoryPart[OrderInRelease]
+    not_recorded: list[NotRecorded]

@@ -65,6 +65,20 @@ async def test_binds_both_identity_legs_and_orders_by_created_at_then_id() -> No
     assert params == {"subject_prefix": f"goal_run.{RID}.%", "run_id": RID}
 
 
+async def test_by_subject_only_leaves_the_payload_half_out() -> None:
+    session, patcher = _patched_session([])
+    with patcher:
+        await BlackboardQueryService().fetch_entries_by_run_id(
+            RID, by_subject_only=True
+        )
+    (stmt, params), _ = session.execute.call_args
+    sql = " ".join(str(stmt).split())
+    assert "WHERE subject LIKE :subject_prefix ORDER BY" in sql
+    assert "run_id'" not in sql
+    # Escaped: an underscore is a wildcard and would end the index prefix.
+    assert params == {"subject_prefix": rf"goal\_run.{RID}.%"}
+
+
 async def test_maps_full_rows_with_string_ids_and_iso_timestamps() -> None:
     entry_id = uuid.UUID("11111111-2222-4333-8444-555555555555")
     worker_id = uuid.UUID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee")

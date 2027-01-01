@@ -450,6 +450,96 @@
         }
       }
     },
+    "/v1/orders": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "List orders",
+        "description": "The newest orders first. An order is a goal that CORE works out into a proposal; other goal runs are left out. `state` is one word for the whole order. `no outcome recorded` means that it still runs or that it stopped: CORE cannot tell which. `notes` says why a field is empty.",
+        "operationId": "list_orders_v1_orders_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/orders/{run_id}": {
+      "get": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "The story of one order",
+        "description": "One order from request to release: what was asked, the advice and the governor's answer, the plan, the independent test, the result and its cost, the proposal, the commit, and whether the running release contains it. Each part says whether it is `recorded`, `not yet` there, `did not happen`, or is `not recorded`. `not_recorded` lists what CORE does not record. The patch is behind the proposal. 404 for an unknown run and for one that is not an order.",
+        "operationId": "get_order_v1_orders__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderStoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/findings/{entry_id}/chain": {
       "get": {
         "tags": [
@@ -5130,6 +5220,25 @@
         "title": "LintToolResult",
         "description": "One tool's outcome inside a POST /v1/lint response."
       },
+      "NotRecorded": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "why": {
+            "type": "string",
+            "title": "Why"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "why"
+        ],
+        "title": "NotRecorded",
+        "description": "Something CORE does not record, or not for this order."
+      },
       "OnboardRequest": {
         "properties": {
           "path": {
@@ -5153,6 +5262,622 @@
         ],
         "title": "OnboardRequest",
         "description": "Represents a request to onboard a new file into the repository.\n\nBoth the file path and the execution mode are declared explicitly so the\ncaller can decide whether to persist changes or stage them for review.\n\nArgs:\n    path: Filesystem path to the file being onboarded.\n    write: When True, applies changes directly to the filesystem.\n           When False, performs a dry-run reporting what would change.\n    stage: When True, prepares the changes as a staged commit for review."
+      },
+      "OrderAdviceGiven": {
+        "properties": {
+          "facts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Facts",
+            "default": []
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Usd"
+          }
+        },
+        "type": "object",
+        "title": "OrderAdviceGiven",
+        "description": "The advice before the order was planned. CORE looked up the facts; the\nanswer is an AI's opinion."
+      },
+      "OrderAsked": {
+        "properties": {
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          }
+        },
+        "type": "object",
+        "title": "OrderAsked",
+        "description": "The order, word for word, and when it started."
+      },
+      "OrderCommit": {
+        "properties": {
+          "sha": {
+            "type": "string",
+            "title": "Sha"
+          },
+          "files_changed": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files Changed",
+            "default": []
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "sha"
+        ],
+        "title": "OrderCommit",
+        "description": "CORE's commit of the approved change."
+      },
+      "OrderCost": {
+        "properties": {
+          "usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usd"
+          },
+          "calls": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calls"
+          },
+          "unpriced": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unpriced"
+          }
+        },
+        "type": "object",
+        "title": "OrderCost",
+        "description": "What the order's AI calls cost. With `unpriced` above 0 the sum is incomplete."
+      },
+      "OrderDecision": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Index"
+          },
+          "recorded_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recorded At"
+          },
+          "record": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Record",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "title": "OrderDecision",
+        "description": "One decision of the planner, as recorded."
+      },
+      "OrderGovernorAnswer": {
+        "properties": {
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "OrderGovernorAnswer",
+        "description": "`answer` is `go`, `no` or `no answer`."
+      },
+      "OrderInRelease": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "yes",
+              "no",
+              "unknown"
+            ],
+            "title": "Answer"
+          },
+          "release_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release Commit"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "reason"
+        ],
+        "title": "OrderInRelease",
+        "description": "Whether the commit is in the running release. `no` means only that."
+      },
+      "OrderIndependentTest": {
+        "properties": {
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "written_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written By"
+          },
+          "tries": {
+            "type": "integer",
+            "title": "Tries"
+          },
+          "not_met": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Not Met",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "tries"
+        ],
+        "title": "OrderIndependentTest",
+        "description": "The test another AI wrote before the code. `not_met` has the sentences of\nthe test that the change did not meet."
+      },
+      "OrderListResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/OrderSummary"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "orders"
+        ],
+        "title": "OrderListResponse",
+        "description": "GET /v1/orders response, newest first."
+      },
+      "OrderPlan": {
+        "properties": {
+          "decisions": {
+            "items": {
+              "$ref": "#/components/schemas/OrderDecision"
+            },
+            "type": "array",
+            "title": "Decisions",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "OrderPlan",
+        "description": "The planner's decisions, in order."
+      },
+      "OrderProposal": {
+        "properties": {
+          "proposal_id": {
+            "type": "string",
+            "title": "Proposal Id"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved At"
+          },
+          "failure_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "proposal_id",
+          "status"
+        ],
+        "title": "OrderProposal",
+        "description": "The proposal that carries the change."
+      },
+      "OrderResultResponse": {
+        "properties": {
+          "ok": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ok"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          },
+          "checks": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "type": "object",
+            "title": "Checks",
+            "default": {}
+          },
+          "drafts": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drafts"
+          },
+          "code_written_by": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Code Written By",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "OrderResultResponse",
+        "description": "How CORE's own work on the order ended."
+      },
+      "OrderStoryResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "asked": {
+            "$ref": "#/components/schemas/StoryPart_OrderAsked_"
+          },
+          "advice": {
+            "$ref": "#/components/schemas/StoryPart_OrderAdviceGiven_"
+          },
+          "governor_answer": {
+            "$ref": "#/components/schemas/StoryPart_OrderGovernorAnswer_"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/StoryPart_OrderPlan_"
+          },
+          "independent_test": {
+            "$ref": "#/components/schemas/StoryPart_OrderIndependentTest_"
+          },
+          "result": {
+            "$ref": "#/components/schemas/StoryPart_OrderResultResponse_"
+          },
+          "ai_cost": {
+            "$ref": "#/components/schemas/StoryPart_OrderCost_"
+          },
+          "proposal": {
+            "$ref": "#/components/schemas/StoryPart_OrderProposal_"
+          },
+          "commit": {
+            "$ref": "#/components/schemas/StoryPart_OrderCommit_"
+          },
+          "in_running_release": {
+            "$ref": "#/components/schemas/StoryPart_OrderInRelease_"
+          },
+          "not_recorded": {
+            "items": {
+              "$ref": "#/components/schemas/NotRecorded"
+            },
+            "type": "array",
+            "title": "Not Recorded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "state",
+          "asked",
+          "advice",
+          "governor_answer",
+          "plan",
+          "independent_test",
+          "result",
+          "ai_cost",
+          "proposal",
+          "commit",
+          "in_running_release",
+          "not_recorded"
+        ],
+        "title": "OrderStoryResponse",
+        "description": "GET /v1/orders/{run_id} response: one order from request to release."
+      },
+      "OrderSummary": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "ai_cost": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposal_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Id"
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "state"
+        ],
+        "title": "OrderSummary",
+        "description": "One order in the list. `notes` says why a field is empty."
       },
       "PromoteRequest": {
         "properties": {
@@ -5845,6 +6570,486 @@
         "title": "SecretSetRequest",
         "description": "Internal contract for storing a secret via the secret-management API.\n\nEncapsulates the full set of parameters required to create or update a\nsecret, with optional metadata and an override flag for existing entries.\n\nArgs:\n    key: The unique identifier of the secret to store.\n    value: The secret's content to be persisted securely.\n    description: Human-readable metadata describing the secret's purpose.\n    force: When True, overwrites an existing secret with the same key\n        instead of raising a conflict."
       },
+      "StoryPart_OrderAdviceGiven_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAdviceGiven"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderAdviceGiven]"
+      },
+      "StoryPart_OrderAsked_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderAsked"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderAsked]"
+      },
+      "StoryPart_OrderCommit_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderCommit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderCommit]"
+      },
+      "StoryPart_OrderCost_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderCost"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderCost]"
+      },
+      "StoryPart_OrderGovernorAnswer_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderGovernorAnswer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderGovernorAnswer]"
+      },
+      "StoryPart_OrderInRelease_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderInRelease"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderInRelease]"
+      },
+      "StoryPart_OrderIndependentTest_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderIndependentTest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderIndependentTest]"
+      },
+      "StoryPart_OrderPlan_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderPlan]"
+      },
+      "StoryPart_OrderProposal_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderProposal"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderProposal]"
+      },
+      "StoryPart_OrderResultResponse_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "recorded",
+              "not yet",
+              "did not happen",
+              "not recorded"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OrderResultResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object",
+            "title": "Notes",
+            "default": {}
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "StoryPart[OrderResultResponse]"
+      },
       "SubmitChangeRequest": {
         "properties": {
           "patch": {
@@ -6133,6 +7338,10 @@
     {
       "name": "Proposals",
       "description": "Autonomous-proposal queue (public)."
+    },
+    {
+      "name": "Orders",
+      "description": "The story of each order (public)."
     },
     {
       "name": "Fix",

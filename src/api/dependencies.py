@@ -42,6 +42,7 @@ from body.introspection.generate_capability_docs import (
 )
 from body.services.blackboard_service.blackboard_service import BlackboardService
 from body.services.consequence_log_service import ConsequenceLogService
+from body.services.order_story_service import OrderStoryService
 from shared.infrastructure.database.session_manager import get_db_session, get_session
 from shared.infrastructure.principal_binding import (
     GOVERNOR,
@@ -189,6 +190,15 @@ def get_consequence_log_service() -> ConsequenceLogService:
 ConsequenceLogDep = Annotated[
     ConsequenceLogService, Depends(get_consequence_log_service)
 ]
+
+
+# ID: 0490f6aa-9dd5-4091-afa9-ce4181dff84a
+def get_order_story_service() -> OrderStoryService:
+    """FastAPI dependency that reads CORE's orders and their stories."""
+    return OrderStoryService()
+
+
+OrderStoryDep = Annotated[OrderStoryService, Depends(get_order_story_service)]
 
 
 # ID: c33dd851-11fe-4f54-932e-d28096fe4563
