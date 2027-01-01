@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from body.atomic.validation_details import could_not_run, nothing_executed
 from body.sandbox.repo_tests import run_in_sandbox
 from body.services.file_service import FileService
 from shared.infrastructure.intent.operational_config import load_operational_config
@@ -46,6 +47,8 @@ class SandboxResult:
     passed_tests: list[str] | None = None
     failed_tests: list[str] | None = None
     total_tests: int = 0
+    # The run itself did not happen (no sandbox, timeout): no verdict on the test.
+    could_not_run: bool = False
 
     def __post_init__(self):
         # Ensure lists are never None
@@ -109,14 +112,17 @@ class PytestSandboxRunner:
                 markers=_SHARED_STATE_FILTER if test_path else None,
             )
         except Exception as e:
-            return SandboxResult(passed=False, error=str(e))
+            return SandboxResult(passed=False, error=str(e), could_not_run=True)
 
         if result.status == "timeout":
             return SandboxResult(
-                passed=False, error=f"Execution timeout ({timeout_seconds}s)."
+                passed=False,
+                error=f"Execution timeout ({timeout_seconds}s).",
+                could_not_run=True,
             )
         passed_tests = [_test_name(n) for n in result.passed_ids]
         failed_tests = [_test_name(n) for n in result.failed_ids]
+        ended = {"status": result.status, "exit_code": result.exit_code}
         output = "\n".join(s for s in (result.stdout, result.stderr) if s)
         return SandboxResult(
             passed=result.ok,
@@ -124,6 +130,12 @@ class PytestSandboxRunner:
             passed_tests=passed_tests,
             failed_tests=failed_tests,
             total_tests=len(passed_tests) + len(failed_tests),
+            could_not_run=result.status == "error"
+            or (
+                result.status == "not_run"
+                and could_not_run(ended)
+                and not nothing_executed(ended)
+            ),
         )
 
 

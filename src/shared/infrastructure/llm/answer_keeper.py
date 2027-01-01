@@ -21,10 +21,12 @@ _AT_LIMIT = frozenset({"length", "max_tokens"})
 @dataclass(frozen=True)
 # ID: d0fadfef-469c-4dc2-9d38-cc425dd38d8c
 class KeptAnswer:
-    """One answer. ``stop_reason`` is the provider's own word, if it gave one."""
+    """One answer. ``stop_reason`` is the provider's own word, if it gave one;
+    ``model`` is the model that answered, which a fallback can change."""
 
     text: str
     stop_reason: str | None = None
+    model: str | None = None
 
     # ID: e7ab8bab-6f2d-44b6-894f-8dddaeca5306
     def why_stopped(self) -> str:
@@ -52,8 +54,8 @@ def keep_answers() -> Iterator[list[KeptAnswer]]:
 
 
 # ID: 8b4c9557-84a4-43d6-bfb0-072127ebabb1
-def record_answer(text: str, stop_reason: str | None) -> None:
+def record_answer(text: str, stop_reason: str | None, model: str | None = None) -> None:
     """Add one answer to the current block, if there is one."""
     answers = _current.get()
     if answers is not None:
-        answers.append(KeptAnswer(text, stop_reason))
+        answers.append(KeptAnswer(text, stop_reason, model))

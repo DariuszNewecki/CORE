@@ -10,6 +10,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Added
 
+- **An order is proven by a test its author did not write (#1774).** Another AI call writes the test first, from the order
+  alone, and CORE runs it on today's code before the change is paid for. The AI that writes the change knows that the test
+  exists and never sees it. The proposal shows who wrote the test and the code, and in plain sentences what the test checks.
+  If the order does not say enough for a test, it ends with a question for you. The strongest configured model writes the
+  test; it needs a window of about 25,000 tokens or more.
 - **Advice before an order is planned (#1751).** `core-admin dev refactor "..." --write` first shows facts CORE looked up (who
   uses the files the order names) and, apart from them, the opinion of an AI on the order. You type go or no; only go starts
   the order. This needs a terminal: without one the command stops before anything is spent.

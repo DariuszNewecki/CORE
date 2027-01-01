@@ -54,7 +54,7 @@ async def test_the_stop_reason_reaches_the_kept_answer(
         keep_answers() as answers,
     ):
         await client.make_request_with_system_async("q", "s", max_tokens=9)
-    assert answers == [KeptAnswer("a", reason)]
+    assert answers == [KeptAnswer("a", reason, "m")]
 
 
 def test_outside_a_block_nothing_is_kept() -> None:

@@ -205,9 +205,12 @@ a manual install, with `--bare` (after `./start.sh`), or to change models.
 | A light local model | Search (it uses the embedding model) and single AI calls. | An order (`core-admin dev refactor`) runs only if its prompts fit the model's window. |
 | A strong model | Orders too. | An order costs money with a hosted model; CORE records what each one cost. |
 
+Before CORE writes an order's code, another AI call writes a test for it from the order alone.
+The AI that writes the code never sees that test, and the proposal tells you what it checks.
+
 An order's prompts hold all rules that apply to the change. CORE never shortens them: planning
-and writing code each need a window of about 17,000 tokens or more, with the answer, and more
-for a large file. `setup` and `check` say whether orders fit your model, and an order checks it
+and writing code each need a window of about 17,000 tokens or more, with the answer, and writing
+the test about 25,000. A large file needs more. `setup` and `check` say whether orders fit your model, and an order checks it
 again before its first AI call. If CORE can't find out the window, it says "unknown" and does not
 refuse. Ollama is asked for the window a prompt needs, which takes more memory than its default.
 
@@ -215,8 +218,8 @@ refuse. Ollama is asked for the window a prompt needs, which takes more memory t
 
 - `deepseek-chat` planned an order and wrote its code and test, which were approved and merged.
   It also writes the tests that CORE generates.
-- `claude-sonnet-5-5` gave the advice that is shown before an order is planned. It has not planned
-  or written one.
+- `claude-sonnet-5-5` gave the advice that is shown before an order is planned, and wrote the tests
+  in the trial for orders. It has not planned an order or written its code.
 - `qwen2.5-coder:7b`, the default, has not been tested for orders. Ollama lists it with a window
   of 32K tokens, so the prompts of a small order should fit.
 

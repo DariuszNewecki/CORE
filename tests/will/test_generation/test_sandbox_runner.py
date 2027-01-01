@@ -136,3 +136,26 @@ async def test_end_to_end_generated_test_sees_the_workspace(
     assert result.passed, result.error
     assert result.passed_tests == ["test_future"]
     assert (repo / "src" / "pkg" / "mod.py").read_text() == "X = 1\n"  # tree untouched
+
+
+@pytest.mark.parametrize(
+    ("status", "exit_code", "happened"),
+    [
+        ("failed", 1, True),
+        ("not_run", 2, True),  # a test file that cannot be imported
+        ("not_run", 5, True),  # nothing was selected
+        ("not_run", None, False),  # no sandbox
+        ("error", 3, False),
+        ("timeout", None, False),
+    ],
+)
+async def test_a_run_that_did_not_happen_is_told_apart_from_a_bad_test(
+    monkeypatch: pytest.MonkeyPatch,
+    scratch: Path,
+    status: str,
+    exit_code: int | None,
+    happened: bool,
+) -> None:
+    _job(monkeypatch, status=status, exit_code=exit_code)
+    result = await _runner(scratch).run("x = 1", "s", test_path="tests/test_x.py")
+    assert result.could_not_run is not happened

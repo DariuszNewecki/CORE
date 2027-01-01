@@ -218,6 +218,7 @@ def _result_data(result: SandboxResult) -> dict[str, Any]:
         "isolation": result.isolation,
         "counts": dict(result.counts),
         "excluded": list(result.excluded),
+        "failed_ids": list(result.failed_ids),
         "snapshot_sha256": result.snapshot_sha256,
         "timestamp": datetime.now(UTC).isoformat(),
     }

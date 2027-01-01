@@ -16,9 +16,12 @@ _REPO = Path(__file__).resolve().parents[3]
 
 
 async def _fit(goal: str = "", **windows: int | None) -> OrderFit:
-    """Planner and RemoteCoder with the given windows."""
+    """Planner and RemoteCoder with the given windows; ``Tester`` is the
+    strongest planner, when it is another model."""
 
-    async def client(role: str) -> MagicMock:
+    async def client(role: str, high_reasoning: bool = False) -> MagicMock:
+        if high_reasoning and "Tester" in windows:
+            role = "Tester"
         return MagicMock(model_window=AsyncMock(return_value=(role, windows[role])))
 
     return await order_fit(MagicMock(aget_client_for_role=client), _REPO, goal)
@@ -41,6 +44,13 @@ async def test_an_order_is_compared_with_the_windows(
     assert fit.fits is fits
     assert said in fit.detail
     assert ("--chat-model" in fit.detail) is (fits is False)
+
+
+async def test_the_author_of_the_test_is_counted_with_its_own_model() -> None:
+    fit = await _fit(Planner=10**6, RemoteCoder=10**6, Tester=16000)
+    assert fit.fits is False
+    assert "writing the test needs at least about" in fit.detail
+    assert "Tester has 16000" in fit.detail
 
 
 async def test_the_author_needs_room_for_the_file_the_order_names() -> None:

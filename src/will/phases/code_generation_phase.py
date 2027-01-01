@@ -329,6 +329,7 @@ class CodeGenerationPhase:
                             "raised": True,
                         },
                     )
+            metadata["models"] = sorted({a.model for a in answers if a.model})
             if metadata.get("generation_failed"):
                 metadata["failed_draft"] = code
                 metadata["answers"] = answers

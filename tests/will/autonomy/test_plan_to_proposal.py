@@ -14,6 +14,7 @@ import pytest
 from shared.models.execution_models import ExecutionTask, TaskParams
 from will.autonomy.plan_to_proposal import (
     PlanConversionRefused,
+    changed_sources,
     check_order_plan,
     order_planning_note,
     order_target_files,
@@ -57,6 +58,21 @@ def test_a_source_change_with_its_test_is_accepted(repo: Path) -> None:
         workflow_type="code_modification",
         repo_root=repo,
     )
+
+
+def test_a_source_change_needs_no_step_for_a_test(repo: Path) -> None:
+    plan = [_task("file.edit", "src/foo.py")]
+    check_order_plan(plan, workflow_type="code_modification", repo_root=repo)
+    assert changed_sources([_TEST, *plan]) == ["src/foo.py"]
+    assert changed_sources([_TEST]) == []
+
+
+def test_the_independent_test_counts_as_a_file(repo: Path) -> None:
+    files = [f"src/file_{i}.py" for i in range(_SCOPE_FILES_MAX_ITEMS)]
+    plan = [_task("file.create", path) for path in files]
+    check_order_plan(plan[1:], workflow_type="code_modification", repo_root=repo)
+    with pytest.raises(PlanConversionRefused, match="its test included"):
+        check_order_plan(plan, workflow_type="code_modification", repo_root=repo)
 
 
 def test_a_file_made_earlier_in_the_plan_may_be_edited(repo: Path) -> None:
@@ -107,7 +123,6 @@ def test_the_first_real_order_gets_the_test_file_it_missed() -> None:
         ([_task("fix.format", "src/foo.py"), _TEST], "fix.format"),
         ([_task("file.edit", "../outside.py"), _TEST], "leaves the repository"),
         ([_task("file.edit", "/etc/passwd"), _TEST], "leaves the repository"),
-        ([_task("file.edit", "src/foo.py")], "no step for a test"),
         ([_task("file.edit", "tests/test_gone.py")], "does not exist: tests/test_gone"),
     ],
 )
@@ -119,7 +134,7 @@ def test_a_plan_that_cannot_be_one_patch_is_refused(
 
 
 def test_too_many_files_are_refused_with_the_true_count(repo: Path) -> None:
-    count = _SCOPE_FILES_MAX_ITEMS + 5
-    plan = [_task("file.create", f"src/file_{i}.py") for i in range(count)]
+    count = _SCOPE_FILES_MAX_ITEMS + 5  # one of them is the independent test
+    plan = [_task("file.create", f"src/file_{i}.py") for i in range(count - 1)]
     with pytest.raises(PlanConversionRefused, match=str(count)):
         check_order_plan(plan, workflow_type="code_modification", repo_root=repo)

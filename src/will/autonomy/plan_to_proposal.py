@@ -42,7 +42,8 @@ _PLANNING_NOTE = (
     "ID comments are added afterwards, without a step.\n"
     "- One step per file. Describe in it everything that changes in that file.\n"
     "- file.edit is only for a file that exists; a new file is file.create.\n"
-    "- A change under src/ needs a step for its tests under tests/ in this plan."
+    "- Plan no step for new tests: another author writes the test of this order. A "
+    "step under tests/ is only for an existing test that must change."
 )
 # Without this the planner made a step for every file on the list.
 _NOT_A_TODO_LIST = (
@@ -88,6 +89,14 @@ def order_planning_note(goal: str, repo_root: Path) -> str:
     return "\n".join(lines)
 
 
+# ID: c141ae42-b907-4bc4-b176-59cc02935295
+def changed_sources(tasks: list[ExecutionTask]) -> list[str]:
+    """The planned files that are not tests, in the order of the plan. When there
+    are any, the order gets an independent test."""
+    paths = dict.fromkeys(str(task.params.file_path) for task in tasks)
+    return [path for path in paths if not is_test_file(path)]
+
+
 # ID: 0ab9d65a-3eb9-4c0e-b5a7-ed913d44365d
 def refuse_workflow(workflow_type: str) -> None:
     """Raise PlanConversionRefused when an order cannot use this workflow."""
@@ -128,12 +137,9 @@ def check_order_plan(
             )
         files.add(path)
 
-    if len(files) > _SCOPE_FILES_MAX_ITEMS:
+    count = len(files) + bool(changed_sources(tasks))  # the independent test
+    if count > _SCOPE_FILES_MAX_ITEMS:
         raise PlanConversionRefused(
-            f"the plan changes {len(files)} files; a proposal may change at most "
-            f"{_SCOPE_FILES_MAX_ITEMS}"
-        )
-    if workflow_type == "code_modification" and not any(map(is_test_file, files)):
-        raise PlanConversionRefused(
-            "the plan has no step for a test; a change and its test travel in one patch"
+            f"the plan changes {count} files, its test included; a proposal may "
+            f"change at most {_SCOPE_FILES_MAX_ITEMS}"
         )
