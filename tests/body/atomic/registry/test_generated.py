@@ -286,3 +286,56 @@ def test_ActionRegistry():
     assert d3.artifact_type == ()
     assert m_impl.call_count == 3
     assert m_art.call_count == 3
+
+
+from unittest.mock import MagicMock
+
+
+# ID: b111b170-f8fe-42b0-9e9a-fddec532196d
+def test_ActionRegistry_register():
+    registry = ActionRegistry()
+
+    first = MagicMock()
+    first.action_id = "ACT-1"
+    first.remediates = ["CHK-1", "CHK-2"]
+
+    second = MagicMock()
+    second.action_id = "ACT-2"
+    second.remediates = ["CHK-2", "CHK-3"]
+
+    with patch("body.atomic.registry.logger") as mock_logger:
+        registry.register(first)
+        assert registry._actions["ACT-1"] is first
+        assert registry._remediates_index == {"CHK-1": "ACT-1", "CHK-2": "ACT-1"}
+        mock_logger.warning.assert_not_called()
+
+        # Conflict on CHK-2: existing claim by ACT-1 must be preserved, CHK-3 newly claimed
+        registry.register(second)
+        assert registry._actions["ACT-2"] is second
+        assert registry._remediates_index == {
+            "CHK-1": "ACT-1",
+            "CHK-2": "ACT-1",
+            "CHK-3": "ACT-2",
+        }
+        mock_logger.warning.assert_called_once_with(
+            "check_id '%s' already claimed by action '%s', skipping claim by '%s'",
+            "CHK-2",
+            "ACT-1",
+            "ACT-2",
+        )
+
+        # Duplicate action_id raises ValueError and does not touch state
+        duplicate = MagicMock()
+        duplicate.action_id = "ACT-1"
+        duplicate.remediates = ["CHK-9"]
+
+        try:
+            registry.register(duplicate)
+        except ValueError as exc:
+            assert str(exc) == "Action already registered: ACT-1"
+        else:
+            raise AssertionError("Expected ValueError for duplicate action_id")
+
+        assert registry._actions["ACT-1"] is first
+        assert "CHK-9" not in registry._remediates_index
+        assert mock_logger.warning.call_count == 1
