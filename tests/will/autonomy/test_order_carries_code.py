@@ -41,6 +41,7 @@ from will.autonomy.pending_proposal_gate import screen_pending_proposals
 from will.autonomy.proposal_executor import ProposalExecutor
 from will.autonomy.proposal_service import ProposalService
 from will.orchestration.decision_tracer import DecisionTracer
+from will.test_generation.sandbox import PytestSandboxRunner
 from will.workers.violation_executor import ViolationExecutorWorker
 
 from .test_solo_mode_change_path import _context as _install_context
@@ -414,7 +415,10 @@ _BAD_TESTS = {
     "not_python": ("```python\ndef test_new_x(:\n```", "not valid Python"),
     "no_block": ("I would test it by hand.", "no ```python block"),
     "does_not_import": (
-        _TESTER_TEST.replace("import app\n", "import app, gone\n"),
+        # Used, or ruff would take the import out.
+        _TESTER_TEST.replace("import app\n", "import app\nimport gone\n").replace(
+            "app.answer()", "gone.answer()"
+        ),
         "pytest ran no test in it",
     ),
     "nothing_fails": (_FAILS_NOWHERE, "no test_new_... test fails on today's code"),
@@ -451,6 +455,110 @@ async def test_a_test_that_cannot_be_used_gets_one_more_try(
     assert result.reason == "no_usable_test"
     assert why in result.detail
     assert [t["answer"] for t in result.tried["test"]["tries"]] == [bad, bad]
+    assert ai.prompts == []
+
+
+# Run 06fa44c3: ruff calls the fix for this unsafe, so nothing takes it out.
+_UNUSED_UNPACKED = _TESTER_TEST.replace(
+    "    assert app.answer() == 42\n",
+    "    calls, got = divmod(app.answer(), 100)\n    assert got == 42\n",
+)
+# Ruff sorts these imports itself; that is no reason to ask again.
+_SAFELY_FIXED = _TESTER_TEST.replace("import app\n", "import os\nimport app\n")
+
+
+@pytest.fixture
+def strict_project(project: Path) -> Path:
+    """The project's own ruff settings decide, not ruff's defaults."""
+    with (project / "pyproject.toml").open("a") as settings:
+        settings.write('\n[tool.ruff.lint]\nselect = ["F", "I", "RUF059"]\n')
+    _git(project, "add", "pyproject.toml")
+    _git(project, "commit", "-q", "-m", "strict")
+    return project
+
+
+async def test_a_style_fault_in_the_test_goes_back_to_its_author(
+    strict_project: Path,
+) -> None:
+    ai = _StandInAI(tester=(_UNUSED_UNPACKED, _TESTER_TEST))
+    result, submit = await _solve(strict_project, ai)
+
+    assert result.proposal_id == "p-1", result
+    assert "calls" not in submit.await_args.kwargs["patch"]
+    _, second = ai.tester_prompts
+    assert "RUF059 Unpacked variable `calls` is never used" in second
+    first_try, second_try = result.tried["test"]["tries"]
+    assert "RUF059" in first_try["problem"]
+    assert "problem" not in second_try
+
+
+async def test_the_author_hears_of_style_and_of_the_run_in_one_answer(
+    strict_project: Path,
+) -> None:
+    both = _UNUSED_UNPACKED.replace("isinstance(app.ANSWER, int)", "app.ANSWER == 7")
+    ai = _StandInAI(tester=(both, _TESTER_TEST))
+    await _solve(strict_project, ai)
+    assert "RUF059" in ai.tester_prompts[1]
+    assert "fails on today's code: test_stays_a_whole_number" in ai.tester_prompts[1]
+
+
+async def test_the_same_style_fault_twice_ends_the_order_before_the_builder(
+    strict_project: Path,
+) -> None:
+    ai = _StandInAI(tester=(_UNUSED_UNPACKED, _UNUSED_UNPACKED, _TESTER_TEST))
+    result, submit = await _solve(strict_project, ai)
+
+    submit.assert_not_awaited()
+    assert result.reason == "no_usable_test"
+    assert "RUF059" in result.detail
+    assert len(ai.tester_prompts) == 2
+    assert ai.prompts == []
+
+
+async def test_what_ruff_fixes_safely_costs_no_second_try(
+    strict_project: Path,
+) -> None:
+    # As in an order that fails later, the record keeps the test that was run.
+    ai = _StandInAI(
+        source=_ONLY_SOURCE.replace("42", "43"), tester=(_SAFELY_FIXED, _TESTER_TEST)
+    )
+    ran: list[str] = []
+    real_run = PytestSandboxRunner.run
+
+    async def run(self: PytestSandboxRunner, code: str, *a: Any, **kw: Any) -> Any:
+        ran.append(code)
+        return await real_run(self, code, *a, **kw)
+
+    with patch.object(PytestSandboxRunner, "run", new=run):
+        result, _ = await _solve(strict_project, ai, plan=_plan()[1:])
+
+    assert len(ai.tester_prompts) == 1
+    checks = result.tried["checks"]
+    assert [name for name, ok in checks.items() if not ok] == ["tests"]
+    kept = result.tried["test"]["code"]
+    assert "import os" not in kept  # unused: a safe fix
+    assert ran[0] == kept
+    in_patch = result.tried["patch"].split(f"+++ b/{_TESTER_FILE}\n", 1)[1]
+    in_patch = in_patch.split("diff --git", 1)[0]
+    added = [line[1:] for line in in_patch.splitlines() if line.startswith("+")]
+    assert added == kept.splitlines()
+
+
+async def test_ruff_that_cannot_run_is_not_held_against_the_test(
+    project: Path,
+) -> None:
+    with (project / "pyproject.toml").open("a") as settings:
+        settings.write('\n[tool.ruff.lint]\nselect = ["NO-SUCH-RULE"]\n')
+    _git(project, "add", "pyproject.toml")
+    _git(project, "commit", "-q", "-m", "broken settings")
+    ai = _StandInAI(tester=(_TESTER_TEST, _TESTER_TEST))
+    result, submit = await _solve(project, ai)
+
+    submit.assert_not_awaited()
+    assert result.reason == "test_not_checked"
+    assert "ruff could not run" in result.detail
+    assert "NO-SUCH-RULE" in result.detail
+    assert len(ai.tester_prompts) == 1
     assert ai.prompts == []
 
 

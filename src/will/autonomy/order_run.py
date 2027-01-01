@@ -129,7 +129,12 @@ async def _solve(
     if sources := changed_sources(plan):
         try:
             test = await write_order_test(
-                context, order=goal, run_id=run_id, sources=sources, tried=tried
+                context,
+                order=goal,
+                run_id=run_id,
+                sources=sources,
+                base_sha=base_sha,
+                tried=tried,
             )
         except NoOrderTestError as exc:
             raise _NotSolvedError(exc.reason, str(exc)) from exc

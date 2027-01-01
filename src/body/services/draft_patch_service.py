@@ -42,11 +42,7 @@ async def build_draft_patch(
     worktree = git_service.create_worktree(base_sha)
     try:
         root = Path(worktree.repo_path)
-        handler = FileHandler(str(root))
-        for path, content in files.items():
-            handler.write(path, content)
-            if path.endswith(".py"):
-                await align_python_file(root / path, fix_what_is_safe=True)
+        await _write_drafts(root, files)
         for command in (
             ("add", "--", *files),
             ("diff", "--cached", "--no-color", "--no-ext-diff"),
@@ -59,6 +55,45 @@ async def build_draft_patch(
         return result.stdout
     finally:
         worktree.cleanup()
+
+
+# ID: 5815c807-12ec-49e4-a92a-dc594f888301
+async def shape_and_lint(
+    git_service: GitService, path: str, content: str, base_sha: str
+) -> tuple[str, str]:
+    """The Python file *path* as ``build_draft_patch`` would put it in the patch,
+    and what ruff still finds in it, asked as the check of the finished patch
+    asks it; ``""`` when it finds nothing.
+
+    Raises what ``build_draft_patch`` raises for a file it cannot write, and
+    RuntimeError when ruff could not judge the file.
+    """
+    worktree = git_service.create_worktree(base_sha)
+    try:
+        root = Path(worktree.repo_path)
+        await _write_drafts(root, {path: content})
+        shaped = (root / path).read_text(encoding="utf-8")
+        if ToolRunner.run_ruff_paths(root, [path]):
+            return shaped, ""
+        report = ToolRunner.ruff_report(root, [path])
+        # A finding names the file. Anything else is ruff's own failure, such as
+        # settings it cannot read.
+        if not any(line.startswith(f"{path}:") for line in report.splitlines()):
+            raise RuntimeError(
+                f"ruff could not run: {report[:300] or 'it said nothing'}"
+            )
+        return shaped, report
+    finally:
+        worktree.cleanup()
+
+
+async def _write_drafts(root: Path, files: dict[str, str]) -> None:
+    """Write *files* under *root* in the shape CORE gives every file."""
+    handler = FileHandler(str(root))
+    for path, content in files.items():
+        handler.write(path, content)
+        if path.endswith(".py"):
+            await align_python_file(root / path, fix_what_is_safe=True)
 
 
 # ID: a7d75f53-490d-4df3-92f1-075b8615c4c9

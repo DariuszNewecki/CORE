@@ -4,7 +4,8 @@
 The AI that writes an order's code used to write its test too, and both could
 hold the same mistake (#1680). Here another call writes the test first, from the
 order and today's code alone: not from the plan, whose misreading must not reach
-both. The test is run on today's code before the builder is paid. The builder
+both. The test gets the shape it will have in the patch, is checked by ruff and is
+run on today's code, all before the builder is paid (#1784). The builder
 never sees it, so nothing here goes into the ``LimbWorkspace``.
 """
 
@@ -19,6 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from body.atomic.validation_details import capped
 from body.sandbox.repo_tests import DEFAULT_TIMEOUT_SEC
+from body.services.draft_patch_service import shape_and_lint
 from shared.ai.prompt_model import OutputContractError, PromptModel
 from shared.infrastructure.context.service import describe_available_code
 from shared.infrastructure.intent.test_coverage_paths import (
@@ -124,13 +126,14 @@ async def write_order_test(
     order: str,
     run_id: str,
     sources: list[str],
+    base_sha: str,
     tried: dict[str, Any],
 ) -> OrderTest:
     """Ask for the test of *order*, which changes *sources*, and prove it on
-    today's code. What was asked and answered is kept in *tried*.
+    today's code, *base_sha*. What was asked and answered is kept in *tried*.
 
     Raises NoOrderTestError: no usable test after the second try, a question for
-    the governor, or a run that could not happen."""
+    the governor, or a check or run that could not happen."""
     repo = Path(context.git_service.repo_path)
     path = order_test_path(sources, run_id)
     asked = _what_the_tester_gets(repo, order, sources)
@@ -148,7 +151,9 @@ async def write_order_test(
         if not problem:
             sentences, problem = _read_tests(code)
         if not problem:
+            code, style = await _shape(context, code, path, base_sha)
             failed, problem = await _prove(context, code, path, sentences)
+            problem = "\n\n".join(filter(None, (style, problem)))
             if not problem:
                 record["code"] = code
                 return OrderTest(path, code, sentences, failed, written_by)
@@ -265,6 +270,27 @@ def _read_tests(code: str) -> tuple[dict[str, str], str]:
         wrong.append(f"there is no {_NEW}... test")
     sentences = {t.name: " ".join((ast.get_docstring(t) or "").split()) for t in tests}
     return sentences, "; ".join(wrong)
+
+
+async def _shape(
+    context: CoreContext, code: str, path: str, base_sha: str
+) -> tuple[str, str]:
+    """The test as the patch will hold it, and what ruff would refuse there."""
+    try:
+        code, report = await shape_and_lint(context.git_service, path, code, base_sha)
+    except Exception as exc:
+        logger.warning("order test: could not be checked", exc_info=True)
+        raise NoOrderTestError(
+            "test_not_checked",
+            "the style of this order's test could not be checked, which is not the "
+            f"test's fault: {exc}",
+        ) from exc
+    if not report:
+        return code, ""
+    return code, (
+        "ruff refuses it, and has no safe fix for what is left (the line numbers are "
+        f"those of the file after CORE formatted it):\n{capped(report)}"
+    )
 
 
 async def _prove(
