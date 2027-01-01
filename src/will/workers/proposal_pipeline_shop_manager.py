@@ -723,7 +723,7 @@ class ProposalPipelineShopManager(ScheduledWorker):
                 subject=subject,
                 payload={
                     "action_id": row["action_id"],
-                    "rule_id": row["rule_id"],
+                    "rule": row["rule_id"],
                     "failure_count": row["failure_count"],
                     "threshold": _CFG.repeated_failure_threshold,
                     "lookback_seconds": _CFG.repeated_failure_lookback_sec,

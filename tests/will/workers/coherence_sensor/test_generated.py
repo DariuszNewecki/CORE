@@ -1,52 +1,72 @@
+"""What the coherence sensor does with a look, without a database.
+
+Whether the query finds anything is not shown here: that is tested on a database
+in tests/will/workers/test_coherence_sensor_returning_faults.py.
+"""
+
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
+
+from body.services.returning_faults import ReturningFault, ReturningFaults
 
 
 # ID: 64904dd2-75d3-4019-beae-6aef4b89750f
 async def test_CoherenceSensorWorker_run() -> None:
     from will.workers.coherence_sensor import CoherenceSensorWorker
 
-    worker = CoherenceSensorWorker.__new__(CoherenceSensorWorker)
-    worker._artifact_type = "python"
-    worker._rule_namespace = "coherence.incoherence"
-    worker.declaration_name = "coherence_sensor"
-
+    worker = CoherenceSensorWorker(declaration_name="coherence_sensor")
     worker.post_heartbeat = AsyncMock()
     worker.post_artifact_finding = AsyncMock()
     worker.post_report = AsyncMock()
-    worker._load_lookback_seconds = MagicMock(return_value=3600)
 
-    blackboard_service = MagicMock()
-    blackboard_service.fetch_open_finding_subjects_by_prefix = AsyncMock(
-        return_value=set()
+    at = datetime(2027, 1, 1, tzinfo=UTC)
+    look = ReturningFaults(
+        faults=[
+            ReturningFault(
+                subject="python::a.rule::src/a.py",
+                cases=("keeps_returning",),
+                times_returned=2,
+                first_returned_at=at,
+                last_returned_at=at,
+                rule="a.rule",
+                file_path="src/a.py",
+                proposal_id=None,
+            )
+        ],
+        subjects_seen=7,
+        repairs_seen=3,
+        repairs_waiting=1,
     )
+    blackboard = MagicMock()
+    blackboard.fetch_latest_finding_payloads = AsyncMock(return_value={})
+    blackboard.adjudicate_indeterminate_findings = AsyncMock()
+    registry = MagicMock()
+    registry.get_blackboard_service = AsyncMock(return_value=blackboard)
+    registry.session.return_value.__aenter__ = AsyncMock()
+    registry.session.return_value.__aexit__ = AsyncMock(return_value=False)
 
-    row = (
-        "proposal-1",
-        "check-xyz",
-        "/some/file.py",
-        "new-finding-id",
-    )
-    result = MagicMock()
-    result.fetchall.return_value = [row]
-
-    session = MagicMock()
-    session.execute = AsyncMock(return_value=result)
-    session_cm = MagicMock()
-    session_cm.__aenter__ = AsyncMock(return_value=session)
-    session_cm.__aexit__ = AsyncMock(return_value=False)
-
-    service_registry = MagicMock()
-    service_registry.get_blackboard_service = AsyncMock(return_value=blackboard_service)
-    service_registry.session = MagicMock(return_value=session_cm)
-
-    with patch("body.services.service_registry.service_registry", service_registry):
+    with (
+        patch("body.services.service_registry.service_registry", registry),
+        patch("will.workers.coherence_sensor.GitService"),
+        patch(
+            "body.services.returning_faults.find_returning_faults",
+            AsyncMock(return_value=look),
+        ),
+    ):
         await worker.run()
 
     worker.post_heartbeat.assert_awaited_once()
     worker.post_artifact_finding.assert_awaited_once()
-    worker.post_report.assert_awaited_once()
+    report = worker.post_report.await_args.kwargs["payload"]
+    assert report == {
+        "subjects_looked_at": 7,
+        "repairs_looked_at": 3,
+        "repairs_not_arrived": 1,
+        "returning": 1,
+        "posted": 1,
+    }
 
 
 # ID: 06dabee6-9008-4029-a396-19b3d5f7ea06

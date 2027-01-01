@@ -112,7 +112,7 @@ async def load_open_findings(
     unmappable_ids: list[str] = []
     non_remediable_ids: list[str] = []
     for finding in claimed:
-        rule = finding["payload"].get("check_id") or finding["payload"].get("rule", "")
+        rule = finding["payload"].get("rule") or ""
         file_path = str(finding["payload"].get("file_path") or "")
         if file_path and not is_autonomously_remediable_target(file_path):
             # The sensor normally escalates these at posting time; this

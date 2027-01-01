@@ -25,6 +25,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **CORE sees a fault that comes back.** The sensor for this compared a field that no other sensor wrote, so it never found
+  one. It now compares what the findings are about. It reports a fault that came back after its repair, and one that came back
+  twice or more within a day, also when it was closed again in between. Its report says how much it looked at, and it says so
+  when it could not look. A finding's rule is now always called `rule`, and the chain of a proposal shows the rule of each
+  finding, which was empty before.
 - **A style fault in an order's independent test no longer ends the order after the change is paid for (#1784).** The test is
   now put in shape and checked by ruff before it is used. What ruff can't fix safely goes back to the AI that wrote the test,
   for its one second try. If ruff can't run, the order ends and says so.

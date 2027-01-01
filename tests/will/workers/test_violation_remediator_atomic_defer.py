@@ -89,7 +89,7 @@ async def _seed_claimed_finding(
     """Seed one canonical mapped-lane finding already at ``claimed`` (the
     state ``claim_findings_by_patterns`` leaves it in) and return the dict
     shape ``load_open_findings`` hands the worker."""
-    payload = {"rule": _RULE, "check_id": _RULE, "file_path": file_path}
+    payload = {"rule": _RULE, "file_path": file_path}
     await session.execute(
         text(
             """

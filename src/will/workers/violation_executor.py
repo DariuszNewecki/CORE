@@ -406,7 +406,7 @@ class ViolationExecutorWorker(Worker):
             await self.post_report(
                 subject=f"{_CANDIDATE_SUBJECT}::{rule_id}",
                 payload={
-                    "rule_id": rule_id,
+                    "rule": rule_id,
                     "file_path": file_path,
                     "worker": "violation_executor",
                     "note": (
@@ -494,7 +494,7 @@ class ViolationExecutorWorker(Worker):
             await self.post_finding(
                 subject=_BLAST_BOUND_SUBJECT,
                 payload={
-                    "rule_id": _BLAST_BOUND_SUBJECT,
+                    "rule": _BLAST_BOUND_SUBJECT,
                     "severity": "medium",
                     "drift_class": "per_cycle_cap_reached",
                     "cap": cap,

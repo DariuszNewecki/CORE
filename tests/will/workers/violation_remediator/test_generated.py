@@ -143,7 +143,7 @@ class TestViolationRemediatorWorker:
                     "id": "finding-1",
                     "subject": "audit.violation.test",
                     "payload": {
-                        "check_id": "unknown_rule",
+                        "rule": "unknown_rule",
                         "file_path": "src/test.py",
                     },
                 }
@@ -194,7 +194,7 @@ class TestViolationRemediatorWorker:
         finding = {
             "id": "entry-uncommitted-1",
             "payload": {
-                "check_id": "style.formatter_required",
+                "rule": "style.formatter_required",
                 "file_path": "src/api/v1/new_uncommitted.py",
             },
         }
@@ -240,7 +240,7 @@ class TestViolationRemediatorWorker:
         finding = {
             "id": "entry-committed-1",
             "payload": {
-                "check_id": "style.formatter_required",
+                "rule": "style.formatter_required",
                 "file_path": "src/api/v1/committed.py",
             },
         }
@@ -298,7 +298,7 @@ class TestViolationRemediatorWorker:
         finding = {
             "id": "entry-flow-1",
             "payload": {
-                "check_id": "test.runner.missing",
+                "rule": "test.runner.missing",
                 "file_path": None,
             },
         }

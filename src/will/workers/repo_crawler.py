@@ -77,7 +77,7 @@ class RepoCrawlerWorker(ScheduledWorker):
                 entry_type="finding",
                 subject="coherence.repo_artifacts.drift",
                 payload={
-                    "rule_id": "coherence.repo_artifacts.drift",
+                    "rule": "coherence.repo_artifacts.drift",
                     "severity": "high",
                     "drift_class": "excessive_or_partial_walk",
                     "trigger": guard.get("trigger"),
@@ -118,7 +118,7 @@ class RepoCrawlerWorker(ScheduledWorker):
                 entry_type="finding",
                 subject="coherence.repo_artifacts.drift",
                 payload={
-                    "rule_id": "coherence.repo_artifacts.drift",
+                    "rule": "coherence.repo_artifacts.drift",
                     "severity": "medium",
                     "drift_class": "reaped_inline",
                     "orphan_count": orphans_reaped,

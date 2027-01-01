@@ -161,6 +161,8 @@ class TestRunnerSensor(ScheduledWorker):
                         sub_namespace=f"{self._rule_namespace}.missing",
                         identity_key_value=source_file,
                         payload={
+                            "rule": f"{self._rule_namespace}.missing",
+                            "file_path": source_file,
                             "source_file": source_file,
                             "test_file": test_file,
                         },
@@ -209,6 +211,8 @@ class TestRunnerSensor(ScheduledWorker):
                         sub_namespace=f"{self._rule_namespace}.failure",
                         identity_key_value=f"{test_file}::{test_name}",
                         payload={
+                            "rule": f"{self._rule_namespace}.failure",
+                            "file_path": source_file,
                             "source_file": source_file,
                             "test_file": test_file,
                             "test_name": test_name,
@@ -224,6 +228,8 @@ class TestRunnerSensor(ScheduledWorker):
                         sub_namespace=f"{self._rule_namespace}.failure",
                         identity_key_value=f"{test_file}::unknown",
                         payload={
+                            "rule": f"{self._rule_namespace}.failure",
+                            "file_path": source_file,
                             "source_file": source_file,
                             "test_file": test_file,
                             "test_name": "unknown",
@@ -252,6 +258,8 @@ class TestRunnerSensor(ScheduledWorker):
                             sub_namespace=f"{self._rule_namespace}.missing",
                             identity_key_value=source_file,
                             payload={
+                                "rule": f"{self._rule_namespace}.missing",
+                                "file_path": source_file,
                                 "source_file": source_file,
                                 "test_file": test_file,
                             },

@@ -36,7 +36,7 @@ def _finding(file_path: str) -> dict[str, Any]:
     return {
         "id": str(uuid.uuid4()),
         "subject": f"python::{_RULE}::{file_path}",
-        "payload": {"file_path": file_path, "rule": _RULE, "check_id": _RULE},
+        "payload": {"file_path": file_path, "rule": _RULE},
     }
 
 

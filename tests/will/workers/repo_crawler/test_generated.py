@@ -40,7 +40,7 @@ async def test_RepoCrawlerWorker():
         entry_type="finding",
         subject="coherence.repo_artifacts.drift",
         payload={
-            "rule_id": "coherence.repo_artifacts.drift",
+            "rule": "coherence.repo_artifacts.drift",
             "severity": "medium",
             "drift_class": "reaped_inline",
             "orphan_count": 3,

@@ -64,21 +64,21 @@ from shared.infrastructure.intent.intent_repository import get_intent_repository
 _CANONICAL_ARTIFACT_TYPE = "python"
 _CANONICAL_PREFIX = f"{_CANONICAL_ARTIFACT_TYPE}::"
 _REMEDIATION_SENSOR_CLASS_NAMES = frozenset({"TestRunnerSensor"})
+# Its findings are work for TestRunnerSensor, which closes each one it picks up.
+_HANDING_ON_SENSOR_CLASS_NAMES = frozenset({"TestCoverageSensor"})
 
 
-def _test_remediation_namespaces() -> set[str]:
-    """Return the `rule_namespace` set declared by test-remediation sensors.
+def _declared_namespaces(class_names: frozenset[str]) -> set[str]:
+    """Return the `rule_namespace` set declared by the sensors *class_names*.
 
     Walks every worker declaration loaded by IntentRepository, keeps those
-    whose `implementation.class == "TestRunnerSensor"`, and collects their
-    `mandate.scope.rule_namespace` field values. The result
-    (today: `{"test.runner"}`) is the authoritative test-remediation
+    whose `implementation.class` is in *class_names*, and collects their
+    `mandate.scope.rule_namespace` field values. For TestRunnerSensor the
+    result (today: `{"test.runner"}`) is the authoritative test-remediation
     namespace set; the predicate accepts that exact value AND its
     D2-permitted dotted extensions (`test.runner.missing`,
-    `test.runner.failure`).
-
-    TestCoverageSensor is excluded — see module docstring for the
-    producer/consumer split that motivates the exclusion.
+    `test.runner.failure`). TestCoverageSensor is not in that set — see the
+    module docstring for the producer/consumer split.
     """
     repo = get_intent_repository()
     namespaces: set[str] = set()
@@ -88,7 +88,7 @@ def _test_remediation_namespaces() -> set[str]:
         except Exception:
             continue
         impl = declaration.get("implementation") or {}
-        if impl.get("class") not in _REMEDIATION_SENSOR_CLASS_NAMES:
+        if impl.get("class") not in class_names:
             continue
         scope = (declaration.get("mandate") or {}).get("scope") or {}
         rule_namespace = scope.get("rule_namespace")
@@ -114,9 +114,24 @@ def test_remediation_like_patterns() -> list[str]:
     refresh (per ADR-039) immediately widens consumer queries to newly-loaded
     test-sensor declarations.
     """
-    namespaces = sorted(_test_remediation_namespaces())
-    return [f"{_CANONICAL_PREFIX}{ns}.%" for ns in namespaces] + [
-        f"{_CANONICAL_PREFIX}{ns}::%" for ns in namespaces
+    return _like_patterns(_declared_namespaces(_REMEDIATION_SENSOR_CLASS_NAMES))
+
+
+# ID: 233b9e2a-117f-4b20-b37b-1eec53a14edf
+def handed_on_like_patterns() -> list[str]:
+    """Return SQL LIKE patterns matching findings that only hand on work.
+
+    TestCoverageSensor's `python::test.coverage::*` rows are closed each time
+    TestRunnerSensor picks them up and posted again while the file has no
+    tests. Such a row coming back says nothing about a repair.
+    """
+    return _like_patterns(_declared_namespaces(_HANDING_ON_SENSOR_CLASS_NAMES))
+
+
+def _like_patterns(namespaces: set[str]) -> list[str]:
+    ordered = sorted(namespaces)
+    return [f"{_CANONICAL_PREFIX}{ns}.%" for ns in ordered] + [
+        f"{_CANONICAL_PREFIX}{ns}::%" for ns in ordered
     ]
 
 

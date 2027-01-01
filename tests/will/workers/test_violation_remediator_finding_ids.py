@@ -58,7 +58,7 @@ async def _seed_claimed_finding(
         {"worker_uuid": worker_uuid},
     )
     finding_id = uuid.uuid4()
-    payload = {"file_path": file_path, "check_id": rule, "rule": rule}
+    payload = {"file_path": file_path, "rule": rule}
     await session.execute(
         text(
             """

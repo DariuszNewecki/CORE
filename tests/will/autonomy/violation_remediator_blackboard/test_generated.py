@@ -129,11 +129,11 @@ async def test_load_open_findings():
 
     mappable_finding = {
         "id": "abc",
-        "payload": {"check_id": "rule-1", "file_path": "src/app.py"},
+        "payload": {"rule": "rule-1", "file_path": "src/app.py"},
     }
     unmappable_finding = {
         "id": "def",
-        "payload": {"check_id": "rule-unknown", "file_path": "src/other.py"},
+        "payload": {"rule": "rule-unknown", "file_path": "src/other.py"},
     }
 
     service = MagicMock()

@@ -585,6 +585,8 @@ class BlackboardQueryService:
         instead of payload->>'source_file'. Used by ViolationExecutorWorker's
         circuit breaker to detect when a file's remediation budget is exhausted
         across finding-renewal cycles (ADR-104 D9 extended to unmapped-rule path).
+        Test findings carry a file_path too, but their attempts are the test
+        remediator's (source_file, the query above): they are not counted here.
         Only abandoned rows newer than the file_path's latest re-arm event
         count (ADR-104 D9 as amended; see _max_abandoned_count_since_rearm).
         Returns 0 when no such abandoned findings exist for this file_path.
@@ -595,7 +597,8 @@ class BlackboardQueryService:
             result = await session.execute(
                 text(
                     _max_abandoned_count_since_rearm(
-                        "{t}.payload->>'file_path' = :file_path"
+                        "{t}.payload->>'file_path' = :file_path "
+                        "AND {t}.payload->>'source_file' IS NULL"
                     )
                 ),
                 {"file_path": file_path},
@@ -816,6 +819,30 @@ class BlackboardQueryService:
             row[0] if isinstance(row[0], dict) else json.loads(row[0]) for row in rows
         ]
         return sorted(payloads, key=lambda payload: int(payload.get("index") or 0))
+
+    # ID: e1390924-1ead-490c-a548-3397a00f662f
+    async def fetch_latest_finding_payloads(
+        self, subjects: list[str]
+    ) -> dict[str, dict[str, Any]]:
+        """The payload of the newest finding per subject in *subjects*, in any
+        status; a subject without one is not in the answer."""
+        from body.services.service_registry import ServiceRegistry
+
+        if not subjects:
+            return {}
+        async with ServiceRegistry.session() as session:
+            result = await session.execute(
+                text(
+                    """
+                    SELECT DISTINCT ON (subject) subject, payload
+                    FROM core.blackboard_entries
+                    WHERE subject = ANY(:subjects) AND entry_type = 'finding'
+                    ORDER BY subject, created_at DESC
+                    """
+                ),
+                {"subjects": subjects},
+            )
+            return {row.subject: row.payload or {} for row in result.fetchall()}
 
     # ID: 1f795cbe-a9c4-4d2d-a8d1-6f7c5d5af3a3
     async def fetch_entries_by_run_id(
