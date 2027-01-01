@@ -37,7 +37,8 @@ src/cli/     Typer commands; Rich rendering only here
 - Credentials: a closed list (governor 2026-10-23). No new token, no permission
   change, never asked of the governor. A job uses one of these and checks it at
   start, failing loudly if it does not work.
-  - core-claude-bot gh login (core-claude; scopes repo, workflow, read:org):
+  - core-claude-bot gh login (core-claude; scopes repo, read:org, gist; without
+    `workflow` on purpose, so it cannot push CI workflow files, ADR-180):
     pushes branches, opens PRs into main and turns on their auto-merge,
     creates `promote/<sha>` branches, opens or updates the promotion PR, and
     closes a superseded one and deletes its branch. After
@@ -81,7 +82,8 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
 
 ## Working here
 
-- Ask before editing `.intent/` or `.specs/`.
+- Ask before editing `.intent/` or `.specs/`; such a change reaches main only with the
+  governor's approval (ADR-180).
 - Ask before running the full test suite, or anything touching the live DB or daemon.
 - Change tests together with the code they cover.
 - Stage files by name; don't commit other people's uncommitted work.
@@ -99,9 +101,13 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
 - Never push while CI is red.
 - Main is integration and not live (ADR-171 promotion flow, ruleset switched
   2026-10-18): core-claude's PRs merge themselves when the required checks are
-  green. The governor approves only the daily promotion PR (a main SHA
-  fast-forwarded to `live`), never a PR into main; only an approved promotion
-  runs live. Never tell the governor a PR waits for their merge or approval.
+  green, except a PR that touches a path in `.github/CODEOWNERS` (the law, CI,
+  this file, the assistant's hooks, the law setup): that one also needs the
+  governor's approval of its last commit (ADR-180). The governor approves those
+  PRs and the daily promotion PR (a main SHA fast-forwarded to `live`), no other
+  PR; only an approved promotion runs live. Never tell the governor that any
+  other PR waits for their merge or approval.
+- Keep a change to a CODEOWNERS path in its own PR, so ordinary code does not wait for it.
 - When main has green merges that are not live, open or update the promotion PR
   (`promote/<sha>` → `live`) with `core-admin promote propose`'s summary, as
   core-claude-bot: at most once a day, plus urgent ones on the governor's request.
@@ -115,7 +121,8 @@ poetry run core-admin law check-tree  # validate .intent/ and .specs/
   same PR, labelled `unfinished-fix` (governor 2026-11-01, #1381).
 - Reports: outcome first, at most 5 lines, no narration.
 - Never ask the governor to approve law or CLAUDE.md text in chat: open the PR;
-  the promotion that carries it is the approval.
+  the governor's approval of that PR lets it into main, and the approved promotion
+  that carries it makes it live (ADR-180).
 - Never ask whether to proceed with work the governor asked for, or whether to push
   your own branch: run the offline audit, push, open the PR. Fix red CI before reporting.
 - Branch work happens in a worktree under `var/tmp/wt-*`. Read-only git, `gh` and

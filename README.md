@@ -12,9 +12,10 @@ by engines outside the agent, and a human decides what ships. With `pip
 install` you get a verdict on every pull request, plus your merge (required
 only if you set branch protection); with the full runtime, a promotion only
 the governor can approve. An agent can propose changes, including changes to
-that law; in CORE's own repository they merge into `main` on green checks, but
-nothing runs live until a human approves the promotion, whose summary puts
-host and law changes at the top. Within five minutes of install you see
+that law. In CORE's own repository ordinary changes merge into `main` on green
+checks, and a change to the law also needs the governor's approval; nothing
+runs live until a human approves the promotion, whose summary puts host and
+law changes at the top. Within five minutes of install you see
 what your agent's code violates; [Known limits](https://dariusznewecki.github.io/CORE/cold-reviewer/#known-limits)
 says where CORE gets it wrong.
 
