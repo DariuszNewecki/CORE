@@ -1,5 +1,6 @@
 # CORE requirements
 
+
 What CORE must do, written for the governor, who is not a programmer. Accepted by the governor on 2026-12-30.
 
 Numbers are permanent: a number is never reused, not even when a requirement is dropped. A requirement stays when it is met. Status and evidence are kept elsewhere. A test is evidence for a requirement, never a replacement.
