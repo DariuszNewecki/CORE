@@ -1,5 +1,6 @@
 # Audit with pre-commit or GitLab
 
+
 The [GitHub Action](cold-reviewer.md) is the main way to run CORE's audit in CI. The
 same offline audit also runs as a pre-commit hook and as a GitLab CI job. All three need
 a repository with a `.intent/` constitution — see [Start a governed project](start-a-project.md)
