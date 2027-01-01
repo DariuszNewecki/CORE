@@ -34,6 +34,11 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Changed
 
+- **CORE can use deepseek-flash.** It switches off that model's thinking, which would use up the room for the answer, and knows
+  its price. `deepseek-chat` gets the same price, because DeepSeek now answers it with deepseek-flash. CORE counts the peak
+  price, so a daily limit is reached sooner. One database migration (`20270101_deepseek_flash_rate`): run
+  `core-admin database migrate --write` after upgrading.
+
 - **CORE knows the price of claude-sonnet-5-5.** One database migration (`20261231_claude_sonnet_5_5_rate`): run
   `core-admin database migrate --write` after upgrading. Calls made before it stay without a price.
 

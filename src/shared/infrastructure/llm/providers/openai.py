@@ -19,6 +19,12 @@ from .base import AIProvider
 logger = getLogger(__name__)
 _DEFAULT_SYSTEM = "You are a helpful assistant."
 
+# Models that think before they answer unless told not to. The thinking counts
+# toward max_tokens, which CORE's calls size for the answer alone, and is billed
+# as output. Only these get the field: other servers may refuse it.
+# https://api-docs.deepseek.com/guides/thinking_mode/
+_THINKING_OFF_MODELS = frozenset({"deepseek-flash"})
+
 
 # ID: d73fe343-cad0-459e-9850-a9365a2be942
 class OpenAIProvider(AIProvider):
@@ -79,6 +85,8 @@ class OpenAIProvider(AIProvider):
             "max_tokens": max_tokens,
             "user": user_id,
         }
+        if self.model_name in _THINKING_OFF_MODELS:
+            payload["thinking"] = {"type": "disabled"}
 
         openai_response_format = self._map_response_format(response_format)
         if openai_response_format is not None:
