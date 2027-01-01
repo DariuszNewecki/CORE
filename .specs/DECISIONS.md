@@ -1552,6 +1552,8 @@ merge is the only approval of law: the governor's sudo rule for law apply is rem
 governor holds no sudo (ADR-068 amendment 2026-10-15; D6 superseded). Since ADR-171 (2026-10-18) a
 merge to main approves nothing: the approval of law is the governor's approval of the promotion that
 carries it, and `law apply-merge` runs only when that promotion is deployed.  
+Amended: 2027-01-01, governor (ADR-180) — a law change needs the governor's approval to reach main
+again; the approved promotion still makes it live.  
 Enforced by: governance.logic_mutation.governed, governance.mutation_surface.filehandler_required
 
 ## ADR-171 — Promotion flow: main is integration, the governor approves each promotion to live
@@ -1580,6 +1582,9 @@ promotion the governor approved; core-pipeline deploys nothing else.
 - **Thesis.** "Unverified writes" is measured against promotions: a deployed SHA that is not a
   governor-approved promotion is an unverified write. Writes to main are integration and are not
   counted.
+
+Amended: 2027-01-01, governor (ADR-180) — "core-claude merges its own pull requests" no longer holds
+for the law and the files that guard it: those need the governor's approval to reach main.
 
 **Implementing pull requests, in order (all merged; deployed with 4ba18987 except #1199 and #1200, which go live with the next promotion):**
 1. #1142, then #1149 and #1152: `CLAUDE.md` working rules: main is not live; the governor
@@ -1980,6 +1985,32 @@ README, the repository's About text and the research directories saying the same
   engines that leave CORE at 4.0 (ADR-178 D2). Their READMEs say so; they get no support.
 
 Enforced by: not enforced.
+
+## ADR-180 — Separation of duties: law reaches main only with the governor's approval
+
+2027-01-01 · accepted: governor decision 2027-01-01; in force once ruleset `main-checks` requires
+review from code owners  
+**Why.** ADR-171 opened the law on main to the AI: from 2026-10-18, core-claude could write, commit
+and merge a change to `.intent/` with no one else involved, and only going live needed the governor.
+#1769 showed it on 2027-01-01. This decision closes that again: an AI does not change its own law.  
+**Decision.**
+- **D1 — Locked paths.** `.intent/`, `.specs/`, `.github/`, `CLAUDE.md`, `infra/claude-hooks/` and
+  `infra/core-law-setup`. The list is `.github/CODEOWNERS`; the governor's GitHub account is the
+  only owner. The list locks itself, because it lies in `.github/`.
+- **D2 — The approval.** A pull request that touches a locked path merges only after the governor
+  approves it on GitHub. A new commit cancels the approval. Green CI is still required.
+- **D3 — Ordinary code.** Every other pull request still merges by itself on green CI, with no
+  approval.
+- **D4 — Live.** Unchanged: only a promotion the governor approved runs live (ADR-171).
+- **D5 — The assistant's login.** core-claude-bot has no `workflow` scope, so it cannot push
+  changes to CI workflow files.
+
+**Limits.** An author cannot approve their own pull request on GitHub, so law the governor writes
+goes in through a pull request that another account opened. The lock covers the law's text, not the
+code under `src/` that reads and applies it; that code is held only by CI and by the promotion.  
+Enforced by: no ENFORCED rule cites ADR-180. GitHub enforces it: `.github/CODEOWNERS` and ruleset
+`main-checks` (24945231: a pull request is required, review from code owners, approvals dismissed
+on a new commit).
 
 ## Governor rulings
 

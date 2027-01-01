@@ -1,0 +1,12 @@
+# The law, and what guards it, reach main only with the governor's approval
+# (ADR-180). Ruleset `main-checks` enforces it: "Require review from Code Owners".
+# GitHub reads this file from the pull request's base branch, so a pull request
+# cannot unlock itself. A path that is not listed needs no approval.
+# The last matching line wins: add no line below these that covers the same paths.
+
+/.intent/                  @DariuszNewecki
+/.specs/                   @DariuszNewecki
+/.github/                  @DariuszNewecki
+/CLAUDE.md                 @DariuszNewecki
+/infra/claude-hooks/       @DariuszNewecki
+/infra/core-law-setup      @DariuszNewecki
