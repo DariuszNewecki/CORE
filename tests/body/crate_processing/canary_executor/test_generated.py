@@ -171,3 +171,94 @@ def test_CanaryExecutor_derive_metrics_from_audit():
     }
     for value in result.values():
         assert isinstance(value, float)
+
+
+# ID: f959771a-b380-4577-b8ff-ff45ba848dc0
+def test_CanaryExecutor_enforce():
+    # Disabled -> early return, no violations, metrics echoed back
+    disabled = CanaryExecutor(
+        {
+            "enabled": False,
+            "metrics": [{"name": "audit.errors", "threshold": 0, "direction": "less"}],
+        }
+    )
+    result = disabled.enforce({"audit.errors": 5})
+    assert result.passed is True
+    assert result.violations == []
+    assert result.metrics == {"audit.errors": 5}
+
+    # Normal pass: all metrics within thresholds, missing metric skipped
+    passing = CanaryExecutor(
+        {
+            "enabled": True,
+            "metrics": [
+                {"name": "audit.errors", "threshold": 0, "direction": "less"},
+                {"name": "tests.failed", "threshold": 0.5, "direction": "less"},
+                {"name": "coverage", "threshold": 80, "direction": "greater"},
+                {"name": "missing.metric", "threshold": 1, "direction": "less"},
+            ],
+            "abort_conditions": ["audit:level=error", "tests:failed>0"],
+        }
+    )
+    ok_metrics = {"audit.errors": 0, "tests.failed": 0.0, "coverage": 90.0}
+    result = passing.enforce(ok_metrics)
+    assert result.passed is True
+    assert result.violations == []
+    assert result.metrics == ok_metrics
+
+    # `less` violation: actual > threshold
+    less_fail = CanaryExecutor(
+        {
+            "enabled": True,
+            "metrics": [{"name": "audit.errors", "threshold": 0, "direction": "less"}],
+        }
+    )
+    result = less_fail.enforce({"audit.errors": 3.0})
+    assert result.passed is False
+    assert result.violations == ["Metric 'audit.errors' failed: 3.0 > 0.0"]
+
+    # `greater` violation: actual < threshold
+    greater_fail = CanaryExecutor(
+        {
+            "enabled": True,
+            "metrics": [{"name": "coverage", "threshold": 80, "direction": "greater"}],
+        }
+    )
+    result = greater_fail.enforce({"coverage": 50.0})
+    assert result.passed is False
+    assert result.violations == ["Metric 'coverage' failed: 50.0 < 80.0"]
+
+    # Default direction is "less" when omitted
+    default_dir = CanaryExecutor(
+        {
+            "enabled": True,
+            "metrics": [{"name": "audit.errors", "threshold": 1}],
+        }
+    )
+    result = default_dir.enforce({"audit.errors": 2.0})
+    assert result.passed is False
+    assert result.violations == ["Metric 'audit.errors' failed: 2.0 > 1.0"]
+    result = default_dir.enforce({"audit.errors": 1.0})
+    assert result.passed is True
+    assert result.violations == []
+
+    # Abort conditions trigger independently of metric rules
+    abort = CanaryExecutor(
+        {
+            "enabled": True,
+            "metrics": [],
+            "abort_conditions": ["audit:level=error", "tests:failed>0"],
+        }
+    )
+    result = abort.enforce({"audit.errors": 1, "tests.failed": 2})
+    assert result.passed is False
+    assert "Abort condition triggered: audit:level=error" in result.violations
+    assert "Abort condition triggered: tests:failed>0" in result.violations
+
+    result = abort.enforce({})
+    assert result.passed is True
+    assert result.violations == []
+
+    result = abort.enforce({"audit.errors": 1, "tests.failed": 0})
+    assert result.passed is False
+    assert result.violations == ["Abort condition triggered: audit:level=error"]
