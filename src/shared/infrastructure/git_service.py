@@ -523,6 +523,36 @@ class GitService:
             return result.returncode == 0
         raise RuntimeError(f"Git command failed: {result.stderr or result.stdout}")
 
+    # ID: 0775b188-eab5-4ef9-bf2b-679dd769f94b
+    def arrivals(self, since: datetime) -> dict[str, datetime]:
+        """The commits this checkout's HEAD holds now and did not hold at
+        *since*, each with the moment HEAD moved to hold it.
+
+        That moment comes from HEAD's reflog: a commit's own date says when it
+        was made, which can be a day before this checkout moved on to it.
+        Raises ValueError when there is no reflog to say it."""
+        moves = [
+            (sha, datetime.fromisoformat(selector[selector.index("{") + 1 : -1]))
+            for sha, selector in (
+                line.split(" ", 1)
+                for line in self._run_command(
+                    ["log", "-g", "--date=iso-strict", "--format=%H %gd", "HEAD"]
+                ).splitlines()
+            )
+        ][::-1]
+        if not moves:
+            raise ValueError("HEAD has no reflog: no telling when a commit arrived")
+        earlier = [move for move in moves if move[1] <= since]
+        held = (earlier or moves)[-1 if earlier else 0][0]
+        arrived: dict[str, datetime] = {}
+        for sha, moved_at in moves[len(earlier) :]:
+            for gone in self._run_command(["rev-list", f"{sha}..{held}"]).split():
+                arrived.pop(gone, None)
+            for new in self._run_command(["rev-list", f"{held}..{sha}"]).split():
+                arrived[new] = moved_at
+            held = sha
+        return arrived
+
     # ID: ea1de1a7-3497-481e-a09e-4a95e771a931
     def added_paths(self, base: str, head: str) -> list[str]:
         """Paths added between two commits (repo-relative, unquoted)."""

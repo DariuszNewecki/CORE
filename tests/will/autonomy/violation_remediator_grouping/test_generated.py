@@ -11,7 +11,7 @@ def test_log_delegated():
         {
             "id": "entry-123",
             "payload": {
-                "check_id": "RULE_001",
+                "rule": "RULE_001",
                 "file_path": "src/foo/bar.py",
             },
             "_map_entry": {"description": "Requires human review"},
@@ -51,9 +51,9 @@ from will.autonomy.violation_remediator_grouping import group_findings
 
 # ID: efe6d277-c428-412b-bbfe-fccc32219efa
 def test_group_findings():
-    finding_rule = {"payload": {"check_id": "rule.a", "file_path": "src/foo.py"}}
-    finding_flow = {"payload": {"check_id": "flow.b"}}
-    finding_delegate = {"payload": {"check_id": "delegate.c"}}
+    finding_rule = {"payload": {"rule": "rule.a", "file_path": "src/foo.py"}}
+    finding_flow = {"payload": {"rule": "flow.b"}}
+    finding_delegate = {"payload": {"rule": "delegate.c"}}
     finding_unmappable = {"payload": {"rule": "unknown.d"}}
 
     remediation_map = {
@@ -119,10 +119,10 @@ from will.autonomy.violation_remediator_grouping import rules_of
 # ID: 52a1a52e-1625-44a7-8603-cf1f378fce35
 def test_rules_of():
     findings = [
-        {"payload": {"check_id": "rule-a"}},
-        {"payload": {"check_id": "rule-a"}},
+        {"payload": {"rule": "rule-a"}},
+        {"payload": {"rule": "rule-a"}},
         {"payload": {"rule": "rule-b"}},
-        {"payload": {"check_id": "rule-c", "rule": "ignored"}},
+        {"payload": {"rule": "rule-c"}},
         {"payload": {}},
     ]
 

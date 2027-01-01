@@ -93,12 +93,10 @@ async def test_resolve_entries_records_subsuming_proposal_id(
 
     payload_a = {
         "file_path": "src/test_fixture_subsume_a.py",
-        "check_id": "workflow.ruff_format_check",
         "rule": "workflow.ruff_format_check",
     }
     payload_b = {
         "file_path": "src/test_fixture_subsume_b.py",
-        "check_id": "workflow.ruff_format_check",
         "rule": "workflow.ruff_format_check",
     }
 

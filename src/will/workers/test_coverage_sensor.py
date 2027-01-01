@@ -134,7 +134,11 @@ class TestCoverageSensor(ScheduledWorker):
                 artifact_type=self._artifact_type,
                 sub_namespace=self._rule_namespace,
                 identity_key_value=source_file,
-                payload={"source_file": source_file},
+                payload={
+                    "rule": self._rule_namespace,
+                    "file_path": source_file,
+                    "source_file": source_file,
+                },
             )
             posted += 1
             logger.debug("TestCoverageSensor: posted finding for %s", source_file)

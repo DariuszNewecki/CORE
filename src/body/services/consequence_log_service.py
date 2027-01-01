@@ -27,6 +27,12 @@ logger = getLogger(__name__)
 _CFG_CL = load_operational_config().consequence_log
 
 
+def _rule_of(payload: dict | None) -> str | None:
+    """A finding's rule. Findings from before 2027-01-02 can say ``rule_id``."""
+    payload = payload or {}
+    return payload.get("rule") or payload.get("rule_id")
+
+
 # ID: 27090aa7-2f6b-4261-ad36-9a19e739c2ad
 class ConsequenceLogService:
     """
@@ -310,8 +316,9 @@ class ConsequenceLogService:
                 "entry_id": r.entry_id,
                 "subject": r.subject,
                 "status": r.status,
-                "check_id": (r.payload or {}).get("check_id"),
-                "rule_id": (r.payload or {}).get("rule_id"),
+                # One rule under both names the API answer has.
+                "check_id": _rule_of(r.payload),
+                "rule_id": _rule_of(r.payload),
                 "file_path": (r.payload or {}).get("file_path"),
                 "severity": (r.payload or {}).get("severity"),
                 "evidence": (r.payload or {}).get("context"),

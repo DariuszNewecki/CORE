@@ -84,7 +84,7 @@ async def test_create_proposal():
             "id": "finding-1",
             "payload": {
                 "file_path": "src/foo.py",
-                "check_id": "some_rule",
+                "rule": "some_rule",
             },
         },
         {

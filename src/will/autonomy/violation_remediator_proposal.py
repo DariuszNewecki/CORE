@@ -145,12 +145,7 @@ async def create_proposal(
         }
     )
 
-    rules = sorted(
-        {
-            f["payload"].get("check_id") or f["payload"].get("rule", "unknown")
-            for f in findings
-        }
-    )
+    rules = sorted({f["payload"].get("rule") or "unknown" for f in findings})
 
     # finding_ids is the exact set submit_mapped_proposal defers in the same
     # transaction that persists this row, making the proposal→finding read

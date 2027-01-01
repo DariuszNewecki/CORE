@@ -345,7 +345,7 @@ class RemediationCeremony(CrateCanaryMixin, ContextMixin):
         mapped_actions: set[str] = set()
         for finding in findings:
             payload = finding.get("payload") or {}
-            rule = payload.get("rule") or payload.get("check_id") or ""
+            rule = payload.get("rule") or ""
             entry = remediation_map.get(rule)
             if entry and entry.get("status") == "ACTIVE":
                 mapped_actions.add(entry["action"])

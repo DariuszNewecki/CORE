@@ -31,12 +31,7 @@ def entry_id(finding: dict[str, Any]) -> str:
 # ID: f88cae17-98bb-4727-bab0-95e1ac69cb01
 def rules_of(findings: list[dict[str, Any]]) -> list[str]:
     """Deduplicated rule list from findings — used in completion report."""
-    return list(
-        {
-            f["payload"].get("check_id") or f["payload"].get("rule", "unknown")
-            for f in findings
-        }
-    )
+    return list({f["payload"].get("rule") or "unknown" for f in findings})
 
 
 @dataclass
@@ -64,7 +59,7 @@ def group_findings(
     """
     groups = FindingGroups()
     for finding in open_findings:
-        rule = finding["payload"].get("check_id") or finding["payload"].get("rule", "")
+        rule = finding["payload"].get("rule") or ""
         entry = remediation_map.get(rule)
 
         if entry and entry.get("status") == "DELEGATE":
@@ -93,9 +88,7 @@ def group_findings(
 def log_delegated(delegate: list[dict[str, Any]]) -> None:
     """One [DELEGATE] log line per finding that needs a human decision."""
     for finding in delegate:
-        rule = finding["payload"].get("check_id") or finding["payload"].get(
-            "rule", "unknown"
-        )
+        rule = finding["payload"].get("rule") or "unknown"
         file_path = finding["payload"].get("file_path", "unknown")
         map_entry = finding.get("_map_entry", {})
         description = map_entry.get("description", "")
