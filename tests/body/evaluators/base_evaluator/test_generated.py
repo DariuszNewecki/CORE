@@ -104,3 +104,41 @@ def test_BaseEvaluator() -> None:
     assert res_empty_rationale.metadata == {}
     assert res_empty_rationale.phase is ComponentPhase.AUDIT
     assert res_empty_rationale.component_id == "dummy-evaluator"
+
+
+# ID: 8fd26c10-3d83-48d9-8225-2505c3da9753
+def test_component_id():
+    # BaseEvaluator is abstract; provide a concrete subclass implementing
+    # component_id and execute so it can be instantiated.
+    class _ConcreteEvaluator(BaseEvaluator):
+        @property
+        # ID: 2a93b3b1-6335-4413-a62a-c7f20e520797
+        def component_id(self) -> str:
+            return "concrete-evaluator"
+
+        # ID: 7579d4b5-5455-4f91-b216-13b4a32b8517
+        def execute(self, *args, **kwargs):  # pragma: no cover - minimal stub
+            return None
+
+    evaluator = _ConcreteEvaluator()
+
+    # Normal case: component_id is a class-level identifier, independent of context.
+    ident = evaluator.component_id
+    assert isinstance(ident, str)
+    assert ident == "concrete-evaluator"
+
+    # Stable across instances and unaffected by context construction.
+    other = _ConcreteEvaluator()
+    other.context = object()
+    assert other.component_id == ident
+    assert other.component_id == evaluator.component_id
+
+    # Accessing twice yields the same value (no per-call randomness / mutation).
+    assert evaluator.component_id == evaluator.component_id
+
+    # Direct instantiation of the abstract base must fail.
+    try:
+        BaseEvaluator()  # type: ignore[abstract]
+        raise AssertionError("BaseEvaluator should not be instantiable")
+    except TypeError:
+        pass
