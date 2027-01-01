@@ -339,3 +339,29 @@ def test_ActionRegistry_register():
         assert registry._actions["ACT-1"] is first
         assert "CHK-9" not in registry._remediates_index
         assert mock_logger.warning.call_count == 1
+
+
+# ID: a70e5a4f-e575-4be0-85b3-9fd01248b48d
+def test_ActionRegistry_get():
+    # Normal case: an existing action definition is returned unchanged
+    registry = ActionRegistry()
+    sentinel = object()
+    registry._actions["act-1"] = sentinel
+
+    result = registry.get("act-1")
+    assert result is sentinel
+
+    # Missing ID returns None (early return via dict.get default)
+    assert registry.get("missing-id") is None
+    assert registry.get("act-1-extra") is None
+
+    # Key lookup must be exact — reverse index entries must not leak in
+    registry._remediates_index["check-1"] = "act-1"
+    assert registry.get("check-1") is None
+
+    # Registry is isolated: a freshly built instance has no entries
+    assert ActionRegistry().get("act-1") is None
+
+    # Empty string key behaves like any other lookup
+    registry._actions[""] = sentinel
+    assert registry.get("") is sentinel
