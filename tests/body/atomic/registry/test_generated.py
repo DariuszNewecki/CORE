@@ -476,3 +476,142 @@ def test_ActionRegistry_apply_risk_config():
     assert action_a.artifact_type == ()
     assert action_b.impact_level == "medium"
     assert action_b.artifact_type == ("code",)
+
+
+from body.atomic.registry import register_action
+
+
+# ID: 9defb5cf-5f1d-4b49-b52a-c8a9c6e4d44d
+def test_register_action():
+    import body.atomic.registry as registry_mod
+
+    # --- Normal case: valid async action gets registered, func returned ---
+    # ID: 4352c8f9-0d2e-4a3a-b0f8-3bc6254bf8ca
+    async def good_action(ctx=None):
+        return None
+
+    registry_mock = MagicMock()
+    logger_mock = MagicMock()
+
+    with (
+        patch.object(registry_mod, "action_registry", registry_mock),
+        patch.object(registry_mod, "logger", logger_mock),
+        patch.object(
+            registry_mod, "_validate_action_signature", return_value=None
+        ) as validate_mock,
+        patch.object(
+            registry_mod, "ActionDefinition", wraps=registry_mod.ActionDefinition
+        ) as defn_cls,
+    ):
+        decorator = register_action(
+            action_id="act.one",
+            description="does a thing",
+            category="read",
+            policies=["p1"],
+            requires_db=True,
+            requires_vectors=True,
+            remediates=None,
+            runs_candidate_code=True,
+        )
+
+        returned = decorator(good_action)
+
+        # The original function is returned unchanged
+        assert returned is good_action
+
+        # Signature validation was performed exactly once on the function
+        assert validate_mock.call_count == 1
+        assert validate_mock.call_args[0][0] is good_action
+
+        # ActionDefinition constructed with expected fields (remediates None -> [])
+        assert defn_cls.call_count == 1
+        kwargs = defn_cls.call_args.kwargs
+        assert kwargs["action_id"] == "act.one"
+        assert kwargs["description"] == "does a thing"
+        assert kwargs["category"] == "read"
+        assert kwargs["policies"] == ["p1"]
+        assert kwargs["executor"] is good_action
+        assert kwargs["requires_db"] is True
+        assert kwargs["requires_vectors"] is True
+        assert kwargs["remediates"] == []
+        assert kwargs["runs_candidate_code"] is True
+
+        # Registry received the definition
+        assert registry_mock.register.call_count == 1
+        registered = registry_mock.register.call_args[0][0]
+        assert registered.action_id == "act.one"
+
+        # Debug log emitted with the action id
+        assert logger_mock.debug.call_count == 1
+
+    # --- remediates list is passed through when provided ---
+    # ID: df981bec-1dc6-45b0-ace8-dc06eacc650d
+    async def good_action_two(ctx=None):
+        return None
+
+    registry_mock2 = MagicMock()
+    logger_mock2 = MagicMock()
+
+    with (
+        patch.object(registry_mod, "action_registry", registry_mock2),
+        patch.object(registry_mod, "logger", logger_mock2),
+        patch.object(registry_mod, "_validate_action_signature", return_value=None),
+        patch.object(
+            registry_mod, "ActionDefinition", wraps=registry_mod.ActionDefinition
+        ) as defn_cls2,
+    ):
+        decorator2 = register_action(
+            action_id="act.two",
+            description="fixes things",
+            category="write",
+            policies=["p2"],
+            remediates=["purity.stable_id_anchor", "linkage.assign_ids"],
+        )
+        decorator2(good_action_two)
+
+        kwargs2 = defn_cls2.call_args.kwargs
+        assert kwargs2["remediates"] == [
+            "purity.stable_id_anchor",
+            "linkage.assign_ids",
+        ]
+        assert kwargs2["requires_db"] is False
+        assert kwargs2["requires_vectors"] is False
+        assert kwargs2["runs_candidate_code"] is False
+        assert registry_mock2.register.call_count == 1
+
+    # --- Failure case: validation raising TypeError is wrapped with action id ---
+    # ID: 0c966832-8dd9-42b5-959d-8970d4197689
+    def bad_func():
+        return None  # not async, but validation is mocked to fail
+
+    registry_mock3 = MagicMock()
+    logger_mock3 = MagicMock()
+
+    # ID: 6ae8d4a1-ef30-44b3-bcbe-52d90d0b0b48
+    def failing_validate(fn):
+        raise TypeError("must be async")
+
+    with (
+        patch.object(registry_mod, "action_registry", registry_mock3),
+        patch.object(registry_mod, "logger", logger_mock3),
+        patch.object(
+            registry_mod, "_validate_action_signature", side_effect=failing_validate
+        ),
+    ):
+        decorator3 = register_action(
+            action_id="act.bad",
+            description="bad one",
+            category="read",
+            policies=[],
+        )
+
+        with pytest.raises(TypeError) as excinfo:
+            decorator3(bad_func)
+
+        msg = str(excinfo.value)
+        assert "Cannot register action 'act.bad'" in msg
+        assert "must be async" in msg
+
+        # Registration never happened on validation failure
+        assert registry_mock3.register.call_count == 0
+        assert logger_mock3.debug.call_count == 0
