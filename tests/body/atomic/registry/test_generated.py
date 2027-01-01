@@ -365,3 +365,39 @@ def test_ActionRegistry_get():
     # Empty string key behaves like any other lookup
     registry._actions[""] = sentinel
     assert registry.get("") is sentinel
+
+
+# ID: 9ae1bf17-17b7-48f1-8c72-a247c1d06ef6
+def test_ActionRegistry_get_by_category() -> None:
+    registry = ActionRegistry()
+
+    # Empty registry returns an empty list
+    assert registry.get_by_category("security") == []
+
+    sec_a = SimpleNamespace(category="security", action_id="sec-a")
+    sec_b = SimpleNamespace(category="security", action_id="sec-b")
+    perf_a = SimpleNamespace(category="performance", action_id="perf-a")
+
+    registry._actions["sec-a"] = sec_a
+    registry._actions["perf-a"] = perf_a
+    registry._actions["sec-b"] = sec_b
+
+    # Normal case: returns only matching category, preserving insertion order
+    result = registry.get_by_category("security")
+    assert result == [sec_a, sec_b]
+    assert all(a.category == "security" for a in result)
+
+    assert registry.get_by_category("performance") == [perf_a]
+    assert registry.get_by_category("documentation") == []
+
+    # Removing the last matching action yields an empty list
+    del registry._actions["perf-a"]
+    assert registry.get_by_category("performance") == []
+
+    # Category comparison is strict equality: a non-matching category is excluded
+    registry._actions["sec-c"] = SimpleNamespace(
+        category="documentation", action_id="sec-c"
+    )
+    result = registry.get_by_category("security")
+    assert result == [sec_a, sec_b]
+    assert all(a.category == "security" for a in result)
