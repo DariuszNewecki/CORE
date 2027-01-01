@@ -299,7 +299,7 @@ strategic_auditor:
 # #1703: the daily cleaning of the development checkout. "report" only writes the
 # list, "delete" also deletes. Without these values nothing is deleted.
 checkout_cleaner:
-  mode: report
+  mode: delete
   tmp_days: 7
   worktree_days: 7
   branch_days: 7
