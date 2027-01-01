@@ -6676,4 +6676,5 @@ INSERT INTO core._migrations (id, reconciled) VALUES ('20261016_1105_remove_test
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261102_1390_system_config_row.sql', false);
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261223_896_blackboard_subject_prefix_index.sql', false);
 INSERT INTO core._migrations (id, reconciled) VALUES ('20261231_claude_sonnet_5_5_rate.sql', false);
+INSERT INTO core._migrations (id, reconciled) VALUES ('20270101_deepseek_flash_rate.sql', false);
 -- CORE-LEDGER-SEED-END

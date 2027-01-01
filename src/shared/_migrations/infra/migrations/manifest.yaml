@@ -86,6 +86,7 @@ migrations:
     - 20261102_1390_system_config_row.sql
     - 20261223_896_blackboard_subject_prefix_index.sql
     - 20261231_claude_sonnet_5_5_rate.sql
+    - 20270101_deepseek_flash_rate.sql
 
   # -- per-migration verification probes (ADR-162 D3/D6/D12 §2) --------------
   # Each `verify` returns one boolean. Structural probes read the catalog;
@@ -335,6 +336,13 @@ migrations:
                            where model_snapshot = 'claude-sonnet-5-5'
                              and effective_from = '2026-12-31 00:00:00+00'
                              and (input_per_mtok, output_per_mtok) <> (2, 10))
+    # As above: it checks the prices when they are there, and does not demand them.
+    20270101_deepseek_flash_rate.sql:
+      verify: >-
+        select not exists (select 1 from core.llm_resource_rates
+                           where model_snapshot in ('deepseek-flash', 'deepseek-chat')
+                             and effective_from = '2027-01-01 00:00:00+00'
+                             and (input_per_mtok, output_per_mtok) <> (0.3, 1.2))
 
   # -- declared baselines (ADR-162 D3/D4) ----------------------------------
   # `status` suggests the LATEST baseline whose probes all hold (read-only);
