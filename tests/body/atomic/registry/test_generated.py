@@ -179,3 +179,110 @@ def test_ActionDefinition() -> None:
         "remediates",
         "runs_candidate_code",
     }
+
+
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from body.atomic.registry import ActionRegistry
+
+
+# ID: 54cc42ee-7587-47c7-b3c6-a3970cd18707
+def test_ActionRegistry():
+    # Build lightweight stand-ins for ActionDefinition / ActionCategory
+    class _Cat:
+        def __init__(self, name):
+            self.name = name
+
+        def __eq__(self, other):
+            return isinstance(other, _Cat) and other.name == self.name
+
+    cat_a = _Cat("A")
+    cat_b = _Cat("B")
+
+    # ID: ca41cec3-8a0d-4877-8245-b63789ddd0e5
+    def make_def(action_id, category, remediates=()):
+        return SimpleNamespace(
+            action_id=action_id,
+            category=category,
+            remediates=tuple(remediates),
+            impact_level=None,
+            artifact_type=(),
+        )
+
+    reg = ActionRegistry()
+
+    # register + get
+    d1 = make_def("a1", cat_a, remediates=("c1", "c2"))
+    d2 = make_def("a2", cat_a, remediates=("c2", "c3"))
+    d3 = make_def("a3", cat_b)
+
+    with patch("body.atomic.registry.logger") as mock_logger:
+        reg.register(d1)
+        reg.register(d2)
+        reg.register(d3)
+
+        # duplicate registration raises ValueError
+        try:
+            reg.register(d1)
+            assert False, "expected ValueError on duplicate registration"
+        except ValueError as exc:
+            assert "a1" in str(exc)
+
+        # duplicate check_id 'c2' was already claimed by 'a1' -> warning + keep first claim
+        assert mock_logger.warning.called
+        assert reg._remediates_index["c2"] == "a1"
+
+    assert reg._remediates_index == {"c1": "a1", "c2": "a1", "c3": "a2"}
+
+    # get: found and missing
+    assert reg.get("a1") is d1
+    assert reg.get("missing") is None
+
+    # get_by_category
+    assert reg.get_by_category(cat_a) == [d1, d2]
+    assert reg.get_by_category(cat_b) == [d3]
+    assert reg.get_by_category(_Cat("C")) == []
+
+    # list_all
+    assert reg.list_all() == [d1, d2, d3]
+
+    # apply_risk_config: missing entry -> ConstitutionalError
+    with patch("body.atomic.registry.ConstitutionalError", Exception):
+        try:
+            reg.apply_risk_config({"a1": "high"})
+            assert False, "expected error for missing registered actions"
+        except Exception as exc:
+            msg = str(exc)
+            assert "a2" in msg and "a3" in msg
+
+    # apply_risk_config: success path (local imports patched at defining module)
+    mapping = {
+        "a1": "high",
+        "a2": {"impact_level": "low", "artifact_types": ["x", "y"]},
+        "a3": {"impact_level": "medium"},
+    }
+    with (
+        patch(
+            "shared.infrastructure.intent.action_risk._extract_impact_level",
+            side_effect=lambda aid, raw: (
+                raw if isinstance(raw, str) else raw["impact_level"]
+            ),
+        ) as m_impl,
+        patch(
+            "shared.infrastructure.intent.action_risk._extract_artifact_types",
+            side_effect=lambda raw: (
+                () if isinstance(raw, str) else tuple(raw.get("artifact_types", ()))
+            ),
+        ) as m_art,
+    ):
+        reg.apply_risk_config(mapping)
+
+    assert d1.impact_level == "high"
+    assert d1.artifact_type == ()
+    assert d2.impact_level == "low"
+    assert d2.artifact_type == ("x", "y")
+    assert d3.impact_level == "medium"
+    assert d3.artifact_type == ()
+    assert m_impl.call_count == 3
+    assert m_art.call_count == 3
