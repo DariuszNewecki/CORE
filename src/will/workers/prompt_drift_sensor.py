@@ -11,25 +11,64 @@ governed_prompts.yaml, compares against a persisted baseline, and posts a
 prompt::drift::<name> finding for any prompt whose content changed since the
 last cycle. The baseline is stored as a blackboard report so the sensor
 survives daemon restarts without false-drift alerts.
+
+In an installed release CORE's own prompts come from that release, and its
+promotion was the governor's review. There the sensor compares each prompt in
+use with the release's commit instead: the same text is no alarm and closes an
+open one, another text is an alarm that stays, and a commit that cannot be read
+approves nothing. A prompt that is merged but not promoted is not in use.
 """
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
+from importlib.resources.abc import Traversable
 from pathlib import Path
 from typing import Any
 
+from shared.infrastructure.bundled_prompts import (
+    prompt_artifact,
+    release_prompt,
+    uses_release_prompts,
+)
+from shared.infrastructure.code_identity import (
+    read_release_identity,
+    release_metadata_path,
+)
 from shared.logger import getLogger
 from shared.workers.scheduled_worker import ScheduledWorker
+from will.autonomy.alarms import close_alarm
 
 
 logger = getLogger(__name__)
+
+_DRIFT = "prompt::drift::"
+# One alarm for all prompts: none of them could be compared.
+_RELEASE_UNREADABLE = "prompt::release_unreadable"
 
 
 def _diff_file_hashes(prior: dict[str, str], current: dict[str, str]) -> list[str]:
     """Return filenames whose hash changed or that are new/removed."""
     all_keys = prior.keys() | current.keys()
     return [k for k in sorted(all_keys) if prior.get(k) != current.get(k)]
+
+
+def _blob_ids(folder: Traversable, prefix: str = "") -> dict[str, str]:
+    """Path inside *folder* -> git blob id, for every file under it."""
+    ids: dict[str, str] = {}
+    for entry in folder.iterdir():
+        if entry.is_dir():
+            if entry.name != "__pycache__":
+                ids.update(_blob_ids(entry, f"{prefix}{entry.name}/"))
+            continue
+        content = entry.read_bytes()
+        header = b"blob %d\0" % len(content)
+        # git's own file id, not a security measure
+        ids[prefix + entry.name] = hashlib.sha1(
+            header + content, usedforsecurity=False
+        ).hexdigest()
+    return ids
 
 
 # ID: f837f009-1f3c-4c9c-a5a8-411f29fa9b6a
@@ -80,6 +119,12 @@ class PromptDriftSensor(ScheduledWorker):
             for entry in governed
             if entry.get("name")
         }
+
+        if self._core_context is not None and uses_release_prompts(
+            self._prompts_root()
+        ):
+            await self._compare_with_release(anchors_by_name)
+            return
 
         git_commit = self._get_current_commit()
 
@@ -138,6 +183,119 @@ class PromptDriftSensor(ScheduledWorker):
                 len(current_hashes),
             )
 
+    async def _compare_with_release(
+        self, anchors_by_name: dict[str, list[str]]
+    ) -> None:
+        """Alarm on each prompt in use that is not the running release's, and
+        close the alarms about those that are."""
+        try:
+            release, changed = await asyncio.to_thread(
+                self._changed_since_release, list(anchors_by_name)
+            )
+        except (OSError, RuntimeError, ValueError) as exc:
+            await self.post_finding(
+                subject=_RELEASE_UNREADABLE,
+                payload={
+                    "message": (
+                        "CORE could not compare the AI texts in use with the running "
+                        f"release, so none of them counts as approved: {exc}"
+                    ),
+                    "rule": "ai.prompt.governed_change_requires_review",
+                },
+                resolution_mechanism="human",
+            )
+            return
+
+        short = release[:12]
+        for name, files in changed.items():
+            if not files:
+                continue
+            await self.post_finding(
+                subject=f"{_DRIFT}{name}",
+                payload={
+                    "message": (
+                        f"The AI text '{name}' in use differs from the running "
+                        f"release {short}: {', '.join(files)}. Nobody approved it."
+                    ),
+                    "prompt_name": name,
+                    "adr_anchor": anchors_by_name[name],
+                    "changed_files": files,
+                    "git_commit": release,
+                    "rule": "ai.prompt.governed_change_requires_review",
+                },
+                resolution_mechanism="human",
+            )
+        for subject in await self._open_alarms():
+            name = subject.removeprefix(_DRIFT)
+            if subject == _RELEASE_UNREADABLE:
+                reason = f"the running release {short} can be read again"
+            elif changed.get(name) == []:
+                reason = (
+                    f"the text in use is the one of the running release {short}, "
+                    "approved with its promotion"
+                )
+            else:
+                continue
+            await close_alarm(
+                subject,
+                reason=reason,
+                resolved_by=self.declaration_name,
+                evidence={"release": release},
+            )
+
+        # The baseline goes on: an older release, after a rollback, reads it.
+        hashes = {name: self._compute_hashes(name) for name in changed}
+        await self.post_report(
+            subject="prompt_drift_sensor.baseline",
+            payload={
+                "hashes": {n: h for n, (h, _) in hashes.items() if h is not None},
+                "file_hashes": {n: f for n, (h, f) in hashes.items() if h is not None},
+                "checked": len(changed),
+                "drifted": [name for name, files in changed.items() if files],
+                "release": release,
+            },
+        )
+
+    def _changed_since_release(
+        self, names: list[str]
+    ) -> tuple[str, dict[str, list[str]]]:
+        """The running release's commit, and per prompt in use the files that
+        differ from that commit. Raises when the release cannot be read."""
+        release = read_release_identity(release_metadata_path()).split(":")[1]
+        git = self._core_context.git_service
+        root = self._prompts_root()
+        folder = root.relative_to(git.repo_path).as_posix()
+        committed = git.ls_tree_blobs(release, folder)
+        if not committed:
+            raise ValueError(f"commit {release} has no {folder}")
+        changed: dict[str, list[str]] = {}
+        for name in names:
+            artifact = prompt_artifact(root, name)
+            in_use = _blob_ids(artifact) if artifact.is_dir() else {}
+            prefix = f"{folder}/{name}/"
+            approved = {
+                path.removeprefix(prefix): blob
+                for path, blob in committed.items()
+                if path.startswith(prefix)
+            }
+            if not in_use and not approved:
+                logger.warning("PromptDriftSensor: no prompt '%s' in use.", name)
+                continue
+            changed[name] = _diff_file_hashes(approved, in_use)
+        return release, changed
+
+    async def _open_alarms(self) -> set[str]:
+        from body.services.blackboard_service import BlackboardQueryService
+
+        return await BlackboardQueryService().fetch_open_finding_subjects_by_prefix(
+            "prompt::%"
+        )
+
+    def _prompts_root(self) -> Path:
+        from shared.path_resolver import PathResolver
+
+        return PathResolver(self._core_context.git_service.repo_path).prompts_dir
+
     def _load_governed_prompts(self) -> list[dict[str, Any]]:
         from shared.infrastructure.intent.intent_repository import get_intent_repository
 
@@ -160,12 +318,8 @@ class PromptDriftSensor(ScheduledWorker):
         baseline so that changed_files can be reported accurately on the next
         drift cycle.
         """
-        from shared.path_resolver import PathResolver
-
-        prompt_dir: Path = (
-            PathResolver(self._core_context.git_service.repo_path).prompts_dir
-            / prompt_name
-        )
+        root = self._prompts_root()
+        prompt_dir = release_prompt(root, prompt_name) or root / prompt_name
         if not prompt_dir.is_dir():
             logger.warning(
                 "PromptDriftSensor: prompt directory not found: %s", prompt_dir

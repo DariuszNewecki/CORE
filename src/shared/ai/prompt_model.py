@@ -133,19 +133,10 @@ class PromptModelArtifact:
 
 
 def _resolve_artifact_dir(prompts_root: Path, name: str) -> Traversable:
-    """Repository artifact first; the wheel-bundled copy only when the
-    repository lacks *this* artifact (#909). Falls through to the repository
-    path when neither has it, so the caller's FileNotFoundError names the
-    repository location it looked at."""
-    repo_dir = prompts_root / name
-    if (repo_dir / "model.yaml").is_file():
-        return repo_dir
-    from shared.infrastructure.bundled_prompts import bundled_prompt
+    """Where *name* is read from; the rule is in ``bundled_prompts``."""
+    from shared.infrastructure.bundled_prompts import prompt_artifact
 
-    bundled = bundled_prompt(name)
-    if bundled is not None and bundled.joinpath("model.yaml").is_file():
-        return bundled
-    return repo_dir
+    return prompt_artifact(prompts_root, name)
 
 
 # ---------------------------------------------------------------------------

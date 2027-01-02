@@ -5,8 +5,13 @@
 The published ``core-runtime`` wheel carries the prompt corpus as package
 data under ``shared._prompts`` -- the wheel-side mirror of the repository's
 prompt root (``PathResolver.prompts_dir``). This module is the only place
-that names that package. Precedence everywhere is **repository first,
-bundle second**: a consumer looks at the repository's prompt root and falls
+that names that package. Two rules, both decided by :func:`release_prompt`:
+
+- **CORE's own prompts, in an installed release: the release's copy.** The
+  prompt is then the same commit as the code that uses it. The repository
+  CORE works on follows main, so its prompts are merged but perhaps not
+  promoted yet; they are never used, not even when the release lacks one.
+- **Everything else: repository first, bundle second.** A consumer looks at the repository's prompt root and falls
 back here only when the repository does not carry the artifact, so an
 adopter's own prompts always win and a missing artifact still surfaces as
 the loader's ordinary ``FileNotFoundError`` rather than as unrelated content.
@@ -33,6 +38,9 @@ from pathlib import Path
 
 
 _PROMPTS_PACKAGE = "shared._prompts"
+
+# Where the bundled corpus has its source in CORE's own repository.
+_OWN_PROMPTS_SUBDIR = ("src", "shared", "_prompts")
 
 # Package-only files that are not prompt payload (parity and listings skip them).
 _PACKAGE_MARKERS = frozenset({"__init__.py"})
@@ -63,6 +71,56 @@ def bundled_prompt(name: str) -> Traversable | None:
     return None
 
 
+# ID: b8235988-99b6-4868-bf95-2c270d9b2b97
+def uses_release_prompts(prompts_root: Path) -> bool:
+    """True when prompts asked for under *prompts_root* come from the release.
+
+    That is so when this process runs an installed release (``core-deploy``
+    wrote its identity) and *prompts_root* is the source of the bundled corpus.
+    An adopter's own prompt folder is neither, and a source checkout or plain
+    pip install has no release identity. An identity file that is there but
+    damaged still marks a release: its prompts are still the ones its code needs.
+    """
+    from shared.infrastructure.code_identity import release_metadata_path
+
+    return (
+        prompts_root.parts[-len(_OWN_PROMPTS_SUBDIR) :] == _OWN_PROMPTS_SUBDIR
+        and release_metadata_path().exists()
+    )
+
+
+# ID: d051936a-0828-41b8-b85b-bf538cef497f
+def release_prompt(prompts_root: Path, name: str) -> Traversable | None:
+    """The running release's prompt *name*, or None when the repository decides.
+
+    The result may not exist: then the release has no such prompt, and the
+    caller reports that instead of taking the repository's.
+    """
+    if not uses_release_prompts(prompts_root):
+        return None
+    return bundled_prompts_root().joinpath(name)
+
+
+# ID: 5902eac8-de72-4517-9500-978da5f2448b
+def prompt_artifact(prompts_root: Path, name: str) -> Traversable:
+    """The PromptModel artifact directory in use for *name* (#909, #1720).
+
+    The running release's for CORE's own prompts; otherwise the repository's,
+    and the bundled copy only when the repository lacks *this* artifact. When
+    none has it, the returned path does not exist and names where it was sought.
+    """
+    released = release_prompt(prompts_root, name)
+    if released is not None:
+        return released
+    repo_dir = prompts_root / name
+    if (repo_dir / "model.yaml").is_file():
+        return repo_dir
+    bundled = bundled_prompt(name)
+    if bundled is not None and bundled.joinpath("model.yaml").is_file():
+        return bundled
+    return repo_dir
+
+
 # ID: 60007f90-316a-4f2a-9748-e8a9d2d6630b
 def is_package_marker(relative_path: str) -> bool:
     """True for files that exist only to make the mirror importable."""
@@ -87,4 +145,7 @@ __all__ = [
     "bundled_prompts_as_path",
     "bundled_prompts_root",
     "is_package_marker",
+    "prompt_artifact",
+    "release_prompt",
+    "uses_release_prompts",
 ]

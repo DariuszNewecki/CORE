@@ -40,7 +40,7 @@ import yaml
 from rich.console import Console
 
 from shared.infrastructure.bundled_packs import bundled_packs_root
-from shared.infrastructure.bundled_prompts import bundled_prompt
+from shared.infrastructure.bundled_prompts import bundled_prompt, uses_release_prompts
 from shared.logger import getLogger
 from shared.path_resolver import PathResolver
 
@@ -325,9 +325,11 @@ def _format_signal_report(signals: dict[str, Any]) -> str:
 
 
 def _scout_prompt_dir(core_root: Path) -> Path | Traversable:
-    """The Scout prompt artifact: the repository's prompt root first, the bundle second."""
-    repo_dir = PathResolver(core_root).prompts_dir / _SCOUT_PROMPT
-    if repo_dir.is_dir():
+    """The Scout prompt artifact: the repository's prompt root first, the bundle
+    second; an installed release uses its own copy of CORE's prompts."""
+    prompts_dir = PathResolver(core_root).prompts_dir
+    repo_dir = prompts_dir / _SCOUT_PROMPT
+    if repo_dir.is_dir() and not uses_release_prompts(prompts_dir):
         return repo_dir
     bundled = bundled_prompt(_SCOUT_PROMPT)
     if bundled is None:

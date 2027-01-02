@@ -419,15 +419,20 @@ class PathResolver:
     def prompt(self, prompt_name: str) -> Path:
         """Resolve a named prompt directory or loose prompt file.
 
-        Repository first (``prompts_dir``), then the corpus bundled in the
-        installed wheel (#909). The bundle is returned only when it is a
+        In an installed release CORE's own prompts come from that release.
+        Otherwise repository first (``prompts_dir``), then the corpus bundled
+        in the installed wheel (#909). The bundle is returned only when it is a
         real filesystem path -- this is a path API, and a zipimported
         resource has none; use ``PromptModel.load`` to read such a bundle.
         """
+        from shared.infrastructure.bundled_prompts import (
+            bundled_prompt,
+            uses_release_prompts,
+        )
+
         candidate = self.prompts_dir / prompt_name
-        if candidate.exists():
+        if candidate.exists() and not uses_release_prompts(self.prompts_dir):
             return candidate
-        from shared.infrastructure.bundled_prompts import bundled_prompt
 
         bundled = bundled_prompt(prompt_name)
         if isinstance(bundled, Path):
