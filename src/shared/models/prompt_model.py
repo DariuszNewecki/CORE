@@ -148,16 +148,10 @@ class PromptModel:
                                is missing. Missing files are a constitutional
                                violation of the artifact contract.
         """
-        # #909: repository artifact first, wheel-bundled copy when the
-        # repository lacks this artifact; a genuinely missing artifact still
-        # raises below, naming the repository path.
-        artifact_dir: Traversable = settings.paths.prompts_dir / name
-        if not (artifact_dir / "model.yaml").is_file():
-            from shared.infrastructure.bundled_prompts import bundled_prompt
+        from shared.infrastructure.bundled_prompts import prompt_artifact
 
-            bundled = bundled_prompt(name)
-            if bundled is not None and bundled.joinpath("model.yaml").is_file():
-                artifact_dir = bundled
+        # A missing artifact raises below, naming the path it was sought at.
+        artifact_dir: Traversable = prompt_artifact(settings.paths.prompts_dir, name)
 
         model_yaml_path = artifact_dir / "model.yaml"
         system_txt_path = artifact_dir / "system.txt"

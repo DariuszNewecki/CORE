@@ -650,13 +650,17 @@ def runner_prompt_root(core_repo_root: Path) -> Iterator[Path]:
     never silently patched from the bundle. When the runner is an installed
     wheel with no prompt root at all (#909), the corpus bundled in the wheel
     is materialised through ``importlib.resources`` for the lifetime of the
-    block, which is what the assembly's file copies need.
+    block, which is what the assembly's file copies need. An installed release
+    always uses its own copy of CORE's prompts.
     """
-    from shared.infrastructure.bundled_prompts import bundled_prompts_as_path
+    from shared.infrastructure.bundled_prompts import (
+        bundled_prompts_as_path,
+        uses_release_prompts,
+    )
     from shared.path_resolver import PathResolver
 
     prompts_dir = PathResolver(core_repo_root).prompts_dir
-    if prompts_dir.is_dir():
+    if prompts_dir.is_dir() and not uses_release_prompts(prompts_dir):
         yield prompts_dir
         return
     with bundled_prompts_as_path() as bundled_root:
