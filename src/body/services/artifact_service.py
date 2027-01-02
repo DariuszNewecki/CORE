@@ -25,6 +25,23 @@ class ArtifactService:
     operations used by RepoEmbedderWorker.
     """
 
+    # ID: 8818aefb-9741-4b43-bd41-736c9505aadf
+    async def fetch_indexed_files(self) -> dict[str, set[str]]:
+        """Every collection in core.repo_artifacts with the files it is for."""
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            result = await session.execute(
+                text(
+                    "SELECT qdrant_collection, file_path FROM core.repo_artifacts"
+                    " WHERE qdrant_collection IS NOT NULL"
+                )
+            )
+            files: dict[str, set[str]] = {}
+            for collection, file_path in result.fetchall():
+                files.setdefault(collection, set()).add(file_path)
+            return files
+
     # ID: 5b5d1e10-9ee1-45da-971d-8c5663c445ff
     async def fetch_unembedded_artifacts(self, batch_size: int) -> list[dict[str, Any]]:
         """

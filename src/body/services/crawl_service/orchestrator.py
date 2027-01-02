@@ -10,11 +10,13 @@ delegates run_crawl() to this class.
 from __future__ import annotations
 
 import ast
+import asyncio
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from shared.infrastructure.intent.law_roots import law_glob, law_relpath
+from shared.infrastructure.git_service import GitService
+from shared.infrastructure.intent.law_roots import law_glob, law_path, law_relpath
 from shared.logger import getLogger
 
 from .symbol_processing import (
@@ -321,6 +323,21 @@ class CrawlOrchestrator:
                     total_known=len(existing_hashes),
                     total_walked=len(seen_paths),
                 )
+                if guard_state["trigger"] == "reap_too_large":
+                    # Too many to trust the walk alone. What git deleted is
+                    # gone for certain, however many: only the rest is judged
+                    # by the limits. Without this, one large clean-up stops
+                    # the reap for good, because the list never gets shorter.
+                    gone = await asyncio.to_thread(
+                        _deleted_in_git, repo_root, removed_paths
+                    )
+                    stats["orphans_reaped"] = await svc.delete_orphan_artifacts(gone)
+                    removed_paths = sorted(set(removed_paths) - set(gone))
+                    guard_state = _evaluate_reap_safety(
+                        removed_paths=removed_paths,
+                        total_known=len(existing_hashes) - len(gone),
+                        total_walked=len(seen_paths),
+                    )
                 stats["coherence_guard"] = guard_state
 
                 if guard_state["triggered"]:
@@ -334,12 +351,12 @@ class CrawlOrchestrator:
                         guard_state["total_walked"],
                         guard_state["total_known"],
                     )
-                    # orphans_reaped stays 0; the worker reads
+                    # The worker reads
                     # stats["coherence_guard"] and posts an OPEN finding for
                     # governor action.
                 else:
                     reaped = await svc.delete_orphan_artifacts(removed_paths)
-                    stats["orphans_reaped"] = reaped
+                    stats["orphans_reaped"] += reaped
                     logger.info(
                         "CrawlOrchestrator.run_crawl: reaped %d orphan "
                         "repo_artifacts row(s) for %d removed file(s) "
@@ -469,6 +486,17 @@ class CrawlOrchestrator:
             await svc.insert_artifact_symbol_links(artifact_id, links)
             stats["symbols_linked"] += len(links)
         return True
+
+
+def _deleted_in_git(repo_root: Path, paths: list[str]) -> list[str]:
+    """Those of *paths* that git deleted and that are not on disk. When git
+    cannot say, none: then the limits decide as before."""
+    try:
+        deleted = GitService(repo_root).deleted_paths()
+    except (OSError, RuntimeError) as exc:
+        logger.warning("CrawlOrchestrator: git did not list deletions: %s", exc)
+        return []
+    return [p for p in paths if p in deleted and not law_path(repo_root, p).exists()]
 
 
 # ID: 8c1f3a5e-7d9b-4e6c-a8f2-5b3d9c1e7a4f

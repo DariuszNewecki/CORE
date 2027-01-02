@@ -322,6 +322,16 @@ class GitService:
         except RuntimeError:
             return None
 
+    # ID: c6214c60-49de-4727-9eab-89e94df1d483
+    def deleted_paths(self) -> set[str]:
+        """Every path the history of HEAD deleted and HEAD does not have.
+
+        A renamed file's old path counts as deleted. Raises RuntimeError when
+        git cannot answer."""
+        log = ["log", "--no-renames", "--diff-filter=D", "--format=", "--name-only"]
+        ever = {p for p in self._run_raw([*log, "-z", "HEAD"]).split("\0") if p}
+        return ever - set(self.ls_tree_blobs("HEAD", "."))
+
     # ID: 715fe14e-e905-4032-9721-35bc67639ed7
     def status_porcelain(self) -> str:
         """Return the porcelain status output with all untracked files listed
