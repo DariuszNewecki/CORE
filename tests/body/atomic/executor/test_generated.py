@@ -435,3 +435,55 @@ def test_ActionExecutor_execute():
                     res = asyncio.run(executor.execute("test.action", write=True))
     assert res.ok is True
     assert res.data == {"x": 1}
+
+
+# ID: 1f03f233-5b56-4179-8ba1-70c54c8c5ee6
+def test_ActionExecutor_list_actions():
+    core_context = MagicMock()
+    category = MagicMock(name="sentinel_category")
+
+    with (
+        patch(
+            "body.atomic.executor.load_action_risk_raw", return_value={}
+        ) as mock_load_risk,
+        patch("body.atomic.executor.SandboxLifecycle", return_value=MagicMock()),
+        patch("body.atomic.executor.action_registry") as mock_registry,
+    ):
+        executor = ActionExecutor(core_context)
+
+        mock_registry.apply_risk_config.assert_called_once_with({})
+        mock_load_risk.assert_called_once_with()
+        assert executor.core_context is core_context
+        assert executor.registry is mock_registry
+
+        # Normal case: filtered by category
+        mock_registry.get_by_category.return_value = ["action_a"]
+        assert executor.list_actions(category) == ["action_a"]
+        mock_registry.get_by_category.assert_called_once_with(category)
+        mock_registry.list_all.assert_not_called()
+
+        # Normal case: no category -> list_all
+        mock_registry.list_all.return_value = ["action_a", "action_b"]
+        assert executor.list_actions() == ["action_a", "action_b"]
+        mock_registry.list_all.assert_called_once_with()
+
+        # Category passed as None explicitly -> list_all
+        mock_registry.list_all.reset_mock()
+        assert executor.list_actions(None) == ["action_a", "action_b"]
+        mock_registry.list_all.assert_called_once_with()
+
+        # Failure: underlying registry error propagates from get_by_category
+        mock_registry.get_by_category.side_effect = RuntimeError("registry boom")
+        try:
+            executor.list_actions(category)
+            raise AssertionError("expected RuntimeError from registry.get_by_category")
+        except RuntimeError as exc:
+            assert str(exc) == "registry boom"
+
+        # Failure: underlying registry error propagates from list_all
+        mock_registry.list_all.side_effect = RuntimeError("list_all boom")
+        try:
+            executor.list_actions()
+            raise AssertionError("expected RuntimeError from registry.list_all")
+        except RuntimeError as exc:
+            assert str(exc) == "list_all boom"
