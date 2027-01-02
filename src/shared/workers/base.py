@@ -364,14 +364,21 @@ class Worker(ABC):
         sub_namespace: str,
         identity_key_value: str,
         payload: dict[str, Any],
+        *,
+        resolution_mechanism: str = "reaudit",
     ) -> uuid.UUID:
         """Post a finding under the ADR-091 D2 canonical subject format.
 
-        See BlackboardPublisher.post_artifact_finding for the full contract.
+        ``resolution_mechanism="human"`` puts it in the governor's inbox. See
+        BlackboardPublisher.post_artifact_finding for the full contract.
         """
         self._cycle_post_count += 1
         return await self._blackboard.post_artifact_finding(
-            artifact_type, sub_namespace, identity_key_value, payload
+            artifact_type,
+            sub_namespace,
+            identity_key_value,
+            payload,
+            resolution_mechanism=resolution_mechanism,
         )
 
     # ID: 1b5d39a0-8d4c-475c-bcf5-5d50af2c6c2e

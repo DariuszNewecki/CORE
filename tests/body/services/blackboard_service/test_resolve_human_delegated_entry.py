@@ -48,9 +48,9 @@ async def _resolve_sql() -> str:
 async def test_matches_human_delegated_and_suppressed_only() -> None:
     sql = await _resolve_sql()
     assert (
-        "AND ( status = 'indeterminate' "
-        "OR (status = 'open' AND resolution_mechanism = 'human') "
-        "OR status = 'suppressed' )" in sql
+        "AND (status IN ('indeterminate', 'suppressed') OR ( entry_type = 'finding' "
+        "AND resolution_mechanism = 'human' "
+        "AND status IN ('open', 'claimed', 'indeterminate') ))" in sql
     )
 
 

@@ -117,6 +117,8 @@ class BlackboardPublisher:
         sub_namespace: str,
         identity_key_value: str,
         payload: dict[str, Any],
+        *,
+        resolution_mechanism: str = "reaudit",
     ) -> uuid.UUID:
         """Post a finding under the ADR-091 D2 canonical subject format.
 
@@ -162,7 +164,7 @@ class BlackboardPublisher:
         return await self.post_finding(
             subject=subject,
             payload=payload,
-            resolution_mechanism="reaudit",
+            resolution_mechanism=resolution_mechanism,
         )
 
     # ID: 9ca752ac-d9df-47b0-9314-0925f6963b00

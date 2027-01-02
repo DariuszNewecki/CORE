@@ -338,17 +338,22 @@ from api.v1.schemas import LaneFindingListResponse
 
 # ID: 0579f2c1-55b7-499f-b2c0-27cbf309a3d1
 def test_LaneFindingListResponse() -> None:
-    from api.v1.schemas import LaneFindingItem
+    from api.v1.schemas import GovernorInboxItem
 
-    item = LaneFindingItem.model_construct()
-    item.__dict__["severity"] = "medium"
+    item = GovernorInboxItem(
+        id="finding-1",
+        subject="log.partition_archival.failed",
+        payload={},
+        status="open",
+        copies=2,
+        for_lane=False,
+        close_command="core-admin workers resolve finding-1",
+    )
 
     response = LaneFindingListResponse(count=1, findings=[item])
 
     assert response.count == 1
-    assert len(response.findings) == 1
-    assert isinstance(response.findings[0], LaneFindingItem)
-    assert response.findings[0].severity == "medium"
+    assert response.findings == [item]
 
     empty = LaneFindingListResponse(count=0, findings=[])
     assert empty.count == 0

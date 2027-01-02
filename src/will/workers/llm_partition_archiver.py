@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING
 
 from shared.logger import getLogger
 from shared.workers.base import Worker
+from will.autonomy.alarms import close_alarm, failure_reasons
 
 
 if TYPE_CHECKING:
@@ -79,7 +80,7 @@ class LlmPartitionArchiverWorker(Worker):
             return
 
         if not result.ok:
-            errors = result.data.get("errors", [])
+            errors = failure_reasons(result.data)
             await self.post_finding(
                 "log.partition_archival.failed",
                 {
@@ -87,7 +88,7 @@ class LlmPartitionArchiverWorker(Worker):
                     "severity": "high",
                     "message": (
                         f"One or more partitions could not be archived "
-                        f"({len(errors)} error(s)) — verify DB connectivity (ADR-052)"
+                        f"({len(errors)} error(s)) — see the errors (ADR-052)"
                     ),
                 },
                 resolution_mechanism="human",
@@ -96,7 +97,7 @@ class LlmPartitionArchiverWorker(Worker):
             return
 
         archived = result.data.get("archived", [])
-        await self.post_report(
+        report_id = await self.post_report(
             "log.partition_archival.complete",
             {
                 "archived": archived,
@@ -104,6 +105,12 @@ class LlmPartitionArchiverWorker(Worker):
                 "retention_months": result.data.get("retention_months"),
                 "cutoff": result.data.get("cutoff"),
             },
+        )
+        await close_alarm(
+            "log.partition_archival.failed",
+            reason="a later archiving run succeeded",
+            resolved_by=self.declaration_name,
+            evidence={"run_report_id": str(report_id)},
         )
         if archived:
             logger.info(

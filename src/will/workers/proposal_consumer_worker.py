@@ -42,6 +42,7 @@ from shared.infrastructure.intent.operational_config import load_operational_con
 from shared.infrastructure.principal_binding import GOVERNOR
 from shared.logger import getLogger
 from shared.workers.base import Worker
+from will.autonomy.alarms import close_alarm
 from will.autonomy.daily_spend_cap import INSTRUMENT as SPEND_CAP_INSTRUMENT
 from will.autonomy.daily_spend_cap import (
     TEST_GEN_FLOW,
@@ -70,6 +71,8 @@ logger = getLogger(__name__)
 
 # Conservative — each proposal may touch multiple files
 _CFG = load_operational_config().workers.proposal_consumer
+_SPEND_CAP_ALARM = "test_generation.daily_spend_cap_reached"
+_ALARM_LIMIT = 1000
 
 
 # ID: aeb11b94-471b-4caf-a84f-faa28f0f40fd
@@ -420,6 +423,7 @@ class ProposalConsumerWorker(Worker):
                         await refuse_when_daily_spend_cap_reached(
                             session, tests[0].actions
                         )
+                        await _close_spend_cap_alarms()
                         await refuse_when_ai_cannot_be_asked(
                             self._ctx, tests[0].actions
                         )
@@ -476,13 +480,34 @@ class ProposalConsumerWorker(Worker):
         )
 
 
+async def _close_spend_cap_alarms() -> None:
+    """The cap lets test generation through again: earlier alarms are over."""
+    from body.services.service_registry import service_registry
+
+    try:
+        blackboard = await service_registry.get_blackboard_service()
+        alarms = await blackboard.fetch_open_findings(
+            prefix=f"{_SPEND_CAP_ALARM}::%", limit=_ALARM_LIMIT
+        )
+    except Exception as exc:
+        logger.warning("ProposalConsumerWorker: spend-cap alarms not read: %s", exc)
+        return
+    for subject in {alarm["subject"] for alarm in alarms}:
+        await close_alarm(
+            subject,
+            reason="the daily spend cap lets test generation run again",
+            resolved_by="proposal_consumer_worker",
+            evidence={"allowed_at": datetime.now(UTC).isoformat()},
+        )
+
+
 async def _post_spend_cap_reached(worker: Any, reason: str) -> None:
     """One open finding per UTC day the cap stops test generation (ADR-172);
     later posts that day upsert the same subject."""
     day = datetime.now(UTC).date().isoformat()
     try:
         await worker.post_finding(
-            subject=f"test_generation.daily_spend_cap_reached::{day}",
+            subject=f"{_SPEND_CAP_ALARM}::{day}",
             payload={"day": day, "reason": reason},
             resolution_mechanism="human",
         )

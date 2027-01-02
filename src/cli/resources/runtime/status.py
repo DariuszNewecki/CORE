@@ -19,6 +19,7 @@ from typing import Any
 import httpx
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from cli.utils import async_command
@@ -57,6 +58,24 @@ def _thesis_line(thesis: Any) -> str:
     if thesis.get("unavailable"):
         line += f" ({len(thesis['unavailable'])} source(s) unreadable)"
     return line
+
+
+def _inbox_lines(items: list[dict[str, Any]]) -> list[str]:
+    """What waits for the governor: for whom it is work, and how to close it."""
+    lines: list[str] = []
+    for item in items:
+        payload = item.get("payload") or {}
+        who = "a fix can solve it" if item.get("for_lane") else "only for you"
+        copies = item.get("copies") or 1
+        times = f", {copies} copies" if copies > 1 else ""
+        lines.append(
+            f"  [bold]{escape(str(item.get('subject')))}[/bold] ({who}{times})"
+        )
+        if message := payload.get("message"):
+            lines.append(f"    {escape(str(message))}")
+        if command := item.get("close_command"):
+            lines.append(f"    [dim]close: {escape(command)}[/dim]")
+    return lines
 
 
 @runtime_app.command("status")
@@ -115,3 +134,6 @@ async def status_cmd(
     if isinstance(prs, list):
         for pr in prs[:10]:
             console.print(f"  #{pr.get('number')} {pr.get('title')}")
+    if isinstance(lane, dict):
+        for line in _inbox_lines(lane.get("findings") or []):
+            console.print(line, soft_wrap=True, highlight=False)

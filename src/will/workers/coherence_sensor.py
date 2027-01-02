@@ -9,7 +9,10 @@ subject, which is its identity (ADR-091 D2):
 - it is opened and closed again and again, with or without a proposal.
 
 Posts one open `python::coherence.incoherence::<rule>::<subject_hash>` finding
-per returning subject, and again only when it returned since the last post.
+per returning subject into the governor's inbox, and again only when it returned
+since the last post. Closes it when the finding is no longer active and has not
+returned within `repeated_failure_lookback_sec`; the governor can close it at any
+time.
 
 Constitutional standing:
 - Declaration:      .intent/workers/coherence_sensor.yaml
@@ -45,6 +48,7 @@ _CFG = load_operational_config().workers.coherence_sensor
 # The thresholds that already say when a repeated failure is one (ADR-027 uses
 # the same meaning of "again and again").
 _REPEAT_CFG = load_operational_config().workers.proposal_pipeline_shop
+_OPEN_LIMIT = 1000
 _UNAVAILABLE = "coherence_sensor.instrument_unavailable"
 
 
@@ -100,7 +104,7 @@ class CoherenceSensorWorker(Worker):
         blackboard = await service_registry.get_blackboard_service()
         keys = {fault.subject: _identity_key(fault) for fault in look.faults}
         last_posts = await blackboard.fetch_latest_finding_payloads(
-            [f"{own}{key}" for key in keys.values()]
+            [f"{own}{key}" for key in keys.values()], resolution_mechanism="human"
         )
         posted = 0
         for fault in look.faults:
@@ -115,6 +119,7 @@ class CoherenceSensorWorker(Worker):
                 sub_namespace=self._rule_namespace,
                 identity_key_value=key,
                 payload={
+                    "message": _in_plain_words(fault),
                     "cases": list(fault.cases),
                     "returning_subject": fault.subject,
                     "rule": fault.rule,
@@ -125,6 +130,7 @@ class CoherenceSensorWorker(Worker):
                     "proposal_id": fault.proposal_id,
                     "detected_at": datetime.now(UTC).isoformat(),
                 },
+                resolution_mechanism="human",
             )
             posted += 1
             logger.warning(
@@ -134,6 +140,7 @@ class CoherenceSensorWorker(Worker):
                 ", ".join(fault.cases),
             )
 
+        closed = await self._close_what_stayed_away(blackboard, own)
         await blackboard.adjudicate_indeterminate_findings(
             subject_prefix=_UNAVAILABLE,
             current_violation_subjects=set(),
@@ -147,6 +154,7 @@ class CoherenceSensorWorker(Worker):
                 "repairs_not_arrived": look.repairs_waiting,
                 "returning": len(look.faults),
                 "posted": posted,
+                "closed": closed,
             },
         )
         logger.info(
@@ -157,6 +165,40 @@ class CoherenceSensorWorker(Worker):
             len(look.faults),
             posted,
         )
+
+    async def _close_what_stayed_away(self, blackboard: Any, own: str) -> int:
+        """Close the entries whose fault is gone: no active finding, and none
+        posted within the time in which a fault counts as coming back."""
+        from body.services.returning_faults import subjects_still_returning
+        from body.services.service_registry import service_registry
+
+        quiet_sec = _REPEAT_CFG.repeated_failure_lookback_sec
+        entries = {
+            row["subject"]: row["payload"].get("returning_subject")
+            for row in await blackboard.fetch_open_findings(
+                prefix=f"{own}%", limit=_OPEN_LIMIT
+            )
+        }
+        if not entries:
+            return 0
+        async with service_registry.session() as session:
+            still = await subjects_still_returning(
+                session, [s for s in entries.values() if s], quiet_sec=quiet_sec
+            )
+        closed = 0
+        for subject, returning in entries.items():
+            if returning and returning not in still:
+                closed += await blackboard.resolve_open_findings_by_subject(
+                    subject,
+                    reason="the finding is gone and did not come back",
+                    resolved_by="coherence_sensor",
+                    evidence={
+                        "returning_subject": returning,
+                        "active_finding": False,
+                        "not_returned_for_sec": quiet_sec,
+                    },
+                )
+        return closed
 
     async def _say_it_could_not_look(self, exc: Exception) -> None:
         """One standing entry: the publisher refuses a second one while the
@@ -195,6 +237,16 @@ class CoherenceSensorWorker(Worker):
                 _CFG.lookback_seconds,
             )
             return _CFG.lookback_seconds
+
+
+def _in_plain_words(fault: Any) -> str:
+    """The line the governor reads."""
+    where = f" in {fault.file_path}" if fault.file_path else ""
+    times = "once" if fault.times_returned == 1 else f"{fault.times_returned} times"
+    line = f"{fault.rule}{where} came back {times}."
+    if fault.proposal_id:
+        line += f" The repair in proposal {fault.proposal_id} did not hold."
+    return line
 
 
 def _identity_key(fault: Any) -> str:

@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from body.services.governor_inbox import LANE_WORK
 from shared.logger import getLogger
 
 
@@ -107,16 +108,14 @@ class BlackboardProposalService:
             async with session.begin():
                 result = await session.execute(
                     text(
-                        """
+                        f"""
                         UPDATE core.blackboard_entries
                         SET updated_at = now(),
                             payload = payload || jsonb_build_object(
                                 'lane_claimed_by', cast(:agent as text),
                                 'lane_claimed_at', cast(now() as text)
                             )
-                        WHERE entry_type = 'finding'
-                          AND status = 'indeterminate'
-                          AND resolution_mechanism = 'human'
+                        WHERE {LANE_WORK}
                           AND id = cast(:entry_id as uuid)
                         """
                     ),

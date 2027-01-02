@@ -384,3 +384,106 @@ async def test_attempts_on_a_test_do_not_use_up_the_attempts_on_its_file(
     service = BlackboardService()
     assert await service.query_max_attempt_count_by_file_path(_FILE) == 0
     assert await service.query_max_remediation_attempt_count(_FILE) == 3
+
+
+async def _age(subject: str, hours: int) -> None:
+    """Make every row of *subject*, and every repair, *hours* older."""
+    async with get_session() as session:
+        await session.execute(
+            text(
+                "UPDATE core.blackboard_entries SET created_at = created_at"
+                " - make_interval(hours => :h) WHERE subject = :s"
+            ),
+            {"s": subject, "h": hours},
+        )
+        await session.execute(
+            text(
+                "UPDATE core.proposal_consequences SET recorded_at = recorded_at"
+                " - make_interval(hours => :h)"
+            ),
+            {"h": hours},
+        )
+        await session.commit()
+
+
+async def test_the_governor_reads_it_in_the_inbox(case: _Case) -> None:
+    from will.autonomy.lane_service import LaneService
+
+    proposal_id = await case.repair(await case.post_violation())
+    await case.post_violation()
+    [found] = await case.look()
+
+    [item] = [
+        i for i in await LaneService().list_governor_inbox(1000) if i["id"] == found.id
+    ]
+    assert item["for_lane"] is False
+    assert item["payload"]["message"] == (
+        f"{_RULE} in {_FILE} came back once."
+        f" The repair in proposal {proposal_id} did not hold."
+    )
+
+
+async def test_it_stays_while_the_fault_is_there_and_closes_when_it_stays_away(
+    case: _Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await case.repair(await case.post_violation())
+    fault = await case.post_violation()
+    [entry] = await case.look()
+    monkeypatch.setattr(_Git, "arrived", None)
+
+    # Past the two hours of the first case, and past the 24 of the second.
+    for hours in (3, 30):
+        await _age(_VIOLATION, hours)
+        assert [(r.id, r.status) for r in await case.look()] == [(entry.id, "open")]
+
+    # Gone for more than 24 hours: the sensor closes it and says on what.
+    await case.close(fault)
+    [closed] = await case.look()
+    assert closed.status == "resolved"
+    assert closed.payload["resolution"]["evidence"]["returning_subject"] == _VIOLATION
+
+    # A new return is a new entry.
+    monkeypatch.setattr(_Git, "arrived", datetime.now(UTC))
+    await case.repair(await case.post_violation())
+    await case.post_violation()
+    assert [r.status for r in await case.look()] == ["resolved", "open"]
+
+
+async def test_closed_an_hour_ago_is_not_yet_gone(
+    case: _Case, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await case.repair(await case.post_violation())
+    await case.close(await case.post_violation())
+    await case.look()
+    monkeypatch.setattr(_Git, "arrived", None)
+    await _age(_VIOLATION, 3)
+    assert [r.status for r in await case.look()] == ["open"]
+
+
+async def test_the_governor_closes_it_while_the_fault_is_there(case: _Case) -> None:
+    await case.repair(await case.post_violation())
+    await case.post_violation()
+    [entry] = await case.look()
+    await BlackboardService().resolve_indeterminate_entry(
+        entry.id,
+        "known",
+        resolved_by="governor",
+        resolution_authority="principal.governor",
+    )
+    assert [r.status for r in await case.look()] == ["resolved"]
+
+
+async def test_an_entry_from_before_the_inbox_reaches_it(case: _Case) -> None:
+    await case.repair(await case.post_violation())
+    await case.post_violation()
+    [entry] = await case.look()
+    async with get_session() as session:
+        await session.execute(
+            text(
+                "UPDATE core.blackboard_entries SET resolution_mechanism = 'reaudit'"
+                " WHERE id = CAST(:i AS uuid)"
+            ),
+            {"i": entry.id},
+        )
+        await session.commit()
+    assert len(await case.look()) == 2

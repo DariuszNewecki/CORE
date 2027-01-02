@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from body.services.governor_inbox import WAITS_FOR_GOVERNOR
 from shared.logger import getLogger
 
 
@@ -67,6 +68,7 @@ class BlackboardService:
         Everything else closes automatically:
           - target reached a terminal status (resolved/abandoned/suppressed/
             dry_run_complete/deferred_to_proposal/indeterminate);
+          - target waits for the governor (it is in the inbox, not stuck);
           - target no longer exists;
           - target RECOVERED — re-observed within the SLA window (its
             last_seen_at is fresh), so it is live again, not stuck.
@@ -97,6 +99,8 @@ class BlackboardService:
                               SELECT 1
                               FROM core.blackboard_entries AS target
                               WHERE target.id::text = alert.payload->>'entry_id'
+                                AND target.resolution_mechanism
+                                    IS DISTINCT FROM 'human'
                                 AND target.status NOT IN (
                                     'resolved',
                                     'abandoned',
@@ -674,8 +678,12 @@ class BlackboardService:
         resolution_mechanism 'human' (e.g. a writer's tripped safety guard,
         ADR-070 D8, which waits for governor inspection and had no closing
         path; #926). A 'suppressed' row matches too: resolving it undoes the
-        suppression, so a sensor may post the subject again (#920). Returns 1 on success, 0 if the row has already
-        transitioned, is not delegated to a human, or does not exist.
+        suppression, so a sensor may post the subject again (#920).
+
+        One decision closes the subject: other rows with the same subject that
+        wait for the governor are closed with it (#1782). Returns the number of
+        rows closed; 0 if the row has already transitioned, is not delegated to
+        a human, or does not exist.
         """
         from body.services.service_registry import ServiceRegistry
 
@@ -683,14 +691,14 @@ class BlackboardService:
             async with session.begin():
                 result = await session.execute(
                     text(
-                        """
+                        f"""
                         UPDATE core.blackboard_entries
                         SET status = 'resolved',
                             resolved_at = now(),
                             updated_at = now(),
                             payload = jsonb_set(
                                 payload,
-                                '{resolution}',
+                                '{{resolution}}',
                                 jsonb_build_object(
                                     'reason', cast(:reason as text),
                                     'resolved_by', cast(:resolved_by as text),
@@ -702,12 +710,22 @@ class BlackboardService:
                                 ),
                                 true
                             )
-                        WHERE id = cast(:entry_id as uuid)
-                          AND (
-                            status = 'indeterminate'
-                            OR (status = 'open' AND resolution_mechanism = 'human')
-                            OR status = 'suppressed'
-                          )
+                        WHERE (
+                            id = cast(:entry_id as uuid)
+                            AND (status IN ('indeterminate', 'suppressed')
+                                 OR {WAITS_FOR_GOVERNOR})
+                        ) OR (
+                            {WAITS_FOR_GOVERNOR}
+                            AND subject = (
+                                SELECT named.subject
+                                FROM core.blackboard_entries AS named
+                                WHERE named.id = cast(:entry_id as uuid)
+                                  AND named.entry_type = 'finding'
+                                  AND named.resolution_mechanism = 'human'
+                                  AND named.status
+                                      IN ('open', 'claimed', 'indeterminate')
+                            )
+                        )
                         """
                     ),
                     {

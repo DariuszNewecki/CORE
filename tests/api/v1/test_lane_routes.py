@@ -2,7 +2,7 @@
 
 """Unit tests for lane_routes — Assisted Remediation Lane (ADR-109 #652).
 
-Covers GET /lane (list delegated findings). Mocks the Will-layer
+Covers GET /lane (the governor inbox). Mocks the Will-layer
 LaneService the route routes through; the route runs no action and owns no
 session — ADR-154 D2 moved the former inline `core.fix_runs` re-read out of
 this module entirely, into the Body-owned trusted validation service reached
@@ -44,23 +44,23 @@ _PATCH = "--- a/src/x.py\n+++ b/src/x.py\n"
 
 
 async def test_list_delegated_wraps_findings_in_count_envelope():
-    """The route delegates to LaneService.list_delegated_findings and wraps
+    """The route delegates to LaneService.list_governor_inbox and wraps
     the result in {count, findings}, forwarding the limit."""
     service = AsyncMock()
-    service.list_delegated_findings = AsyncMock(return_value=[_mk_finding()])
+    service.list_governor_inbox = AsyncMock(return_value=[_mk_finding()])
 
     with patch("api.v1.lane_routes.LaneService", return_value=service):
         out = await list_delegated_findings(limit=25)
 
     assert out["count"] == 1
     assert out["findings"] == [_mk_finding()]
-    service.list_delegated_findings.assert_awaited_once_with(limit=25)
+    service.list_governor_inbox.assert_awaited_once_with(limit=25)
 
 
 async def test_list_delegated_empty_returns_zero_count():
     """An empty lane returns count=0 and an empty list, not an error."""
     service = AsyncMock()
-    service.list_delegated_findings = AsyncMock(return_value=[])
+    service.list_governor_inbox = AsyncMock(return_value=[])
 
     with patch("api.v1.lane_routes.LaneService", return_value=service):
         out = await list_delegated_findings(limit=50)
