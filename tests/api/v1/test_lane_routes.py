@@ -53,7 +53,9 @@ async def test_list_delegated_wraps_findings_in_count_envelope():
         out = await list_delegated_findings(limit=25)
 
     assert out["count"] == 1
-    assert out["findings"] == [_mk_finding()]
+    [item] = out["findings"]
+    assert "workers resolve f-1 --reason" in item.pop("close_command")
+    assert item == _mk_finding()
     service.list_governor_inbox.assert_awaited_once_with(limit=25)
 
 

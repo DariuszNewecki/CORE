@@ -644,7 +644,7 @@
           "Lane"
         ],
         "summary": "List everything that waits for the governor (the inbox)",
-        "description": "Return every finding that waits for the governor, one item per subject, oldest first: `resolution_mechanism=human` and not closed, so alarms too. `for_lane` says whether an item is work for the Assisted Remediation Lane (ADR-109) or only for the governor; `/lane/next`, `claim` and `propose` take lane work only. `copies` is the number of rows of the subject, and `close_command` closes them all. The `limit` query param caps the response size.",
+        "description": "Return every finding that waits for the governor, one item per subject, oldest first: `resolution_mechanism=human` and not closed, so alarms too. `for_lane` says whether an item is work for the Assisted Remediation Lane (ADR-109) or only for the governor; `/lane/next`, `claim` and `propose` take lane work only. `copies` is the number of rows of the subject, and `close_command` closes them all, pasted as it is in the governor's account. The `limit` query param caps the response size.",
         "operationId": "list_delegated_findings_v1_lane_get",
         "parameters": [
           {

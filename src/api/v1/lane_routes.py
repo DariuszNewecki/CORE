@@ -31,6 +31,7 @@ from fastapi import APIRouter, Body, HTTPException, Path, Query
 from pydantic import BaseModel
 
 from api.dependencies import require_governor
+from api.governor_command import close_command
 from api.v1.schemas import (
     LaneClaimResponse,
     LaneFindingListResponse,
@@ -76,7 +77,7 @@ class ProposeRequest(BaseModel):
         "Assisted Remediation Lane (ADR-109) or only for the governor; "
         "`/lane/next`, `claim` and `propose` take lane work only. `copies` is "
         "the number of rows of the subject, and `close_command` closes them "
-        "all. The `limit` query param caps the response size."
+        "all, pasted as it is in the governor's account. The `limit` query param caps the response size."
     ),
 )
 # ID: 602fbaff-134e-413a-ab19-c8fb9f23aa53
@@ -92,7 +93,10 @@ async def list_delegated_findings(
     findings = await LaneService().list_governor_inbox(limit=limit)
     return {
         "count": len(findings),
-        "findings": findings,
+        "findings": [
+            {**finding, "close_command": close_command(finding["id"])}
+            for finding in findings
+        ],
     }
 
 

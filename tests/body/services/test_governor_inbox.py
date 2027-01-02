@@ -110,15 +110,16 @@ async def test_every_screen_has_the_same_number() -> None:
 
 
 async def test_an_item_says_for_whom_it_is_and_how_to_close_it() -> None:
-    alarm = await _post(_ALARM, "open")
+    await _post(_ALARM, "open")
     first = await _post(_FAILURE, "indeterminate", hours_ago=2, source_file="src/a.py")
     await _post(_FAILURE, "indeterminate", source_file="src/a.py")
 
-    items = {i["subject"]: i for i in await LaneService().list_governor_inbox(1000)}
+    answer = await list_delegated_findings(limit=1000)
+    items = {i["subject"]: i for i in answer["findings"]}
     assert (items[_ALARM]["for_lane"], items[_ALARM]["copies"]) == (False, 1)
     assert (items[_FAILURE]["for_lane"], items[_FAILURE]["copies"]) == (True, 2)
     assert items[_FAILURE]["id"] == first
-    assert alarm in items[_ALARM]["close_command"]
+    assert f"workers resolve {first} " in items[_FAILURE]["close_command"]
 
 
 async def test_the_lane_never_gives_out_an_alarm_or_a_returning_fault() -> None:

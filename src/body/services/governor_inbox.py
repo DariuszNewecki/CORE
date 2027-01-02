@@ -53,12 +53,6 @@ ORDER BY subject, {LANE_WORK} DESC, created_at ASC
 """
 
 
-# ID: 5b54d7b4-9d3d-4950-ab07-d56b667bc3e5
-def close_command(entry_id: str) -> str:
-    """The command with which the governor closes an inbox item."""
-    return f'core-admin workers resolve {entry_id} --reason "<why>"'
-
-
 # ID: 4258e126-5757-4c5f-979a-1f4dd3044d5e
 def inbox_item(row: Any) -> dict[str, Any]:
     """One row of ``GOVERNOR_INBOX_ITEMS_SQL`` as an inbox item."""
@@ -73,5 +67,4 @@ def inbox_item(row: Any) -> dict[str, Any]:
         "status": row.status,
         "copies": row.copies,
         "for_lane": row.for_lane,
-        "close_command": close_command(str(row.id)),
     }

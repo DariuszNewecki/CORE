@@ -45,6 +45,7 @@ from typing import Any
 import uvicorn
 from uvicorn.protocols.http.h11_impl import H11Protocol
 
+from api.governor_command import GOVERNOR_UDS_ENV
 from shared.logger import getLogger
 
 
@@ -168,6 +169,7 @@ def main(argv: list[str] | None = None, app: Any = "api.main:app") -> None:
     producer = producer_socket(Path(producer_path) if producer_path else None)
     if producer is not None:
         sockets.append(producer)
+    os.environ[GOVERNOR_UDS_ENV] = str(args.uds.absolute())
     server = uvicorn.Server(build_config(app, log_level=args.log_level))
     server.run(sockets=sockets)
     if not server.started:

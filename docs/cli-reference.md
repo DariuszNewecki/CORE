@@ -185,7 +185,9 @@ account as the approver; the command cannot name someone else.
 Closes a finding CORE handed to you (`indeterminate`, or waiting for a
 human). A governor act, over the same socket as approval:
 `CORE_API_URL=unix:///run/core/api/api.sock core-admin workers resolve <id> --reason "..."`.
-CORE records your account as the one who resolved it.
+CORE records your account as the one who resolved it. `core-admin runtime status` prints this
+line for every item that waits for you, ready to paste: with the full path of the program and the
+socket of your installation. One line closes every copy of the same item.
 
 ## Governance note
 
