@@ -34,6 +34,8 @@ class RepoEmbedderWorker(ScheduledWorker):
         self._repo_root: Path = BootstrapRegistry.get_repo_path()
         schedule = self._declaration.get("mandate", {}).get("schedule", {})
         self._batch_size: int = schedule.get("batch_size", 10)
+        # The files the collections were last cleaned against.
+        self._cleaned_for: dict[str, set[str]] | None = None
 
     async def _before_loop(self) -> None:
         """Lazy-load CognitiveService if not injected (daemon context)."""
@@ -56,6 +58,7 @@ class RepoEmbedderWorker(ScheduledWorker):
         stats = {"processed": 0, "chunks_total": 0, "errors": 0}
 
         svc = await service_registry.get_artifact_service()
+        await self._remove_deleted_files(svc, qdrant)
         artifacts = await svc.fetch_unembedded_artifacts(self._batch_size)
 
         if not artifacts:
@@ -118,3 +121,56 @@ class RepoEmbedderWorker(ScheduledWorker):
             },
         )
         logger.info("RepoEmbedderWorker: pass complete — %s", stats)
+
+    async def _remove_deleted_files(self, svc: Any, qdrant: Any) -> None:
+        """Take files that are gone out of the search collections.
+
+        Gone is: no row in core.repo_artifacts (the crawler removes it, with its
+        own safety stop) and not on disk. Reading a whole collection is only
+        worth it when the list of files changed since the last time.
+        """
+        from qdrant_client.http import models as qm
+
+        try:
+            known = await svc.fetch_indexed_files()
+            if not known or known == self._cleaned_for:
+                return
+            every_file = set().union(*known.values())
+            present = await qdrant.list_collections()
+            removed = 0
+            for collection in sorted(known.keys() & set(present)):
+                points = await qdrant.scroll_all_points(
+                    with_payload=["file_path", "item_id"],
+                    page_size=1024,
+                    collection_name=collection,
+                )
+                gone = [
+                    point.id
+                    for point in points
+                    if self._is_gone(point.payload or {}, every_file)
+                ]
+                if gone:
+                    await qdrant.client.delete(
+                        collection_name=collection,
+                        points_selector=qm.PointIdsList(points=gone),
+                        wait=True,
+                    )
+                    removed += len(gone)
+        except Exception as exc:
+            # Embedding goes on; the next round tries again.
+            logger.warning("RepoEmbedderWorker: deleted files not removed: %s", exc)
+            return
+        self._cleaned_for = known
+        if removed:
+            logger.info(
+                "RepoEmbedderWorker: removed %d search entries of deleted files",
+                removed,
+            )
+
+    def _is_gone(self, payload: dict[str, Any], every_file: set[str]) -> bool:
+        """Only entries this worker's chunking wrote are judged."""
+        file_path = payload.get("file_path")
+        if not isinstance(file_path, str) or file_path in every_file:
+            return False
+        ours = str(payload.get("item_id", "")).startswith(f"{file_path}::chunk::")
+        return ours and not law_path(self._repo_root, file_path).exists()
