@@ -5,7 +5,8 @@ waits on the governor (one-path flow, governor ruling 2026-10-12).
 
 Reads the post-merge runner's status file (written by core-pipeline as
 core-runner, world-readable), GitHub's open pull requests into main, and
-CORE's own API for what needs the governor and the day's thesis line.
+CORE's own API for what waits for the governor (`GET /v1/waiting`), the text of
+the inbox items and the day's thesis line.
 Read-only; any source that cannot be reached is shown as unavailable, never
 guessed.
 """
@@ -23,6 +24,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from cli.utils import async_command
+from shared.infrastructure.pipeline_status import PIPELINE_STATUS
 from shared.models.could_not_solve import could_not_solve_text
 
 from .health import runtime_app
@@ -30,7 +32,6 @@ from .health import runtime_app
 
 console = Console()
 
-PIPELINE_STATUS = Path("/var/lib/core-pipeline/status.json")
 GITHUB_REPO = "DariuszNewecki/CORE"
 API = "http://127.0.0.1:8000"
 
@@ -59,6 +60,16 @@ def _thesis_line(thesis: Any) -> str:
     if thesis.get("unavailable"):
         line += f" ({len(thesis['unavailable'])} source(s) unreadable)"
     return line
+
+
+def _waiting_count(waiting: Any, kind: str) -> str:
+    """How many of *kind* wait, as `GET /v1/waiting` counts them."""
+    if not isinstance(waiting, dict):
+        return "unavailable"
+    for source in waiting["sources"]:
+        if source["kind"] == kind and not source["readable"]:
+            return f"unavailable: {source['reason']}"
+    return str(waiting["counts"][kind])
 
 
 def _inbox_lines(items: list[dict[str, Any]]) -> list[str]:
@@ -97,7 +108,7 @@ async def status_cmd(
         prs = await _get(
             client, f"https://api.github.com/repos/{repo}/pulls?base=main&state=open"
         )
-        proposals = await _get(client, f"{api}/v1/proposals?limit=500")
+        waiting = await _get(client, f"{api}/v1/waiting")
         lane = await _get(client, f"{api}/v1/lane?limit=10000")
         thesis = await _get(client, f"{api}/v1/thesis")
 
@@ -121,16 +132,8 @@ async def status_cmd(
         "PRs waiting for your merge",
         str(len(prs)) if isinstance(prs, list) else "unavailable",
     )
-    table.add_row(
-        "proposals waiting for you",
-        str(proposals.get("count", 0))
-        if isinstance(proposals, dict)
-        else "unavailable",
-    )
-    table.add_row(
-        "findings waiting for you",
-        str(lane.get("count", 0)) if isinstance(lane, dict) else "unavailable",
-    )
+    for kind in ("proposal", "finding", "order", "promotion"):
+        table.add_row(f"{kind}s waiting for you", _waiting_count(waiting, kind))
     table.add_section()
     table.add_row("thesis", _thesis_line(thesis))
     console.print(table)

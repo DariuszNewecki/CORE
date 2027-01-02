@@ -41,15 +41,30 @@ def test_shows_the_last_merge_and_what_waits(
         monkeypatch,
         {
             "/pulls": [{"number": 7, "title": "One-line fix"}],
-            "/v1/proposals": {"count": 1},
-            "/v1/lane": {"count": 19},
+            "/v1/waiting": {
+                "counts": {"finding": 19, "proposal": 31, "order": 0, "promotion": 0},
+                "sources": [
+                    {"kind": "finding", "readable": True, "reason": None},
+                    {"kind": "promotion", "readable": False, "reason": "too old"},
+                ],
+            },
+            "/v1/lane": {"findings": [{"subject": "an.alarm"}]},
         },
     )
     result = CliRunner().invoke(app, ["status", "--status-file", str(status)])
     assert result.exit_code == 0, result.output
     assert "cccccccccccc live" in result.output
     assert "#7 One-line fix" in result.output
-    assert "19" in result.output
+    lines = {
+        cells[1].strip(): cells[2].strip()
+        for line in result.output.splitlines()
+        if len(cells := line.split("│")) > 3
+    }
+    assert lines["findings waiting for you"] == "19"
+    assert lines["proposals waiting for you"] == "31"
+    assert lines["orders waiting for you"] == "0"
+    assert lines["promotions waiting for you"] == "unavailable: too old"
+    assert "an.alarm (only for you)" in result.output
 
 
 def test_unreachable_sources_say_so(
@@ -61,7 +76,7 @@ def test_unreachable_sources_say_so(
     )
     assert result.exit_code == 0, result.output
     assert "no status file" in result.output
-    assert result.output.count("unavailable") == 4  # PRs, proposals, lane, thesis
+    assert result.output.count("unavailable") == 6  # PRs, 4 kinds, thesis
 
 
 def test_shows_the_thesis_line_and_what_broke(

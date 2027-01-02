@@ -27,6 +27,7 @@ from body.services.promotion import (
 from body.services.thesis.github import GitHub
 from cli.utils import async_command
 from shared.config import settings
+from shared.infrastructure.pipeline_status import PIPELINE_STATUS
 from will.audit_violation.governor_alarms import open_alarms
 
 from .hub import app
@@ -35,7 +36,6 @@ from .hub import app
 console = Console()
 
 GITHUB_REPO = "DariuszNewecki/CORE"
-PIPELINE_STATUS = Path("/var/lib/core-pipeline/status.json")
 
 
 def _token() -> str | None:

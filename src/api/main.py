@@ -56,6 +56,7 @@ from api.v1 import (
     sync_routes,
     thesis_routes,
     vectors_routes,
+    waiting_routes,
 )
 from body.infrastructure.lifespan import core_lifespan
 from shared.config import settings
@@ -182,6 +183,7 @@ def create_app(lifespan=None) -> FastAPI:
     v1.include_router(order_routes.router, tags=["Orders"])
     v1.include_router(findings_routes.router, tags=["Findings"])
     v1.include_router(lane_routes.router, tags=["Lane"])
+    v1.include_router(waiting_routes.router, tags=["Waiting"])
     v1.include_router(secrets_routes.router, tags=["Secrets"])
     v1.include_router(symbols_routes.router, tags=["Symbols"])
     v1.include_router(vectors_routes.router, tags=["Vectors"])

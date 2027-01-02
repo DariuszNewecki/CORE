@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import uvicorn
 
-from api.governor_command import close_command
+from api.governor_command import approve_command, close_command
 from api.serve import main
 
 
@@ -62,3 +62,15 @@ def test_a_shell_with_an_empty_path_runs_it(
         ["/bin/sh", "-c", line], env={"PATH": ""}, capture_output=True, text=True
     )
     assert ran.stdout.splitlines() == ["unix:///x/api.sock", *shlex.split(line)[2:]]
+
+
+def test_a_proposal_is_approved_with_the_other_program(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(sys, "executable", str(tmp_path / "python"))
+    monkeypatch.setenv("CORE_API_UDS", "/x/api.sock")
+    assert approve_command(_ID) is None
+    (tmp_path / "core").touch()
+    assert approve_command(_ID) == (
+        f"CORE_API_URL=unix:///x/api.sock {tmp_path}/core proposals approve {_ID}"
+    )

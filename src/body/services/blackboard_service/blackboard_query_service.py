@@ -466,9 +466,9 @@ class BlackboardQueryService:
         return findings
 
     # ID: 9db32d1c-638b-4b1d-9309-7a8d3c3e017d
-    async def fetch_governor_inbox(self, limit: int) -> list[dict[str, Any]]:
+    async def fetch_governor_inbox(self, limit: int | None) -> list[dict[str, Any]]:
         """Everything that waits for the governor, oldest first, one item per
-        subject (``body.services.governor_inbox``)."""
+        subject (``body.services.governor_inbox``). No *limit* means all."""
         from body.services.service_registry import ServiceRegistry
 
         async with ServiceRegistry.session() as session:

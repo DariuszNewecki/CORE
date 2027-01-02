@@ -863,6 +863,28 @@
         }
       }
     },
+    "/v1/waiting": {
+      "get": {
+        "tags": [
+          "Waiting"
+        ],
+        "summary": "List everything that waits for the governor",
+        "description": "Findings in the inbox, proposals to approve, orders that ask for go or no, and promotions to approve, the oldest first; items without a time come last. `act` says what to do: a command to paste in the governor's account, or a link. `complete` is false when a source could not be read; `sources` says which and why, and the other sources are still listed. `not_included` names what also waits for the governor and is not in this list.",
+        "operationId": "list_waiting_v1_waiting_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/secrets": {
       "get": {
         "tags": [
@@ -7339,6 +7361,531 @@
         ],
         "title": "VectorRebuildRequest",
         "description": "Request to rebuild vector embeddings for a collection.\n\nRepresents an atomic, governed action intent to reindex or reconstruct\nvector data within a specified collection, optionally persisting the\nresult based on write-mode.\n\nArgs:\n    collection: Name of the target collection to rebuild.\n    write: When True, persist the rebuilt vectors; when False,\n        perform a dry-run without making changes."
+      },
+      "WaitingAct": {
+        "properties": {
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "WaitingAct",
+        "description": "How to act on an item: a command to paste in the governor's account, or a\nlink. `reason` says why there is neither."
+      },
+      "WaitingCounts": {
+        "properties": {
+          "finding": {
+            "type": "integer",
+            "title": "Finding"
+          },
+          "proposal": {
+            "type": "integer",
+            "title": "Proposal"
+          },
+          "order": {
+            "type": "integer",
+            "title": "Order"
+          },
+          "promotion": {
+            "type": "integer",
+            "title": "Promotion"
+          }
+        },
+        "type": "object",
+        "required": [
+          "finding",
+          "proposal",
+          "order",
+          "promotion"
+        ],
+        "title": "WaitingCounts",
+        "description": "How many items of each kind. 0 for a source that could not be read."
+      },
+      "WaitingElsewhere": {
+        "properties": {
+          "what": {
+            "type": "string",
+            "title": "What"
+          },
+          "where": {
+            "type": "string",
+            "title": "Where"
+          }
+        },
+        "type": "object",
+        "required": [
+          "what",
+          "where"
+        ],
+        "title": "WaitingElsewhere",
+        "description": "Something that also waits for the governor and is not in the list."
+      },
+      "WaitingFinding": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Reason"
+          },
+          "act": {
+            "$ref": "#/components/schemas/WaitingAct"
+          },
+          "kind": {
+            "type": "string",
+            "const": "finding",
+            "title": "Kind"
+          },
+          "details": {
+            "$ref": "#/components/schemas/WaitingFindingDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "act",
+          "kind",
+          "details"
+        ],
+        "title": "WaitingFinding",
+        "description": "A finding in the inbox (GET /v1/lane has all of it)."
+      },
+      "WaitingFindingDetails": {
+        "properties": {
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          },
+          "for_lane": {
+            "type": "boolean",
+            "title": "For Lane"
+          }
+        },
+        "type": "object",
+        "required": [
+          "subject",
+          "status",
+          "copies",
+          "for_lane"
+        ],
+        "title": "WaitingFindingDetails",
+        "description": "`copies` is the number of rows of the subject; the command closes them all."
+      },
+      "WaitingListResponse": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/WaitingCounts"
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingSource"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "not_included": {
+            "items": {
+              "$ref": "#/components/schemas/WaitingElsewhere"
+            },
+            "type": "array",
+            "title": "Not Included"
+          },
+          "items": {
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/WaitingFinding"
+                },
+                {
+                  "$ref": "#/components/schemas/WaitingProposal"
+                },
+                {
+                  "$ref": "#/components/schemas/WaitingOrder"
+                },
+                {
+                  "$ref": "#/components/schemas/WaitingPromotion"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "finding": "#/components/schemas/WaitingFinding",
+                  "order": "#/components/schemas/WaitingOrder",
+                  "promotion": "#/components/schemas/WaitingPromotion",
+                  "proposal": "#/components/schemas/WaitingProposal"
+                }
+              }
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count",
+          "counts",
+          "complete",
+          "sources",
+          "not_included",
+          "items"
+        ],
+        "title": "WaitingListResponse",
+        "description": "GET /v1/waiting response. With `complete` false, a source could not be\nread and more can wait than the list shows."
+      },
+      "WaitingOrder": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Reason"
+          },
+          "act": {
+            "$ref": "#/components/schemas/WaitingAct"
+          },
+          "kind": {
+            "type": "string",
+            "const": "order",
+            "title": "Kind"
+          },
+          "details": {
+            "$ref": "#/components/schemas/WaitingOrderDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "act",
+          "kind",
+          "details"
+        ],
+        "title": "WaitingOrder",
+        "description": "An order that asked for go or no. One that stopped a few minutes ago can\nstill be listed."
+      },
+      "WaitingOrderDetails": {
+        "properties": {
+          "order": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order"
+          },
+          "certain": {
+            "type": "boolean",
+            "title": "Certain"
+          }
+        },
+        "type": "object",
+        "required": [
+          "certain"
+        ],
+        "title": "WaitingOrderDetails",
+        "description": "`certain` is false when CORE cannot tell whether the order still waits."
+      },
+      "WaitingPromotion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Reason"
+          },
+          "act": {
+            "$ref": "#/components/schemas/WaitingAct"
+          },
+          "kind": {
+            "type": "string",
+            "const": "promotion",
+            "title": "Kind"
+          },
+          "details": {
+            "$ref": "#/components/schemas/WaitingPromotionDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "act",
+          "kind",
+          "details"
+        ],
+        "title": "WaitingPromotion",
+        "description": "A promotion to approve on GitHub. It can stay listed for up to 5 minutes\nafter the approval. One that was closed without a merge stays listed as long\nas its branch exists."
+      },
+      "WaitingPromotionDetails": {
+        "properties": {
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commit"
+        ],
+        "title": "WaitingPromotionDetails",
+        "description": "The commit that would go live."
+      },
+      "WaitingProposal": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Reason"
+          },
+          "act": {
+            "$ref": "#/components/schemas/WaitingAct"
+          },
+          "kind": {
+            "type": "string",
+            "const": "proposal",
+            "title": "Kind"
+          },
+          "details": {
+            "$ref": "#/components/schemas/WaitingProposalDetails"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "act",
+          "kind",
+          "details"
+        ],
+        "title": "WaitingProposal",
+        "description": "A proposal to approve. `since` is when it was made. The command needs a\nterminal: it shows the proposal and asks for its short id."
+      },
+      "WaitingProposalDetails": {
+        "properties": {
+          "goal": {
+            "type": "string",
+            "title": "Goal"
+          },
+          "created_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Risk"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": [
+          "goal"
+        ],
+        "title": "WaitingProposalDetails",
+        "description": "What the proposal wants to do. GET /v1/proposals has all of it."
+      },
+      "WaitingSource": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "finding",
+              "proposal",
+              "order",
+              "promotion"
+            ],
+            "title": "Kind"
+          },
+          "readable": {
+            "type": "boolean",
+            "title": "Readable"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "readable"
+        ],
+        "title": "WaitingSource",
+        "description": "Whether one kind could be read. `reason` says why not, or why this\ninstallation has nothing to read."
       }
     }
   },

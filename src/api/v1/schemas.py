@@ -12,9 +12,9 @@ CONSTITUTIONAL:
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 # ── Async dispatch ────────────────────────────────────────────────────────────
@@ -658,3 +658,144 @@ class OrderStoryResponse(BaseModel):
     commit: StoryPart[OrderCommit]
     in_running_release: StoryPart[OrderInRelease]
     not_recorded: list[NotRecorded]
+
+
+# ── What waits for the governor ───────────────────────────────────────────────
+
+
+# ID: 050ead2c-6c9e-4116-816e-fb50544e6144
+class WaitingAct(BaseModel):
+    """How to act on an item: a command to paste in the governor's account, or a
+    link. `reason` says why there is neither."""
+
+    command: str | None = None
+    link: str | None = None
+    reason: str | None = None
+
+
+# ID: e242d80d-204a-4720-9f98-8e5dff071b64
+class WaitingItemBase(BaseModel):
+    """What every item has. `since_reason` says why `since` is null."""
+
+    id: str
+    title: str
+    since: str | None = None
+    since_reason: str | None = None
+    act: WaitingAct
+
+
+# ID: a84e3a01-e5d3-4ab5-b654-5e8020ca661e
+class WaitingFindingDetails(BaseModel):
+    """`copies` is the number of rows of the subject; the command closes them all."""
+
+    subject: str
+    status: str
+    copies: int
+    for_lane: bool
+
+
+# ID: 5c9c7e3e-6a13-45de-9d35-b38ec17cacad
+class WaitingFinding(WaitingItemBase):
+    """A finding in the inbox (GET /v1/lane has all of it)."""
+
+    kind: Literal["finding"]
+    details: WaitingFindingDetails
+
+
+# ID: 3358d96a-a734-4c3b-bf21-ce21460e4258
+class WaitingProposalDetails(BaseModel):
+    """What the proposal wants to do. GET /v1/proposals has all of it."""
+
+    goal: str
+    created_by: str | None = None
+    risk: str | None = None
+    files: list[str] = []
+
+
+# ID: 68f71600-c37c-4180-a030-e735621b38a2
+class WaitingProposal(WaitingItemBase):
+    """A proposal to approve. `since` is when it was made. The command needs a
+    terminal: it shows the proposal and asks for its short id."""
+
+    kind: Literal["proposal"]
+    details: WaitingProposalDetails
+
+
+# ID: 194c70c3-6e97-47fe-8947-0694aa8bf430
+class WaitingOrderDetails(BaseModel):
+    """`certain` is false when CORE cannot tell whether the order still waits."""
+
+    order: str | None = None
+    certain: bool
+
+
+# ID: 7ce5a9a2-f1a1-4da3-82b2-4a3fcaeedd68
+class WaitingOrder(WaitingItemBase):
+    """An order that asked for go or no. One that stopped a few minutes ago can
+    still be listed."""
+
+    kind: Literal["order"]
+    details: WaitingOrderDetails
+
+
+# ID: 32c4de5b-9e16-452c-9178-0b13cb666d54
+class WaitingPromotionDetails(BaseModel):
+    """The commit that would go live."""
+
+    commit: str
+
+
+# ID: 2b880e8d-0921-4dd3-b835-c7f228468f3f
+class WaitingPromotion(WaitingItemBase):
+    """A promotion to approve on GitHub. It can stay listed for up to 5 minutes
+    after the approval. One that was closed without a merge stays listed as long
+    as its branch exists."""
+
+    kind: Literal["promotion"]
+    details: WaitingPromotionDetails
+
+
+# ID: a4f5db78-fec7-424b-a267-6d1f65c87487
+class WaitingCounts(BaseModel):
+    """How many items of each kind. 0 for a source that could not be read."""
+
+    finding: int
+    proposal: int
+    order: int
+    promotion: int
+
+
+# ID: 639f3d41-a562-43bf-8f0a-227849ab03d5
+class WaitingSource(BaseModel):
+    """Whether one kind could be read. `reason` says why not, or why this
+    installation has nothing to read."""
+
+    kind: Literal["finding", "proposal", "order", "promotion"]
+    readable: bool
+    reason: str | None = None
+
+
+# ID: 42b4699c-55ae-44ff-9b95-d986e2b06888
+class WaitingElsewhere(BaseModel):
+    """Something that also waits for the governor and is not in the list."""
+
+    what: str
+    where: str
+
+
+# ID: e57aec68-75b2-4f4a-95f6-0c3aa57d2273
+class WaitingListResponse(BaseModel):
+    """GET /v1/waiting response. With `complete` false, a source could not be
+    read and more can wait than the list shows."""
+
+    count: int
+    counts: WaitingCounts
+    complete: bool
+    sources: list[WaitingSource]
+    not_included: list[WaitingElsewhere]
+    items: list[
+        Annotated[
+            WaitingFinding | WaitingProposal | WaitingOrder | WaitingPromotion,
+            Field(discriminator="kind"),
+        ]
+    ]

@@ -23,8 +23,9 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from shared.infrastructure.pipeline_status import PIPELINE_STATUS
 
-PIPELINE_STATUS = Path("/var/lib/core-pipeline/status.json")
+
 RELEASES = Path("/opt/core/releases")
 LAW_VENV = Path("/opt/core-law/venv")
 
