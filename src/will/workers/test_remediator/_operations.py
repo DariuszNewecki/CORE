@@ -190,6 +190,45 @@ async def _delegate_capped_findings(
         return []
 
 
+async def _reopen_uncapped_findings(cap_n: int) -> int:
+    """
+    Take back the findings that were handed to the governor because a symbol's
+    tries ran out, when by today's count one of those symbols has tries left.
+
+    Since #1720 a run that failed before the AI was asked is no try, also on
+    record. Counting differently does not move a finding that already waits.
+    """
+    from body.services.service_registry import service_registry
+
+    try:
+        bb_service = await service_registry.get_blackboard_service()
+        waiting = await bb_service.fetch_delegated_findings(limit=10000)
+        reopen: list[str] = []
+        for finding in waiting:
+            if not str(finding["subject"]).startswith("python::test.runner."):
+                continue
+            delegation = finding["payload"].get("delegation") or {}
+            source_file = finding["payload"].get("source_file")
+            for symbol in delegation.get("capped_symbols") or []:
+                tries, _ = await _query_symbol_failure_lineage(
+                    str(source_file), str(symbol["symbol_name"])
+                )
+                if tries < cap_n:
+                    reopen.append(finding["id"])
+                    break
+        reopened = await bb_service.reopen_capped_findings(reopen)
+    except Exception as e:
+        logger.warning("TestRemediatorWorker: could not reopen findings: %s", e)
+        return 0
+    if reopened:
+        logger.info(
+            "TestRemediatorWorker: %d finding(s) back from the governor; "
+            "their tries were not used up",
+            len(reopened),
+        )
+    return len(reopened)
+
+
 async def _last_failed_proposal(subject: str) -> dict[str, Any] | None:
     """The lineage's most recent failed proposal, or None (fail-soft)."""
     if not subject:

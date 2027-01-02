@@ -73,6 +73,7 @@ from ._operations import (
     _query_source_file_attempt_count,
     _query_symbol_failure_lineage,
     _release_entries,
+    _reopen_uncapped_findings,
     _return_for_reaudit,
 )
 
@@ -153,6 +154,7 @@ class TestRemediatorWorker(Worker):
 
         await self.post_heartbeat()
 
+        await _reopen_uncapped_findings(cap_n)
         open_findings = await _load_open_findings(self._worker_uuid)
 
         if not open_findings:

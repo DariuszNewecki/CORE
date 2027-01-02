@@ -1082,6 +1082,49 @@ class BlackboardProposalService:
                 )
                 return [row[0] for row in result.fetchall()]
 
+    # ID: 6b0f5d1e-3c72-4a98-b5e4-d27f8a90c316
+    async def reopen_capped_findings(self, entry_ids: list[str]) -> list[str]:
+        """Take back from the governor findings whose tries were not used up
+        after all (#1720), so that the worker that handed them over goes on.
+
+        The reverse of ``delegate_remediation_capped_findings``, for the same
+        rows only: delegated because the tries ran out, and not taken up in the
+        assisted lane. They become ``open`` with their sensor as the closing
+        authority again. Returns the entry IDs that were reopened.
+        """
+        if not entry_ids:
+            return []
+
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            async with session.begin():
+                result = await session.execute(
+                    text(
+                        """
+                        UPDATE core.blackboard_entries
+                        SET status = 'open',
+                            resolution_mechanism = 'reaudit',
+                            claimed_by = NULL,
+                            claimed_at = NULL,
+                            resolved_at = NULL,
+                            payload = payload - 'delegation'
+                                - 'remediation_attempt_count',
+                            updated_at = now()
+                        WHERE id = ANY(cast(:ids as uuid[]))
+                          AND entry_type = 'finding'
+                          AND status = 'indeterminate'
+                          AND resolution_mechanism = 'human'
+                          AND payload->'delegation'->>'reason'
+                              = 'failure_cap_delegated'
+                          AND NOT payload ? 'lane_claimed_by'
+                        RETURNING id::text
+                        """
+                    ),
+                    {"ids": entry_ids},
+                )
+                return [row[0] for row in result.fetchall()]
+
     # ID: a3c2d5e7-f104-4b89-9c61-0d8a7b2e5f93
     async def abandon_entries_and_increment_attempt_count(
         self, entry_ids: list[str]
