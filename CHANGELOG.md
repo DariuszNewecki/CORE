@@ -81,6 +81,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
   the next try is told which ones it missed. The prompts now ask for the failures too. The two numbers are `test_proof` in
   `operational_config.yaml`; a project that has its own copy of that file must add them, or no generated test is accepted.
 
+- **The unused action log is gone.** Nothing has written to it since the last code that did left. The setting
+  `CORE_ACTION_LOG_PATH` no longer does anything; a project that still sets it starts as before.
 - **The automatic test writer is shown what a function uses (#1698).** Its prompts now carry the import lines the
   function needs and the methods of the CORE classes behind them. The daily spending limit is unchanged.
 

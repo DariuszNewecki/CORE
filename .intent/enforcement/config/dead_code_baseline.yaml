@@ -38,9 +38,6 @@ baseline:
   - symbol: "src/body/services/grc/internal_corpus.py::InternalCorpusSearcher"
     reason: "GRC judge augmentation (D4) built but not wired into the judge; wire or remove"
     until: 2027-03-31
-  - symbol: "src/shared/action_logger.py::log_event"
-    reason: "the last code that wrote to the action log left CORE on 2027-01-02; the file is the only entry of the sanctuary registry (ADR-137 D2); remove it together with that registry or use it"
-    until: 2027-03-31
   - symbol: "src/shared/infrastructure/database/models/governance.py::AuditRemediationRun"
     reason: "SQLAlchemy model for a table in the schema; the ORM metadata and the schema drift test use it, which vulture cannot see"
   - symbol: "src/shared/infrastructure/database/models/governance.py::CensusRun"

@@ -182,16 +182,6 @@ class Settings(BaseSettings):
     MIND: Path = Field(default_factory=resolve_default_mind_path)
     SPECS: Path = Field(default_factory=lambda: resolve_default_repo_path() / ".specs")
 
-    # --- Standard Infrastructure Paths ---
-    CORE_ACTION_LOG_PATH: Path = Field(
-        default_factory=lambda: (
-            __import__("shared.path_resolver", fromlist=["PathResolver"])
-            .PathResolver.from_repo(fallback_repo_root())
-            .logs_dir
-            / "actions.jsonl"
-        )
-    )
-
     # --- Infrastructure Attributes ---
     # DATABASE_URL and QDRANT_URL default to None so that import-time
     # `Settings()` instantiation succeeds even when these env vars are
@@ -229,7 +219,7 @@ class Settings(BaseSettings):
         """When REPO_PATH is set explicitly, unset roots follow it.
 
         Each root's default is discovered from the working directory on its
-        own, so setting REPO_PATH alone left MIND, SPECS and the action log
+        own, so setting REPO_PATH alone left MIND and SPECS
         pointing at whatever the cwd walk (or the source tree, or the
         machinery floor) found. A service running
         from a release with an empty working directory (ADR-132 D10 · D2)
@@ -244,12 +234,6 @@ class Settings(BaseSettings):
             self.MIND = repo / ".intent"
         if "SPECS" not in explicit:
             self.SPECS = repo / ".specs"
-        if "CORE_ACTION_LOG_PATH" not in explicit:
-            from shared.path_resolver import PathResolver
-
-            self.CORE_ACTION_LOG_PATH = (
-                PathResolver.from_repo(repo).logs_dir / "actions.jsonl"
-            )
         return self
 
     # ADR-132 D10 · D2: where CORE's own clone fetches the upstream line
