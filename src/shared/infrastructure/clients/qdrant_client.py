@@ -183,7 +183,7 @@ class QdrantService:
     # ID: 65a738fe-3ed6-49e3-8377-c529d33447d9
     async def scroll_all_points(
         self,
-        with_payload: bool = True,
+        with_payload: bool | list[str] = True,
         with_vectors: bool = False,
         page_size: int = 10_000,
         collection_name: str | None = None,

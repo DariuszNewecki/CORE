@@ -31,6 +31,22 @@ from shared.workers.scheduled_worker import ScheduledWorker
 logger = getLogger(__name__)
 
 
+def _safety_stop_message(guard: dict[str, Any]) -> str:
+    """What is wrong, in one sentence the governor can decide on."""
+    sample = ", ".join(guard.get("sample_paths", [])[:3]) or "no examples"
+    if "walk_too_small" in str(guard.get("trigger")):
+        return (
+            f"CORE found only {guard.get('total_walked')} files where its index "
+            f"lists {guard.get('total_known')}, so it removed nothing. Part of the "
+            "repository could not be read."
+        )
+    return (
+        f"CORE's index lists {guard.get('proposed_reaps')} files that are not on "
+        f"disk and that git does not report as deleted, for example: {sample}. "
+        "Nothing of these was removed."
+    )
+
+
 # ID: 25405909-9e2e-405a-b636-53a75283be38
 class RepoCrawlerWorker(ScheduledWorker):
     """
@@ -60,17 +76,15 @@ class RepoCrawlerWorker(ScheduledWorker):
         completed_at = datetime.now(UTC).isoformat()
 
         # ADR-070 D8 writer-as-sensor: emit a coherence.repo_artifacts.drift
-        # finding when this cycle either reaped orphans (status=resolved) or
-        # skipped the reap because a safety guard tripped (status=open). The
-        # two cases are mutually exclusive: the orchestrator either runs the
-        # DELETE inline OR records the guard state and leaves orphans_reaped
-        # at 0. The worker reads stats and posts the appropriate shape.
+        # finding when this cycle skipped a reap because a safety guard tripped
+        # (status=open), else when it reaped orphans (status=resolved). A cycle
+        # can do both: what git deleted is reaped, the rest waits.
         orphans_reaped = stats.get("orphans_reaped", 0)
         guard_raw = stats.get("coherence_guard")
         guard: dict[str, Any] = guard_raw if isinstance(guard_raw, dict) else {}
 
         if guard.get("triggered"):
-            # Safety rail tripped — reap was SKIPPED. Post an OPEN finding
+            # Safety rail tripped — that reap was SKIPPED. Post an OPEN finding
             # so a governor inspects the candidate list before any rows
             # are removed. This is the "system noticed and stopped" signal.
             await self._blackboard._post_entry(
@@ -78,6 +92,7 @@ class RepoCrawlerWorker(ScheduledWorker):
                 subject="coherence.repo_artifacts.drift",
                 payload={
                     "rule": "coherence.repo_artifacts.drift",
+                    "message": _safety_stop_message(guard),
                     "severity": "high",
                     "drift_class": "excessive_or_partial_walk",
                     "trigger": guard.get("trigger"),
@@ -91,13 +106,10 @@ class RepoCrawlerWorker(ScheduledWorker):
                     "remediation": "skipped",
                     "remediation_hint": (
                         "Reap exceeded the ADR-070 D8 safety bound. "
-                        "Inspect the candidate list before any rows "
-                        "are removed. If the candidates are legitimate "
-                        "(e.g. a large refactor deleting many files), "
-                        "delete them manually via SQL. If a config "
-                        "issue (narrowed crawl scope, missing mount), "
-                        "restore the source-of-truth state before the "
-                        "next cycle."
+                        "Files that git deleted are removed without this "
+                        "stop, so look for a narrowed crawl scope, a missing "
+                        "mount or untracked files that went away. The stop "
+                        "closes by itself when a crawl stays within bounds."
                     ),
                     "detected_at": completed_at,
                     "pair_id": "repo_artifacts ↔ filesystem",
