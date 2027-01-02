@@ -92,6 +92,12 @@ async def _run_with_patches(worker, findings: list[dict], patches: dict) -> None
     with contextlib.ExitStack() as stack:
         stack.enter_context(
             patch(
+                "will.workers.test_remediator.worker._reopen_uncapped_findings",
+                new=AsyncMock(return_value=0),
+            )
+        )
+        stack.enter_context(
+            patch(
                 "will.workers.test_remediator.worker._load_open_findings",
                 AsyncMock(return_value=findings),
             )

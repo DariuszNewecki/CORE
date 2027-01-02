@@ -25,6 +25,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **A missing test goes back to CORE's test writer when its tries were not used up (#1720).** Four files waited for you because of
+  runs that failed before the AI was asked. And when the writer did try and gave up, the line in `core-admin runtime status`
+  says so, with the number of tries and the last reason.
 - **Deleted files leave CORE's file list and the search.** One clean-up of more than 100 files stopped the removal for good, and
   a search kept finding every file that was ever deleted. What git deleted is now removed, however many files it is; files that
   are missing without a deletion in git still stop the removal, and the message names them.

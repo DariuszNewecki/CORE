@@ -23,6 +23,7 @@ from rich.markup import escape
 from rich.table import Table
 
 from cli.utils import async_command
+from shared.models.could_not_solve import could_not_solve_text
 
 from .health import runtime_app
 
@@ -73,6 +74,8 @@ def _inbox_lines(items: list[dict[str, Any]]) -> list[str]:
         )
         if message := payload.get("message"):
             lines.append(f"    {escape(str(message))}")
+        if tries := could_not_solve_text(payload):
+            lines.extend(f"    {escape(line)}" for line in tries.splitlines())
         if command := item.get("close_command"):
             lines.append(f"    [dim]close: {escape(command)}[/dim]")
     return lines
