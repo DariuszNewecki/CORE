@@ -32,12 +32,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from sqlalchemy import delete
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from shared.infrastructure.database.models.autonomous_proposals import (
     AutonomousProposal,
 )
+from shared.infrastructure.database.session_manager import get_session
 from shared.lifecycles.proposal import ProposalStatus
 from will.autonomy.proposal import Proposal, ProposalAction, ProposalScope
 from will.autonomy.proposal_repository import ProposalRepository
@@ -324,3 +325,27 @@ def test_legacy_draft_rows_are_reconciled_by_ledger_migration() -> None:
     schema = (_MIGRATIONS_ROOT / "schema.sql").read_text(encoding="utf-8")
     assert "DEFAULT 'draft'::text" not in schema
     assert "ARRAY['draft'::text" not in schema
+
+
+@pytestmark_db
+async def test_a_proposal_that_another_process_holds_stays_listed(
+    db_session: AsyncSession,
+) -> None:
+    """A row lock left the proposal out of GET /v1/proposals without a word."""
+    proposal = _approval_required_proposal(uuid.uuid4().hex[:8])
+    try:
+        proposal_id = await ProposalRepository(db_session).create(proposal)
+        await db_session.commit()
+        async with get_session() as other:
+            await other.execute(
+                select(AutonomousProposal.proposal_id)
+                .where(AutonomousProposal.proposal_id == proposal_id)
+                .with_for_update()
+            )
+            queued, _, _ = await ProposalService(
+                db_session
+            ).list_pending_approval_paginated(limit=500)
+            await other.rollback()
+        assert proposal_id in {p.proposal_id for p in queued}
+    finally:
+        await _cleanup(db_session, [proposal.proposal_id])

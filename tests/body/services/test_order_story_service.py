@@ -18,6 +18,8 @@ from body.services.blackboard_service.blackboard_query_service import (
     BlackboardQueryService,
 )
 from body.services.order_story_service import OrderStoryService, check_running_release
+from body.services.service_registry import service_registry
+from shared.infrastructure.database.session_manager import get_session
 from shared.infrastructure.git_service import GitService
 
 
@@ -171,3 +173,69 @@ async def test_the_list_and_the_story_from_the_database(
     assert story["commit"]["status"] == "not yet"
     assert await service.get_story(evaluation, db_session, None) is None
     assert await service.get_story(str(uuid4()), db_session, None) is None
+
+
+@pytest.mark.integration
+async def test_which_orders_wait_for_an_answer(db_session: AsyncSession) -> None:
+    service_registry.prime(get_session)
+    live, gone = str(uuid4()), str(uuid4())
+    for worker, silent in ((live, 60), (gone, 3600)):
+        await db_session.execute(
+            text(
+                "INSERT INTO core.worker_registry"
+                " (worker_uuid, worker_name, worker_class, phase, last_heartbeat)"
+                " VALUES (:w, 'waiting test', 'Test', 'execution',"
+                "  now() - make_interval(secs => :s))"
+            ),
+            {"w": worker, "s": silent},
+        )
+
+    async def post(
+        run_id: str, name: str, age: int, by: str = live, **payload: Any
+    ) -> None:
+        await db_session.execute(
+            _ENTRY,
+            {
+                "worker": by,
+                "subject": f"goal_run.{run_id}.{name}",
+                "payload": json.dumps({"run_id": run_id, **payload}),
+                "age": age,
+            },
+        )
+        await db_session.commit()
+
+    async def waiting() -> list[tuple[str, bool]]:
+        found = await OrderStoryService().list_waiting(db_session)
+        return [(order["run_id"], order["certain"]) for order in found]
+
+    answered, nobody, stopped, waits, later = (str(uuid4()) for _ in range(5))
+    asked = {"facts": ["a fact"]}
+    await post(answered, "start", 90, goal="first")
+    await post(answered, "advice", 89, **asked)
+    await post(answered, "governor_answer", 88, answer="go")
+    await post(answered, "outcome", 80, ok=True, mode="create_proposal_only")
+    await post(nobody, "start", 70, goal="second")
+    await post(nobody, "advice", 69, no_advice="no advice: nobody to ask")
+    await post(nobody, "outcome", 68, ok=True, mode="create_proposal_only")
+    assert await waiting() == []
+
+    await post(waits, "start", 30, goal="third")
+    assert await waiting() == []
+    await post(waits, "advice", 29, **asked)
+    assert await waiting() == [(waits, True)]
+    (order,) = await OrderStoryService().list_waiting(db_session)
+    assert order["order"] == "third"
+
+    # Another run, also one that is not an order, renewed the same lease since.
+    await post(later, "start", 20, goal="a measurement")
+    assert await waiting() == [(waits, False)]
+    await post(later, "outcome", 19, ok=True, mode="evaluation")
+    assert await waiting() == [(waits, False)]
+
+    # An old lease: this order stopped.
+    await post(stopped, "start", 10, by=gone, goal="fourth")
+    await post(stopped, "advice", 9, by=gone, **asked)
+    assert await waiting() == [(waits, False)]
+
+    await post(waits, "governor_answer", 1, answer="no")
+    assert await waiting() == []

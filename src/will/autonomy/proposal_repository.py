@@ -216,6 +216,9 @@ class ProposalRepository:
 
         Returns (proposals, has_more, next_cursor). Callers pass next_cursor
         as `after` on the next request to advance the page.
+
+        No row lock: this is read to show, never to claim. Skipping locked
+        rows left out a proposal that another process was busy with.
         """
         from sqlalchemy import and_
 
@@ -231,7 +234,6 @@ class ProposalRepository:
                 AutonomousProposal.proposal_id.desc(),
             )
             .limit(limit + 1)
-            .with_for_update(skip_locked=True)
         )
 
         if after_cursor is not None:

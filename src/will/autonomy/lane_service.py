@@ -71,11 +71,12 @@ class LaneService:
     """
 
     # ID: 5f62839c-50d4-41f0-97de-b570d9c41f80
-    async def list_governor_inbox(self, limit: int = 50) -> list[dict[str, Any]]:
+    async def list_governor_inbox(self, limit: int | None = 50) -> list[dict[str, Any]]:
         """Return everything that waits for the governor, one item per subject.
 
         ``for_lane`` says whether an item is work for the lane or only for the
         governor; ``next``, ``claim`` and ``propose`` take lane work only.
+        Without a *limit* it is the whole inbox.
         """
         bb_service = await service_registry.get_blackboard_service()
         items = await bb_service.fetch_governor_inbox(limit=limit)

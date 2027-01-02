@@ -10,6 +10,10 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Added
 
+- **One list of everything that waits for you, through the API (#1580).** `GET /v1/waiting` lists findings, proposals, orders
+  that ask for go or no, and promotions, the oldest first, each with the command or the link to act on it. When a source
+  cannot be read, the list says so and is not `complete`. It also names what waits for you elsewhere.
+  `core-admin runtime status` takes its numbers from this list, and now shows orders and promotions too.
 - **The story of an order, through the API (#1580).** `GET /v1/orders` lists the newest orders. `GET /v1/orders/{run_id}` tells
   one from request to release: the order, the advice and your answer, the plan, the independent test, the result and its cost,
   the proposal, the commit, and whether the running release contains it. What is not there yet, what never happened and what
@@ -25,6 +29,8 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 
 ### Fixed
 
+- **A proposal that CORE is busy with no longer drops out of `GET /v1/proposals`.** The list skipped every proposal that
+  another process held at that moment, without a word.
 - **A missing test goes back to CORE's test writer when its tries were not used up (#1720).** Four files waited for you because of
   runs that failed before the AI was asked. And when the writer did try and gave up, the line in `core-admin runtime status`
   says so, with the number of tries and the last reason.
