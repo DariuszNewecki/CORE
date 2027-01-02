@@ -42,6 +42,28 @@ _ENUM_NAME = "worker_launch"
 LAUNCH_DAEMON = "daemon"
 LAUNCH_ON_DEMAND = "on_demand"
 
+# Workers that left CORE on 2027-01-02. A project whose own law still declares
+# one keeps working: the declaration counts as not active, so nothing tries to
+# start it or waits for it. Drop this at 4.0.
+_REMOVED_MODULES = frozenset(
+    {
+        "will.workers.audit_ingest_worker",
+        "will.workers.quality_ingest_worker",
+        "will.workers.prompt_extractor_worker",
+        "body.workers.prompt_artifact_writer",
+        "body.workers.call_site_rewriter",
+    }
+)
+
+
+# ID: 830bbea1-c7a5-45b6-bc1e-9a0e851ceef4
+def declared_status(declaration: dict[str, Any]) -> str:
+    """``metadata.status``, or ``removed`` when CORE no longer has the worker."""
+    implementation = declaration.get("implementation") or {}
+    if implementation.get("module") in _REMOVED_MODULES:
+        return "removed"
+    return str((declaration.get("metadata") or {}).get("status") or "")
+
 
 # ID: 55d8200a-8044-44e5-9345-df660905a35f
 def resolve_launch(declaration: dict[str, Any]) -> str:

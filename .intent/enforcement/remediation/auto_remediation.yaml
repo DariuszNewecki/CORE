@@ -85,15 +85,6 @@ mappings:
       triage case). Routed to governor inbox as DELEGATE.
     status: DELEGATE
 
-  ai.cognitive_role.no_hardcoded_string:
-    action: remediate.cognitive_role
-    confidence: 0.85
-    description: >
-      Hardcoded cognitive role string replaced with a governed constant from
-      the cognitive_roles registry. LLM-assisted rewrite via CoderAgent.
-      Human approval required before execution. See #133.
-    status: ACTIVE
-
   modularity.class_too_large:
     action: fix.modularity
     confidence: 0.40

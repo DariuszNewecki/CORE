@@ -31,10 +31,6 @@ governed_prompts:
     anchors: ["ADR-134:D8"]
     rationale: Produces corrected source written via ViolationRemediatorWorker -> ActionExecutor / FileHandler.
 
-  - name: call_site_rewriter
-    anchors: ["ADR-134:D8"]
-    rationale: Rewrites call sites in source files via ActionExecutor("crate.create").
-
   - name: docstring_writer
     anchors: ["ADR-134:D8"]
     rationale: Generates docstrings written to source files via FileHandler.write_runtime_text.

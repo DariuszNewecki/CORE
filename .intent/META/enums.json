@@ -196,7 +196,7 @@
       ]
     },
     "blackboard_subject": {
-      "description": "Canonical subject vocabulary for BlackboardEntry.subject (ADR-056 #366). Sensors and shop managers join on these strings; drift here breaks coherence detection silently. Two shapes share this enum: (1) literal subjects matched exactly (e.g. `worker.heartbeat`, `<worker_name>.run.complete`); (2) family roots for parametric subjects of the form `<root>::<params>`, matched via `subject LIKE '<root>::%'` (e.g. root `prompt.extraction` represents posted subjects `prompt.extraction::<file_path>::<line_number>`). The closed-enum invariant applies to both shapes (governor decisions 2026-05-23 on #366 D5 residual 1 and #258): when a new worker emits a literal subject, or when a new parametric subject family is introduced, the literal or family root MUST be added to this enum.",
+      "description": "Canonical subject vocabulary for BlackboardEntry.subject (ADR-056 #366). Sensors and shop managers join on these strings; drift here breaks coherence detection silently. Two shapes share this enum: (1) literal subjects matched exactly (e.g. `worker.heartbeat`, `<worker_name>.run.complete`); (2) family roots for parametric subjects of the form `<root>::<params>`, matched via `subject LIKE '<root>::%'` (e.g. root `thesis.broken` represents posted subjects `thesis.broken::<measure>`). The closed-enum invariant applies to both shapes (governor decisions 2026-05-23 on #366 D5 residual 1 and #258): when a new worker emits a literal subject, or when a new parametric subject family is introduced, the literal or family root MUST be added to this enum.",
       "type": "string",
       "enum": [
         "worker.heartbeat",
@@ -206,16 +206,12 @@
         "repo.crawl.complete",
         "repo.embed.complete",
         "violation_remediator.completed",
-        "audit_ingest_worker.run.complete",
         "audit_violation_sensor.run.complete",
         "blackboard_shop_manager.run.complete",
-        "call_site_rewriter.run.complete",
         "capability_tagger.run.complete",
         "coherence_sensor.run.complete",
         "commit_reachability_auditor.run.complete",
         "intent_inspector.run.complete",
-        "prompt_artifact_writer.run.complete",
-        "prompt_extractor_worker.run.complete",
         "proposal_consumer_worker.run.complete",
         "proposal_pipeline_shop_manager.run.complete",
         "test_coverage_sensor.run.complete",
@@ -223,10 +219,6 @@
         "violation_executor.run.complete",
         "violation_remediator.run.complete",
         "worker_shop_manager.run.complete",
-        "prompt.extraction",
-        "prompt.artifact",
-        "prompt.rewrite.complete",
-        "prompt.rewrite.failed",
         "thesis.measures",
         "thesis.evidence",
         "thesis.broken"

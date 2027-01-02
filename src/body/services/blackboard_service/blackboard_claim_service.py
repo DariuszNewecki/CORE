@@ -12,64 +12,6 @@ from sqlalchemy import text
 
 # ID: 9f135870-8e69-4c6b-a733-3c24cb8be8dc
 class BlackboardClaimService:
-    # ID: 39ffce8c-7f06-40c0-b8e6-16183b788a56
-    async def claim_open_findings(
-        self, subject_prefix: str, limit: int
-    ) -> list[dict[str, Any]]:
-        """
-        Atomically claim up to *limit* open findings whose subject matches
-        *subject_prefix*.  Uses FOR UPDATE SKIP LOCKED to prevent
-        double-claiming across concurrent worker instances.
-
-        Returns list of dicts with keys: id, subject, payload.
-
-        Covers:
-          - PromptExtractorWorker._claim_open_findings
-        """
-        from body.services.service_registry import ServiceRegistry
-
-        async with ServiceRegistry.session() as session:
-            async with session.begin():
-                result = await session.execute(
-                    text(
-                        """
-                        UPDATE core.blackboard_entries
-                        SET status = 'claimed',
-                            claimed_at = now(),
-                            updated_at = now()
-                        WHERE id IN (
-                            SELECT id FROM core.blackboard_entries
-                            WHERE entry_type = 'finding'
-                              AND subject LIKE :prefix
-                              AND status = 'open'
-                            ORDER BY created_at ASC
-                            LIMIT :limit
-                            FOR UPDATE SKIP LOCKED
-                        )
-                        RETURNING id, subject, payload
-                        """
-                    ),
-                    {"prefix": subject_prefix, "limit": limit},
-                )
-                rows = result.fetchall()
-
-        findings = []
-        for row in rows:
-            raw_payload = row[2]
-            payload = (
-                raw_payload
-                if isinstance(raw_payload, dict)
-                else json.loads(raw_payload)
-            )
-            findings.append(
-                {
-                    "id": str(row[0]),
-                    "subject": row[1],
-                    "payload": payload,
-                }
-            )
-        return findings
-
     # ID: a992bd84-4ff3-4b37-bbb1-6ce94b13d9d3
     async def claim_findings_by_patterns(
         self,

@@ -24,7 +24,7 @@ from shared.infrastructure.intent.intent_repository import (
 )
 from shared.infrastructure.intent.operational_config import load_operational_config
 from shared.logger import getLogger
-from shared.workers.launch import LAUNCH_ON_DEMAND, resolve_launch
+from shared.workers.launch import LAUNCH_ON_DEMAND, declared_status, resolve_launch
 
 
 logger = getLogger(__name__)
@@ -117,7 +117,7 @@ def load_worker_schedule_state(
     for worker_id in repo.list_workers():
         try:
             data = repo.load_worker(worker_id)
-            if data.get("metadata", {}).get("status") != "active":
+            if declared_status(data) != "active":
                 continue
             uuid = (data.get("identity") or {}).get("uuid", "")
             if not uuid:

@@ -54,7 +54,7 @@ from shared.utils.subprocess_utils import (
     run_systemctl,
     systemctl_service_user,
 )
-from shared.workers.launch import LAUNCH_ON_DEMAND, resolve_launch
+from shared.workers.launch import LAUNCH_ON_DEMAND, declared_status, resolve_launch
 
 
 if TYPE_CHECKING:
@@ -125,7 +125,7 @@ def discovery_decision(
     ``resolve_launch`` raises ``GovernanceError`` on an unknown launch value;
     callers decide how loudly that surfaces.
     """
-    status = declaration.get("metadata", {}).get("status", "")
+    status = declared_status(declaration)
     launch = resolve_launch(declaration)
     heavy = bool(
         declaration.get("implementation", {}).get("requires_dedicated_process", False)

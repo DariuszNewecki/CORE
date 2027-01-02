@@ -304,8 +304,6 @@ async def test_engine_dispatch_for_indeterminate_check_type(tmp_path: Path) -> N
     "fixed_file",
     [
         "src/body/services/blackboard_service/blackboard_service.py",
-        "src/body/workers/call_site_rewriter.py",
-        "src/body/workers/prompt_artifact_writer.py",
     ],
 )
 def test_shipped_fix_sites_are_compliant(fixed_file: str) -> None:

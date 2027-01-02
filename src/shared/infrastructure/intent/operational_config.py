@@ -652,12 +652,6 @@ class MiscConfig:
 
 
 @dataclass(frozen=True)
-# ID: 2b9a3a7b-f6c2-404b-8b3d-05ecf70b618d
-class WorkerCallSiteRewriterConfig:
-    claim_limit: int = 50
-
-
-@dataclass(frozen=True)
 # ID: cd230702-b80c-41a2-8d52-a0297aa989c0
 class WorkerDocWriterConfig:
     batch_size: int = 25
@@ -667,19 +661,6 @@ class WorkerDocWriterConfig:
 # ID: d627b73c-8a7c-4260-adff-c7a2d274d12e
 class WorkerDocWorkerConfig:
     batch_size: int = 50
-
-
-@dataclass(frozen=True)
-# ID: 7cd69bc3-41f2-48b7-b330-5d170cf86860
-class WorkerPromptArtifactWriterConfig:
-    claim_limit: int = 25
-
-
-@dataclass(frozen=True)
-# ID: 123297dc-8907-4baf-9602-f33f79002b48
-class WorkerPromptExtractorConfig:
-    claim_limit: int = 25
-    context_lines: int = 40
 
 
 @dataclass(frozen=True)
@@ -793,17 +774,8 @@ class WorkerCanaryJanitorConfig:
 @dataclass(frozen=True)
 # ID: e1b5e532-edb4-405f-b09f-57339041baf9
 class WorkersConfig:
-    call_site_rewriter: WorkerCallSiteRewriterConfig = field(
-        default_factory=WorkerCallSiteRewriterConfig
-    )
     doc_writer: WorkerDocWriterConfig = field(default_factory=WorkerDocWriterConfig)
     doc_worker: WorkerDocWorkerConfig = field(default_factory=WorkerDocWorkerConfig)
-    prompt_artifact_writer: WorkerPromptArtifactWriterConfig = field(
-        default_factory=WorkerPromptArtifactWriterConfig
-    )
-    prompt_extractor: WorkerPromptExtractorConfig = field(
-        default_factory=WorkerPromptExtractorConfig
-    )
     capability_tagger: WorkerCapabilityTaggerConfig = field(
         default_factory=WorkerCapabilityTaggerConfig
     )

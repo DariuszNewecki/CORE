@@ -1238,7 +1238,6 @@ class BlackboardService:
         Update the status of a single blackboard entry by ID.
 
         Covers:
-          - PromptExtractorWorker._mark_finding
 
         Sets resolved_at on transition to a terminal status (resolved, abandoned,
         indeterminate, suppressed), matching the hygiene rule established by

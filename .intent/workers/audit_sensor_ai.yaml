@@ -1,0 +1,39 @@
+$schema: "META/worker.schema.json"
+kind: worker
+
+metadata:
+  id: workers.audit_sensor_ai
+  title: Audit Violation Sensor - AI
+  version: "1.0.0"
+  authority: policy
+  status: active
+
+identity:
+  uuid: "65b583c8-7e40-4937-8bd6-d831184dbb0d"
+  class: sensing
+
+mandate:
+  responsibility: >
+    Run the constitutional auditor scoped to all ai.* rules and post
+    each unprocessed violation as a blackboard finding for downstream
+    processing by ViolationRemediatorWorker. No LLM calls. No file writes.
+  phase: audit
+  permitted_tools: []
+  scope:
+    rule_namespace: "ai"
+    artifact_type:
+      - python
+    domains:
+      - audit
+      - compliance
+  approval_required: false
+  schedule:
+    max_interval: 300
+
+implementation:
+  module: will.workers.audit_violation_sensor
+  class: AuditViolationSensor
+  requires_core_context: true
+  requires_dedicated_process: true
+  params:
+    dry_run: false

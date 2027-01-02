@@ -6,7 +6,10 @@ metadata:
   title: Document Corpus Sensor
   version: "1.0.0"
   authority: policy
-  status: active
+  status: paused
+  rationale: >
+    Paused 2027-01-02: no document corpus is configured in CORE (corpus_root is
+    empty), so it had nothing to read. It leaves CORE at 4.0 (ADR-178).
 
 identity:
   uuid: "9aada7cb-7dd2-4d12-b1c0-b7bdee019588"

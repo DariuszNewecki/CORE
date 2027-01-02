@@ -241,10 +241,20 @@ Enforced by: not enforced
 ## ADR-027 — Sensor-fixer coherence detection via consequence chain query
 
 2026-05-07 · was `ADR-027-sensor-fixer-coherence-detection.md`  
-D1 — Detection mechanism: query-based periodic audit; D2 — "Same violation" identity: check_id +
-file_path; D3 — Lookback window: governed in .intent/; D4 — Signal surface: Blackboard finding; D5 —
-No autonomous remediation for coherence findings; D6 — Worker class: supervisory, audit phase.  
-Enforced by: src/shared/infrastructure/intent/test_namespaces.py,
+D1 — Detection mechanism: query-based periodic audit; D2 and D4 — replaced 2027-01-02, below; D3 —
+Lookback window: governed in .intent/; D5 — No autonomous remediation for coherence findings; D6 —
+Worker class: supervisory, audit phase.  
+Amended: 2027-01-02 (replaces D2 and D4) — A finding is recognised by its subject, whatever its
+status. It has returned when it is posted again after a repair of it reached the audited code,
+within `coherence_lookback_seconds`; or when it was closed and opened again so often that it was
+opened at least `repeated_failure_threshold` times within `repeated_failure_lookback_sec`. Only
+findings that a sensor checks again by itself count. Work handed from one sensor to another does
+not. The governor reads returning findings in the inbox, one entry per subject. CORE closes an entry
+only when the finding is no longer active and has not returned within
+`repeated_failure_lookback_sec`. The governor can close it at any time. CORE does not repair on the
+strength of this entry.  
+Enforced by: src/body/services/returning_faults.py,
+  src/shared/infrastructure/intent/test_namespaces.py,
   src/will/workers/coherence_sensor.py
 
 ## ADR-028 — Describe rules; don't quote forbidden syntax

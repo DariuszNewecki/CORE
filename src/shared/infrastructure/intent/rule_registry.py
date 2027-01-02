@@ -10,7 +10,7 @@ at import time rather than silently routing findings to a dead subject.
 
 Pattern:
     from shared.infrastructure.intent.rule_registry import get_rule_registry
-    _TARGET_RULE = get_rule_registry()["ai.prompt.model_required"]
+    _TARGET_RULE = get_rule_registry()["the.rule.id"]
 """
 
 from __future__ import annotations

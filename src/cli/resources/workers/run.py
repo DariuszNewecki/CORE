@@ -15,7 +15,7 @@ from cli.utils.decorators import core_command
 from shared.config import settings
 from shared.context import CoreContext
 from shared.infrastructure.database.session_manager import get_session
-from shared.workers.launch import LAUNCH_ON_DEMAND, resolve_launch
+from shared.workers.launch import LAUNCH_ON_DEMAND, declared_status, resolve_launch
 
 
 logger = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ def _load_declarations_by_launch() -> tuple[dict[str, dict], dict[str, dict]]:
     for yaml_path in sorted(workers_dir.glob("*.yaml")):
         try:
             data = yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
-            if data.get("metadata", {}).get("status") != "active":
+            if declared_status(data) != "active":
                 continue
             impl = data.get("implementation")
             if not impl or not impl.get("module") or (not impl.get("class")):

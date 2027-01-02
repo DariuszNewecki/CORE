@@ -34,6 +34,8 @@ logger = getLogger(__name__)
 # Fallback used only when governance_paths.yaml cannot be loaded.
 # This constant must NOT be used in logic — it is a last-resort default only.
 _FALLBACK_MIN_CONFIDENCE: float = 0.80
+# Actions CORE no longer has; drop this at 4.0.
+_REMOVED_ACTIONS = frozenset({"remediate.cognitive_role"})
 _ROUTING_STATUSES = frozenset({"ACTIVE", "DELEGATE", "PENDING"})
 
 
@@ -129,6 +131,16 @@ def _load_remediation_map(path_resolver: PathResolver) -> dict[str, dict[str, An
         if not isinstance(entry, dict):
             logger.warning(
                 "Remediation map: skipping malformed entry for '%s'", check_id
+            )
+            continue
+
+        if entry.get("action") in _REMOVED_ACTIONS:
+            # A project's own map may still name it until 4.0. Without the
+            # entry its findings take the path of a rule that has no fixer.
+            logger.debug(
+                "Remediation map: '%s' names removed action '%s'; entry not used",
+                check_id,
+                entry["action"],
             )
             continue
 

@@ -10,15 +10,13 @@ extraction logic so every call site handles it consistently.
 Constitutional context:
 - All AI responses flow through PromptModel.invoke()
 - Callers that need JSON must parse the string returned by invoke()
-- Callers that need raw code must strip fences before passing to FileHandler
-- This module is the single, canonical implementation for both steps
+- This module is the single, canonical implementation
 
 Usage:
-    from shared.ai.response_parser import extract_json, extract_code
+    from shared.ai.response_parser import extract_json
 
     raw = await model.invoke(context, client)
     data = extract_json(raw)       # for JSON responses
-    code = extract_code(raw)       # for Python/code responses
 """
 
 from __future__ import annotations
@@ -102,32 +100,6 @@ def extract_json_safe(text: str, default: Any = None) -> Any:
         return extract_json(text)
     except (json.JSONDecodeError, ValueError, TypeError):
         return default
-
-
-# ID: 34999d1d-32ce-4356-8d85-6077c361b5db
-def extract_code(text: str) -> str:
-    """
-    Strip markdown code fences from an LLM response containing raw code.
-
-    Handles ```python ... ```, ```py ... ```, and plain ``` ... ``` wrappers.
-    Models frequently wrap code output in fences despite instructions.
-    The FileHandler syntax gate will reject fenced content — this must be
-    called before any .py content is passed to a Crate or FileHandler.
-
-    Args:
-        text: Raw string returned by an LLM invocation.
-
-    Returns:
-        Clean code string with fences removed.
-    """
-    if not text or not text.strip():
-        return text
-
-    stripped = text.strip()
-    match = _FENCE_RE.match(stripped)
-    if match:
-        return match.group(1).strip()
-    return stripped
 
 
 # ID: 68b4d54f-b99a-4983-87a6-3f3f892b9922

@@ -28,7 +28,6 @@ from body.infrastructure.storage.file_handler import FileHandler
 from body.introspection.knowledge_graph_service import KnowledgeGraphBuilder
 from mind.governance.audit_context import AuditorContext
 from mind.governance.auditor import ConstitutionalAuditor
-from shared.action_logger import action_logger
 from shared.context import CoreContext
 from shared.infrastructure.intent.law_roots import intent_root_for
 from shared.logger import getLogger
@@ -242,27 +241,6 @@ class CrateProcessingService:
             # Clean up sandbox
             if canary_repo_path.exists():
                 shutil.rmtree(canary_repo_path, ignore_errors=True)
-
-    # ID: 729b80a5-bc1b-484d-aa22-d27356481cbc
-    async def apply_and_finalize_crate(self, crate_id: str) -> None:
-        """Apply crate payload to production code and delete it from inbox.
-
-        Inbox is a transit zone, not an archive. After the governed writes
-        succeed the crate directory is removed — callers should not re-run
-        this method on the same crate_id.
-        """
-        crate_path = self.inbox_path / crate_id
-        manifest_path = crate_path / "manifest.yaml"
-        manifest = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
-
-        logger.info("Applying accepted crate '%s' to production code...", crate_id)
-
-        for rel_file in manifest.get("payload_files", []):
-            source = crate_path / rel_file
-            self._fh.write_runtime_text(rel_file, source.read_text(encoding="utf-8"))
-
-        self._fh.remove_tree(self._to_repo_rel(crate_path))
-        action_logger.log_event("crate.accepted", {"crate_id": crate_id})
 
     def _to_repo_rel(self, p: Path) -> str:
         """Helper to ensure paths are FileHandler compatible."""

@@ -18,6 +18,7 @@ vector_collection: core-code   # ADR-090 D7 -- was `code`, aligned with crawler'
 crawler_indexed: true
 
 supported_sensors:        # ADR-091 D4 -- authored set; introspected via taxonomy_gate
+  - audit_sensor_ai
   - audit_sensor_architecture
   - audit_sensor_cli
   - audit_sensor_governance
