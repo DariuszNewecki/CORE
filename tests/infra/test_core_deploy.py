@@ -142,6 +142,7 @@ class FakeHost(cd.Host):
         self.declared: list[str] | None = list(self.unit_list)
         self.alive = ["sync_db_worker"]
         self.beats_after_switch = True
+        self.left: set[str] = set()  # not listed by the new release any more
         self.clock = T0
         self.same_tree = True
         self.setup_diff = b""
@@ -342,6 +343,7 @@ class FakeHost(cd.Host):
                 "workers": [
                     {"name": n, "alive": True, "last_heartbeat": beat.isoformat()}
                     for n in self.alive
+                    if not (n in self.left and "restart" in self.systemctl_verbs())
                 ]
             }
         raise AssertionError(url)
@@ -463,6 +465,40 @@ def test_units_the_release_declares_are_started_and_enabled_for_boot(
     assert set(by_verb["enable"]) == set(host.declared)
     entry = json.loads((root / "deploy-ledger.jsonl").read_text().splitlines()[-1])
     assert set(entry["units"]) == set(host.declared)
+
+
+def test_workers_that_left_are_stopped_disabled_and_not_waited_for(
+    root: Path,
+) -> None:
+    # #1798: two dedicated workers were removed and one in the daemon paused;
+    # the deploy called their units inactive and switched back.
+    _with_previous(root)
+    host = FakeHost(root)
+    gone = "core-daemon-worker@audit_ingest_worker.service"
+    host.declared = list(host.unit_list)
+    host.unit_list = [*host.unit_list, gone]
+    host.inactive = {gone}
+    host.alive = ["sync_db_worker", "Audit Ingest Worker", "Document Corpus Sensor"]
+    host.left = {"Audit Ingest Worker", "Document Corpus Sensor"}
+    assert _deploy(root, host) == 0
+    assert _current(root) == SHA
+    by_verb = {c[4]: c[5:] for c in host.commands("systemctl")}
+    assert by_verb["stop"] == by_verb["disable"] == [gone]
+    assert gone not in by_verb["restart"] + by_verb["enable"]
+
+
+def test_a_switch_back_restarts_the_workers_that_would_have_left(root: Path) -> None:
+    _with_previous(root)
+    host = FakeHost(root)
+    gone = "core-daemon-worker@audit_ingest_worker.service"
+    host.declared = list(host.unit_list)
+    host.unit_list = [*host.unit_list, gone]
+    host.inactive = {"core-api.service"}
+    assert _deploy(root, host) != 0
+    restarts = [c[5:] for c in host.commands("systemctl") if c[4] == "restart"]
+    assert gone not in restarts[0]
+    assert gone in restarts[-1]
+    assert "disable" not in host.systemctl_verbs()
 
 
 def test_a_release_without_daemon_units_keeps_the_loaded_units(root: Path) -> None:
