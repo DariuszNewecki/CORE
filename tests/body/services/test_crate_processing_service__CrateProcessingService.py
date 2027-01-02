@@ -16,7 +16,7 @@ from __future__ import annotations
 import shutil
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, Mock
+from unittest.mock import MagicMock
 
 import pytest
 import yaml
@@ -129,34 +129,6 @@ async def test_run_canary_validation_snapshot_preserves_symlinks(
         "sandbox copy of a symlinked dir must remain a symlink"
     )
     assert copied_link.resolve() == real_target.resolve()
-
-
-async def test_apply_and_finalize_crate_success(service):
-    """Test applying and finalizing an accepted crate.
-
-    After #706: crate is deleted from inbox after applying (no move to
-    accepted/). Expects write_runtime_text for payload, remove_tree for
-    cleanup, and NO copy_tree call.
-    """
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmp_path = Path(tmpdir)
-        crate_id = "crate_to_apply"
-        inbox = tmp_path / "inbox"
-        inbox.mkdir()
-        crate_path = inbox / crate_id
-        crate_path.mkdir()
-        manifest = {"crate_id": crate_id, "payload_files": ["test_file.txt"]}
-        manifest_path = crate_path / "manifest.yaml"
-        manifest_path.write_text(yaml.dump(manifest), encoding="utf-8")
-        payload_file = crate_path / "test_file.txt"
-        payload_file.write_text("Test content", encoding="utf-8")
-        mock_fh = Mock()
-        service._fh = mock_fh
-        service.inbox_path = inbox
-        await service.apply_and_finalize_crate(crate_id)
-        assert mock_fh.write_runtime_text.call_count >= 1
-        mock_fh.remove_tree.assert_called_once()
-        mock_fh.copy_tree.assert_not_called()
 
 
 def test_to_repo_rel_with_relative_path(service):

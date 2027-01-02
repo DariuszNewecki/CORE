@@ -44,7 +44,7 @@ async def _sleeps(monkeypatch, worker: _Worker, interval: int) -> list[float]:
     monkeypatch.setattr(daemon_module, "_CFG", no_jitter)
     monkeypatch.setattr(daemon_module.asyncio, "sleep", fake_sleep)
     with pytest.raises(asyncio.CancelledError):
-        await _run_one_shot_loop(worker, "quality_ingest_worker", interval)
+        await _run_one_shot_loop(worker, "llm_partition_archiver", interval)
     return slept
 
 

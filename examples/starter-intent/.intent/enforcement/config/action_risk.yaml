@@ -60,7 +60,6 @@ actions:
   logging.reconfigure: safe
   project.cognitive_roles: moderate
   refactor.apply_split: dangerous
-  remediate.cognitive_role: moderate
   # #894 seeding unit (Governor ruling D, 2026-09-15): the one governed writer for an
   # isolated external-run database (llm_resources, role_resource_assignments,
   # system_config from a seed document); refuses any other database. Never in the

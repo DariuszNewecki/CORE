@@ -210,7 +210,7 @@ classifications:
   - path: .intent/governance/projections.yaml
     governance_namespace: project::core
 
-  - path: .intent/workers/audit_ingest_worker.yaml
+  - path: .intent/workers/audit_sensor_ai.yaml
     governance_namespace: project::core
   - path: .intent/workers/audit_sensor_architecture.yaml
     governance_namespace: project::core
@@ -234,8 +234,6 @@ classifications:
     governance_namespace: project::core
   - path: .intent/workers/blackboard_shop_manager.yaml
     governance_namespace: project::core
-  - path: .intent/workers/call_site_rewriter.yaml
-    governance_namespace: project::core
   - path: .intent/workers/capability_tagger.yaml
     governance_namespace: project::core
   - path: .intent/workers/coherence_sensor.yaml
@@ -251,10 +249,6 @@ classifications:
   - path: .intent/workers/intent_inspector.yaml
     governance_namespace: project::core
   - path: .intent/workers/observer_worker.yaml
-    governance_namespace: project::core
-  - path: .intent/workers/prompt_artifact_writer.yaml
-    governance_namespace: project::core
-  - path: .intent/workers/prompt_extractor_worker.yaml
     governance_namespace: project::core
   - path: .intent/workers/proposal_consumer_worker.yaml
     governance_namespace: project::core
@@ -283,8 +277,6 @@ classifications:
   - path: .intent/workers/llm_partition_archiver.yaml
     governance_namespace: project::core
   - path: .intent/workers/llm_partition_maintainer.yaml
-    governance_namespace: project::core
-  - path: .intent/workers/quality_ingest_worker.yaml
     governance_namespace: project::core
 
   - path: .intent/rules/architecture/async_logic.json
@@ -387,8 +379,6 @@ classifications:
   - path: .intent/enforcement/config/phase_responsibility.yaml
     governance_namespace: project::core
   - path: .intent/enforcement/config/rule_targets.yaml
-    governance_namespace: project::core
-  - path: .intent/enforcement/config/audit_ingest.yaml
     governance_namespace: project::core
   - path: .intent/enforcement/config/task_type_phases.yaml
     governance_namespace: framework

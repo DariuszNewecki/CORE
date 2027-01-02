@@ -62,7 +62,6 @@ class PathResolver:
     _DEFAULT_BUILD_SUBDIR: ClassVar[tuple[str, ...]] = ("var", "build")
     _DEFAULT_TMP_SUBDIR: ClassVar[tuple[str, ...]] = ("var", "tmp")
     _DEFAULT_MIND_SUBDIR: ClassVar[tuple[str, ...]] = ("var", "mind")
-    _DEFAULT_ROLLBACKS_SUBDIR: ClassVar[tuple[str, ...]] = ("var", "mind", "rollbacks")
     _DEFAULT_RUN_SUBDIR: ClassVar[tuple[str, ...]] = ("var", "run")
 
     @classmethod
@@ -237,12 +236,6 @@ class PathResolver:
     def mind_dir(self) -> Path:
         """Root of the mind knowledge store (var/mind/)."""
         return self._repo_root.joinpath(*self._DEFAULT_MIND_SUBDIR)
-
-    @property
-    # ID: 5cbbcf85-f351-45b5-a1c8-a6eb57acb1d3
-    def rollbacks_dir(self) -> Path:
-        """Directory for rollback snapshots (var/mind/rollbacks/)."""
-        return self._repo_root.joinpath(*self._DEFAULT_ROLLBACKS_SUBDIR)
 
     @property
     # ID: f363f066-2a97-4e0e-83fe-32acf8f3fd71

@@ -35,5 +35,3 @@ exclude_paths:
   - "src/body/atomic/sandbox_lifecycle.py"
   # Creates and deletes promotion branches, opens and closes their pull requests.
   - "src/body/services/promotion.py"
-  # Rewrites source files and commits them.
-  - "src/body/workers/call_site_rewriter.py"

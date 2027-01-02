@@ -24,8 +24,8 @@ from shared.infrastructure.intent.operational_config import (
     LLMConfig,
     ModularityConfig,
     OperationalConfig,
-    WorkerCallSiteRewriterConfig,
     WorkersConfig,
+    WorkerViolationExecutorConfig,
     WorkerViolationRemediatorConfig,
     _load_from_sec,
     load_operational_config,
@@ -125,14 +125,14 @@ def test_invalid_tuple_falls_back_to_default(caplog: pytest.LogCaptureFixture) -
 
 def test_workers_empty_dict_returns_all_defaults() -> None:
     cfg = _load_from_sec({}, WorkersConfig)
-    assert cfg.call_site_rewriter == WorkerCallSiteRewriterConfig()
+    assert cfg.violation_executor == WorkerViolationExecutorConfig()
     assert cfg.violation_remediator == WorkerViolationRemediatorConfig()
 
 
 def test_workers_nested_override() -> None:
-    raw = {"call_site_rewriter": {"claim_limit": 99}}
+    raw = {"violation_executor": {"claim_limit": 99}}
     cfg = _load_from_sec(raw, WorkersConfig)
-    assert cfg.call_site_rewriter.claim_limit == 99
+    assert cfg.violation_executor.claim_limit == 99
     assert cfg.doc_writer.batch_size == 25  # unchanged
 
 
@@ -158,9 +158,9 @@ def test_workers_non_mapping_subsection_falls_back(
     import logging
 
     with caplog.at_level(logging.WARNING):
-        cfg = _load_from_sec({"call_site_rewriter": "bad"}, WorkersConfig)
-    assert cfg.call_site_rewriter == WorkerCallSiteRewriterConfig()
-    assert "call_site_rewriter" in caplog.text
+        cfg = _load_from_sec({"violation_executor": "bad"}, WorkersConfig)
+    assert cfg.violation_executor == WorkerViolationExecutorConfig()
+    assert "violation_executor" in caplog.text
 
 
 # ---------------------------------------------------------------------------

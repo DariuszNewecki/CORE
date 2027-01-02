@@ -52,8 +52,7 @@ logger = getLogger(__name__)
 # Addresses ai.cognitive_role.no_hardcoded_string: the audit rule forbids
 # inline string literals naming roles, since role rename or retirement
 # (see DeepSeek roles cleanup in ec0d6c46) must not require scanning
-# call sites. New entries follow the same UPPER_SNAKE → exact role name
-# convention as call_site_rewriter._COGNITIVE_ROLES.
+# call sites. New entries: UPPER_SNAKE → exact role name.
 _COGNITIVE_ROLES = {
     "LOCAL_CODER": "LocalCoder",
 }

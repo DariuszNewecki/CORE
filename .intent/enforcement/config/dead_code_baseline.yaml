@@ -38,6 +38,9 @@ baseline:
   - symbol: "src/body/services/grc/internal_corpus.py::InternalCorpusSearcher"
     reason: "GRC judge augmentation (D4) built but not wired into the judge; wire or remove"
     until: 2027-03-31
+  - symbol: "src/shared/action_logger.py::log_event"
+    reason: "the last code that wrote to the action log left CORE on 2027-01-02; the file is the only entry of the sanctuary registry (ADR-137 D2); remove it together with that registry or use it"
+    until: 2027-03-31
   - symbol: "src/shared/infrastructure/database/models/governance.py::AuditRemediationRun"
     reason: "SQLAlchemy model for a table in the schema; the ORM metadata and the schema drift test use it, which vulture cannot see"
   - symbol: "src/shared/infrastructure/database/models/governance.py::CensusRun"
@@ -60,6 +63,9 @@ baseline:
     reason: "tooling that the migration, schema or law-integrity tests in CI call; those tests are its consumer, which vulture does not scan"
   - symbol: "src/shared/infrastructure/intent/rule_registry.py::get_rule_enforcement_map"
     reason: "tooling that the migration, schema or law-integrity tests in CI call; those tests are its consumer, which vulture does not scan"
+  - symbol: "src/shared/infrastructure/intent/rule_registry.py::get_rule_registry"
+    reason: "governance.intent_vocabulary.no_hardcoded_rule_ids tells workers to read rule names through it; the last two that did left CORE on 2027-01-02; use it again or change that rule"
+    until: 2027-03-31
   - symbol: "src/shared/infrastructure/intent/target_intent_assembly.py::assemble_target_intent"
     reason: "tooling that the migration, schema or law-integrity tests in CI call; those tests are its consumer, which vulture does not scan"
   - symbol: "src/shared/infrastructure/llm/client.py::make_request_async"

@@ -16,6 +16,9 @@ actions:
   log.maintain_partitions: safe
   logging.reconfigure: safe
   project.cognitive_roles: moderate
+  # The action left CORE on 2027-01-02. The released engine that CI runs on this
+  # law (RELEASED_ENGINE, 3.4.6) still has it and refuses to start without this
+  # line. Remove it when that pin names a release without the action.
   remediate.cognitive_role: moderate
   seed.external_run_resources: moderate
   setup.llm: moderate

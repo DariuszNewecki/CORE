@@ -63,11 +63,8 @@ def test_WorkersConfig():
 
     config = WorkersConfig()
 
-    assert config.call_site_rewriter is not None
     assert config.doc_writer is not None
     assert config.doc_worker is not None
-    assert config.prompt_artifact_writer is not None
-    assert config.prompt_extractor is not None
     assert config.capability_tagger is not None
     assert config.proposal_consumer is not None
     assert config.violation_executor is not None
@@ -721,18 +718,6 @@ def test_MiscConfig():
     assert config.proposals_display_limit == 20
 
 
-from shared.infrastructure.intent.operational_config import WorkerCallSiteRewriterConfig
-
-
-# ID: 985f0002-5f71-4b4c-8bcd-bdcd93a64c30
-def test_WorkerCallSiteRewriterConfig():
-    config = WorkerCallSiteRewriterConfig()
-    assert config.claim_limit == 50
-
-    custom = WorkerCallSiteRewriterConfig(claim_limit=100)
-    assert custom.claim_limit == 100
-
-
 from shared.infrastructure.intent.operational_config import WorkerDocWriterConfig
 
 
@@ -749,27 +734,6 @@ from shared.infrastructure.intent.operational_config import WorkerDocWorkerConfi
 def test_WorkerDocWorkerConfig():
     config = WorkerDocWorkerConfig()
     assert config.batch_size == 50
-
-
-from shared.infrastructure.intent.operational_config import (
-    WorkerPromptArtifactWriterConfig,
-)
-
-
-# ID: 5b784a46-131a-43af-a808-e0dc18494609
-def test_WorkerPromptArtifactWriterConfig():
-    config = WorkerPromptArtifactWriterConfig()
-    assert config.claim_limit == 25
-
-
-from shared.infrastructure.intent.operational_config import WorkerPromptExtractorConfig
-
-
-# ID: 88554ad5-0dc0-49c6-a036-91a9e2062d1d
-def test_WorkerPromptExtractorConfig():
-    config = WorkerPromptExtractorConfig()
-    assert config.claim_limit == 25
-    assert config.context_lines == 40
 
 
 from shared.infrastructure.intent.operational_config import WorkerCapabilityTaggerConfig

@@ -240,43 +240,6 @@ class BlackboardQueryService:
             )
             return {row[0] for row in result.fetchall()}
 
-    # ID: d98fae16-259d-4993-9e10-4b18c7ea7a70
-    async def fetch_open_finding_subjects_by_worker(
-        self, worker_uuid: str, prefix: str
-    ) -> set[str]:
-        """
-        Return subjects of non-terminal finding entries posted by *worker_uuid*
-        whose subject matches *prefix*.
-
-        'suppressed' is treated as terminal and excluded — see #263.
-
-        Covers:
-          - AuditIngestWorker._fetch_existing_subjects
-        """
-        from body.services.service_registry import ServiceRegistry
-
-        async with ServiceRegistry.session() as session:
-            result = await session.execute(
-                text(
-                    """
-                    SELECT subject FROM core.blackboard_entries
-                    WHERE worker_uuid = :worker_uuid
-                      AND entry_type = 'finding'
-                      AND subject LIKE :prefix
-                      AND status NOT IN (
-                          'resolved',
-                          'abandoned',
-                          'suppressed',
-                          'dry_run_complete',
-                          'deferred_to_proposal',
-                          'indeterminate'
-                      )
-                    """
-                ),
-                {"worker_uuid": worker_uuid, "prefix": prefix},
-            )
-            return {row[0] for row in result.fetchall()}
-
     # ID: 8b732034-7e6f-435e-ad4b-1f09eb248878
     async def fetch_open_findings_by_patterns(
         self, patterns: list[str], limit: int

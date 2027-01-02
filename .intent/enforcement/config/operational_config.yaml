@@ -17,13 +17,6 @@ chunking:
   max_chunk_chars: 1500
 
 workers:
-  call_site_rewriter:
-    claim_limit: 50
-  prompt_artifact_writer:
-    claim_limit: 25
-  prompt_extractor:
-    claim_limit: 25
-    context_lines: 40
   capability_tagger:
     batch_size: 20
   proposal_consumer:

@@ -363,15 +363,6 @@ capabilities:
       delete:
         - {path_pattern: "src/**/*.py", modes: [dev, live]}
 
-  remediate.cognitive_role:
-    description: Returns finding-shape for the calling Worker to post; no direct FS or DB side effects.
-    risk: moderate
-    fs_profile:
-      read: []
-      create: []
-      modify: []
-      delete: []
-
   sync.db:
     description: Synchronizes code symbols to PostgreSQL knowledge graph; DB-only mutation, FS reads only.
     risk: moderate
