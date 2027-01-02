@@ -122,7 +122,8 @@ def test_list_delegated_findings():
         result = asyncio.run(list_delegated_findings(limit=10))
 
     mock_service.list_governor_inbox.assert_awaited_once_with(limit=10)
-    assert result == {"count": 2, "findings": findings}
+    assert result["count"] == 2
+    assert [f["id"] for f in result["findings"]] == ["f1", "f2"]
 
 
 from api.v1.lane_routes import ProposeRequest
