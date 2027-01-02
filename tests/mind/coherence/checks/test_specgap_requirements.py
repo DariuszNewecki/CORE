@@ -175,3 +175,20 @@ async def test_run_with_skipped_specgap_does_not_read_as_clean(tmp_path) -> None
     assert [name for name, _ in coverage.skipped] == ["SPECGAP"]
     assert coverage.partial
     assert any("PARTIAL RUN" in line for line in coverage_lines(coverage))
+
+
+def test_phases_are_read_through_the_intent_repository(tmp_path) -> None:
+    phases = tmp_path / ".intent" / "phases"
+    phases.mkdir(parents=True)
+    (phases / "parse.yaml").write_text("failure_modes: {bad_input: refuse}\n")
+    (phases / "load.yaml").write_text("phase: load\n")
+    modes = _check(tmp_path)._load_phase_failure_modes()
+    assert modes.pop("parse") == {"bad_input": "refuse"}
+    assert modes and not any(modes.values())
+
+
+def test_shipped_phases_still_give_their_failure_modes() -> None:
+    law = REPO_ROOT / ".intent" / "phases"
+    for phase, modes in _check()._load_phase_failure_modes().items():
+        written = yaml.safe_load((law / f"{phase}.yaml").read_text(encoding="utf-8"))
+        assert modes == (written.get("failure_modes") or {})

@@ -28,8 +28,7 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import yaml
-
+from shared.infrastructure.intent.intent_repository import IntentRepository
 from shared.infrastructure.intent.law_roots import (
     intent_root_for,
     law_path,
@@ -146,31 +145,33 @@ class SpecGapCheck:
         or declares no `failure_modes`. Legacy scalar `failure_mode:` keys
         are intentionally not read — ADR-074 D12 retires the singular field.
         """
+        intent = self._intent()
+        declared = set(intent.list_phases())
         result: dict[str, dict[str, str]] = {}
         for phase in _phases():
-            path = intent_root_for(self._repo_root) / "phases" / f"{phase}.yaml"
-            if not path.exists():
-                result[phase] = {}
-                continue
-            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-            modes = data.get("failure_modes")
-            if isinstance(modes, dict):
-                result[phase] = {str(k): str(v) for k, v in modes.items()}
-            else:
-                result[phase] = {}
+            modes = (
+                intent.load_phase(phase).get("failure_modes")
+                if f"phases/{phase}" in declared
+                else None
+            )
+            result[phase] = (
+                {str(k): str(v) for k, v in modes.items()}
+                if isinstance(modes, dict)
+                else {}
+            )
         return result
+
+    def _intent(self) -> IntentRepository:
+        """The law of the repository that is checked."""
+        return IntentRepository(root=intent_root_for(self._repo_root), strict=False)
 
     def _load_responsibility_mapping(self) -> dict[str, Any]:
         """The whole D11 mapping; ``CheckSkipped`` when it maps no phase."""
-        path = (
-            intent_root_for(self._repo_root)
-            / "enforcement"
-            / "config"
-            / "phase_responsibility.yaml"
-        )
+        intent = self._intent()
+        path = intent.resolve_rel("enforcement/config/phase_responsibility.yaml")
         if not path.exists():
             raise CheckSkipped("phase_responsibility_missing")
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = intent.load_document(path)
         if not data.get("phases"):
             raise CheckSkipped("phase_responsibility_empty")
         return data
