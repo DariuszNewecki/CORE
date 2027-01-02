@@ -46,6 +46,10 @@ async def test_TestRemediatorWorker_run():
             return_value=mock_evaluator,
         ),
         patch(
+            "will.workers.test_remediator.worker._reopen_uncapped_findings",
+            new=AsyncMock(return_value=0),
+        ),
+        patch(
             "will.workers.test_remediator.worker._load_open_findings",
             new=AsyncMock(
                 return_value=[
@@ -121,6 +125,10 @@ def test_TestRemediatorWorker() -> None:
         patch(
             "shared.infrastructure.intent.law_roots.configured_repo_root",
             MagicMock(return_value=Path("/repo")),
+        ),
+        patch(
+            "will.workers.test_remediator.worker._reopen_uncapped_findings",
+            new=AsyncMock(return_value=0),
         ),
         patch(
             "will.workers.test_remediator.worker._load_open_findings",

@@ -66,6 +66,9 @@ def _patch_operations(**overrides):  # type: ignore[no-untyped-def]
         "covered_count": 0,
     }
     defaults = {
+        "will.workers.test_remediator.worker._reopen_uncapped_findings": AsyncMock(
+            return_value=0
+        ),
         "will.workers.test_remediator.worker._load_open_findings": AsyncMock(
             return_value=[_FINDING]
         ),
