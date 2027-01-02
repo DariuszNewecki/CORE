@@ -18,6 +18,7 @@ async def test_TestCoverageSensor_run() -> None:
     worker._fetch_existing_subjects = AsyncMock(
         return_value={"test_coverage::will::a.py"}
     )
+    worker._fetch_answered = AsyncMock(return_value={})
     worker._artifact_type = "test_coverage"
     worker._rule_namespace = "will"
 
@@ -36,6 +37,7 @@ async def test_TestCoverageSensor_run() -> None:
 
 
 import asyncio
+from pathlib import Path
 from unittest.mock import patch
 
 from will.workers.test_coverage_sensor import TestCoverageSensor
@@ -47,6 +49,7 @@ def test_TestCoverageSensor() -> None:
     blackboard_svc.fetch_active_finding_subjects_by_prefix = AsyncMock(
         return_value=set()
     )
+    blackboard_svc.fetch_latest_finding_payloads = AsyncMock(return_value={})
 
     mock_service_registry = MagicMock()
     mock_service_registry.get_blackboard_service = AsyncMock(
@@ -77,7 +80,7 @@ def test_TestCoverageSensor() -> None:
         worker = TestCoverageSensor.__new__(TestCoverageSensor)
         worker._artifact_type = "python"
         worker._rule_namespace = "test.coverage"
-        worker._repo_root = MagicMock()
+        worker._repo_root = Path("/nowhere")
         worker._core_context = None
 
         asyncio.new_event_loop().run_until_complete(worker.run())

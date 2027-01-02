@@ -290,8 +290,16 @@ async def test_the_test_sensors_say_the_rule_and_the_file(case: _Case) -> None:
 
 
 async def test_work_handed_on_is_no_returning_fault(case: _Case) -> None:
-    for _ in range(5):
-        await case.post_missing_test()
+    await case.post_missing_test()
+    # Handed on again only when the test file changed (#1787): post it directly.
+    for _ in range(4):
+        await case.coverage.post_artifact_finding(
+            "python",
+            "test.coverage",
+            _FILE,
+            {"rule": "test.coverage", "file_path": _FILE, "source_file": _FILE},
+        )
+        await case.runner.run()
     handed_on = await case.rows(f"python::test.coverage::{_FILE}")
     assert [row.status for row in handed_on] == ["resolved"] * 5
     assert await case.look() == []

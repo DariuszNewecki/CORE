@@ -9,6 +9,10 @@ TestRunnerSensor consumes these findings, confirms the gap via pytest,
 and posts `python::test.runner.missing` for downstream remediation by
 TestRemediatorWorker.
 
+A file is handed on once. While TestRunnerSensor's answer for it stands
+(`test.runner.missing` or `test.runner.failure`, in any active status), it is
+handed on again only when the source or its test file changed (#1787).
+
 Scan behaviour is governed entirely by
 .intent/enforcement/config/test_coverage.yaml — no paths or exclusions
 are hardcoded in this file. All source->test mapping flows through
@@ -30,12 +34,14 @@ Posts findings to Blackboard. No LLM. No file writes.
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from typing import Any
 
 from shared.infrastructure.intent.test_coverage_paths import (
     InstrumentUnavailable,
     load_test_coverage_config,
+    source_to_test_path,
     uncovered_source_files,
 )
 from shared.logger import getLogger
@@ -43,6 +49,10 @@ from shared.workers.scheduled_worker import ScheduledWorker
 
 
 logger = getLogger(__name__)
+
+# What TestRunnerSensor answers to a file that was handed on.
+_ANSWER_MISSING = "python::test.runner.missing::"
+_ANSWER_FAILURE = "python::test.runner.failure::"
 
 
 # ID: f7e8d9c0-b1a2-4345-8901-234567890abc
@@ -81,7 +91,8 @@ class TestCoverageSensor(ScheduledWorker):
         1. Post heartbeat
         2. Load scan config from .intent/
         3. Scan source root for untested files
-        4. Dedup against existing Blackboard findings
+        4. Leave out files that are on their way, or that have an answer
+           and did not change since
         5. Post findings for new gaps
         6. Post completion report
         """
@@ -120,14 +131,21 @@ class TestCoverageSensor(ScheduledWorker):
 
         existing = await self._fetch_existing_subjects()
 
+        answered = await self._fetch_answered(uncovered, config)
+
         posted = 0
         skipped = 0
+        skipped_answered = 0
 
         for source_file in sorted(uncovered):
             subject = f"{self._artifact_type}::{self._rule_namespace}::{source_file}"
+            digest = self._content_digest(source_file, config)
             if subject in existing:
                 skipped += 1
                 logger.debug("TestCoverageSensor: skipping already-posted %s", subject)
+                continue
+            if source_file in answered and answered[source_file] == digest:
+                skipped_answered += 1
                 continue
 
             await self.post_artifact_finding(
@@ -138,6 +156,7 @@ class TestCoverageSensor(ScheduledWorker):
                     "rule": self._rule_namespace,
                     "file_path": source_file,
                     "source_file": source_file,
+                    "content_digest": digest,
                 },
             )
             posted += 1
@@ -149,12 +168,15 @@ class TestCoverageSensor(ScheduledWorker):
                 "uncovered": len(uncovered),
                 "posted": posted,
                 "skipped_dedup": skipped,
+                "skipped_answered": skipped_answered,
             },
         )
         logger.info(
-            "TestCoverageSensor: cycle complete — %d posted, %d skipped (dedup).",
+            "TestCoverageSensor: cycle complete — %d posted, %d skipped (dedup), "
+            "%d skipped (answered, unchanged).",
             posted,
             skipped,
+            skipped_answered,
         )
 
     # -------------------------------------------------------------------------
@@ -208,3 +230,63 @@ class TestCoverageSensor(ScheduledWorker):
         return await svc.fetch_active_finding_subjects_by_prefix(
             f"{self._artifact_type}::{self._rule_namespace}::%"
         )
+
+    async def _fetch_answered(
+        self, source_files: list[str], config: dict[str, Any]
+    ) -> dict[str, str | None]:
+        """The files whose answer from TestRunnerSensor still stands, with the
+        content digest they had when they were last handed on.
+
+        An answer that waits for the governor or for a proposal stands too. A
+        failure counts like a missing test: without that, a failing test file
+        was run again every ten minutes and its failure posted each time.
+        """
+        from body.services.service_registry import service_registry
+
+        svc = await service_registry.get_blackboard_service()
+        missing = await svc.fetch_active_finding_subjects_by_prefix(
+            f"{_ANSWER_MISSING}%"
+        )
+        failing = await svc.fetch_active_finding_subjects_by_prefix(
+            f"{_ANSWER_FAILURE}%"
+        )
+        failing_test_files = {
+            subject.removeprefix(_ANSWER_FAILURE).split("::", 1)[0]
+            for subject in failing
+        }
+        standing = [
+            source_file
+            for source_file in source_files
+            if f"{_ANSWER_MISSING}{source_file}" in missing
+            or _test_file_of(source_file, config) in failing_test_files
+        ]
+        prefix = f"{self._artifact_type}::{self._rule_namespace}::"
+        last = await svc.fetch_latest_finding_payloads(
+            [f"{prefix}{source_file}" for source_file in standing]
+        )
+        return {
+            source_file: last.get(f"{prefix}{source_file}", {}).get("content_digest")
+            for source_file in standing
+        }
+
+    def _content_digest(self, source_file: str, config: dict[str, Any]) -> str | None:
+        """Digest of the source and its test file together; None when there is
+        no test file, because then there is nothing to run again."""
+        test_file = _test_file_of(source_file, config)
+        if test_file is None:
+            return None
+        try:
+            test_bytes = (self._repo_root / test_file).read_bytes()
+            source_bytes = (self._repo_root / source_file).read_bytes()
+        except FileNotFoundError:
+            return None
+        digest = hashlib.sha256(hashlib.sha256(source_bytes).digest())
+        digest.update(test_bytes)
+        return digest.hexdigest()
+
+
+def _test_file_of(source_file: str, config: dict[str, Any]) -> str | None:
+    try:
+        return source_to_test_path(source_file, config)
+    except ValueError:
+        return None
