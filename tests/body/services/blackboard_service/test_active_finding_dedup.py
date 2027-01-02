@@ -311,7 +311,7 @@ async def test_resolver_keeps_when_target_still_stale(worker_id):
                 worker_id,
                 f"test.tgt::{uuid.uuid4()}",
                 "open",
-                "human",
+                "reaudit",
                 age_sec=100000,
             )
             alert = await _insert_finding(
@@ -328,6 +328,33 @@ async def test_resolver_keeps_when_target_still_stale(worker_id):
     )
     async with get_session() as session:
         assert await _status(session, alert) == "open"
+
+
+async def test_resolver_closes_when_target_waits_for_the_governor(worker_id):
+    async with get_session() as session:
+        async with session.begin():
+            target = await _insert_finding(
+                session,
+                worker_id,
+                f"test.tgt::{uuid.uuid4()}",
+                "open",
+                "human",
+                age_sec=100000,
+            )
+            alert = await _insert_finding(
+                session,
+                worker_id,
+                f"blackboard.entry_stale::{target}",
+                "open",
+                "self_resolve",
+                age_sec=10000,
+                payload={"entry_id": str(target)},
+            )
+    await BlackboardService().resolve_stale_alerts_for_terminal_targets(
+        stale_after_seconds=3600
+    )
+    async with get_session() as session:
+        assert await _status(session, alert) == "resolved"
 
 
 async def test_resolver_closes_when_target_terminal(worker_id):

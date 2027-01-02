@@ -27,6 +27,7 @@ def _make_sensor() -> TestCoverageSensor:
     w.post_report = AsyncMock()
     w.post_unavailable = AsyncMock()
     w.post_artifact_finding = AsyncMock()
+    w._close_could_not_look = AsyncMock()
     return w
 
 
@@ -47,6 +48,7 @@ async def test_scan_unavailable_posts_unavailable_not_allclear() -> None:
     sensor.post_report.assert_not_awaited()
     # The instrument-unavailable observation MUST be posted.
     sensor.post_unavailable.assert_awaited_once()
+    sensor._close_could_not_look.assert_not_awaited()
     call = sensor.post_unavailable.await_args
     assert "source root not found" in call.kwargs["reason"]
 

@@ -116,12 +116,12 @@ def test_list_delegated_findings():
     findings = [{"id": "f1"}, {"id": "f2"}]
 
     mock_service = MagicMock()
-    mock_service.list_delegated_findings = AsyncMock(return_value=findings)
+    mock_service.list_governor_inbox = AsyncMock(return_value=findings)
 
     with patch("api.v1.lane_routes.LaneService", return_value=mock_service):
         result = asyncio.run(list_delegated_findings(limit=10))
 
-    mock_service.list_delegated_findings.assert_awaited_once_with(limit=10)
+    mock_service.list_governor_inbox.assert_awaited_once_with(limit=10)
     assert result == {"count": 2, "findings": findings}
 
 

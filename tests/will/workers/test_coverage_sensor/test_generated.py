@@ -10,6 +10,7 @@ async def test_TestCoverageSensor_run() -> None:
     worker = TestCoverageSensor(core_context=None)
 
     worker.post_heartbeat = AsyncMock()
+    worker._close_could_not_look = AsyncMock()
     worker.post_report = AsyncMock()
     worker.post_unavailable = AsyncMock()
     worker.post_artifact_finding = AsyncMock()
@@ -69,6 +70,7 @@ def test_TestCoverageSensor() -> None:
             "body.services.service_registry.service_registry",
             mock_service_registry,
         ),
+        patch.object(TestCoverageSensor, "_close_could_not_look", new=AsyncMock()),
         patch.object(
             TestCoverageSensor, "post_heartbeat", new=AsyncMock()
         ) as mock_heartbeat,

@@ -24,6 +24,7 @@ from typing import TYPE_CHECKING
 
 from shared.logger import getLogger
 from shared.workers.base import Worker
+from will.autonomy.alarms import close_alarm, failure_reasons
 
 
 if TYPE_CHECKING:
@@ -77,7 +78,7 @@ class LlmPartitionMaintainerWorker(Worker):
             return
 
         if not result.ok:
-            errors = result.data.get("errors", [])
+            errors = failure_reasons(result.data)
             await self.post_finding(
                 "log.partition_maintenance.failed",
                 {
@@ -85,7 +86,7 @@ class LlmPartitionMaintainerWorker(Worker):
                     "severity": "high",
                     "message": (
                         "One or more llm_exchange_log partitions could not be created "
-                        f"({len(errors)} error(s)) — check DB connectivity (ADR-052)"
+                        f"({len(errors)} error(s)) — see the errors (ADR-052)"
                     ),
                 },
                 resolution_mechanism="human",
@@ -97,7 +98,7 @@ class LlmPartitionMaintainerWorker(Worker):
 
         created = result.data.get("created", [])
         skipped = result.data.get("skipped", [])
-        await self.post_report(
+        report_id = await self.post_report(
             "log.partition_maintenance.complete",
             {
                 "created": created,
@@ -106,6 +107,12 @@ class LlmPartitionMaintainerWorker(Worker):
                 "skipped_count": len(skipped),
                 "advance_months": result.data.get("advance_months", 3),
             },
+        )
+        await close_alarm(
+            "log.partition_maintenance.failed",
+            reason="a later maintenance run succeeded",
+            resolved_by=self.declaration_name,
+            evidence={"run_report_id": str(report_id)},
         )
         if created:
             logger.info(

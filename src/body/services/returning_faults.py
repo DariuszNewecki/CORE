@@ -89,6 +89,17 @@ _KEEPS_RETURNING = text(
     """
 )
 
+_STILL_RETURNING = text(
+    """
+    SELECT DISTINCT subject
+    FROM core.blackboard_entries
+    WHERE entry_type = 'finding'
+      AND subject = ANY(:subjects)
+      AND (status NOT IN ('resolved', 'abandoned', 'dry_run_complete', 'suppressed')
+           OR created_at > now() - make_interval(secs => :quiet))
+    """
+)
+
 
 @dataclass(frozen=True)
 # ID: 93cb2674-1ba8-4d3e-ac27-9280a3a1848b
@@ -214,6 +225,18 @@ async def find_returning_faults(
         repairs_seen=len(judged),
         repairs_waiting=len(waiting),
     )
+
+
+# ID: 5db4a6fe-9537-4dc4-8c79-b8368c3a73e0
+async def subjects_still_returning(
+    session: AsyncSession, subjects: list[str], *, quiet_sec: int
+) -> set[str]:
+    """Which of *subjects* are still a fault: one has an active finding, of any
+    sort, or it was posted again in the last *quiet_sec* seconds."""
+    rows = await session.execute(
+        _STILL_RETURNING, {"subjects": subjects, "quiet": quiet_sec}
+    )
+    return set(rows.scalars())
 
 
 def _rule(subject: str, payload: dict[str, Any]) -> str:

@@ -392,7 +392,11 @@ def test_post_artifact_finding():
         assert result == expected_uuid
         assert worker._cycle_post_count == 1
         mock_bb.post_artifact_finding.assert_awaited_once_with(
-            "finding", "sub.ns", "identity-value", {"key": "value"}
+            "finding",
+            "sub.ns",
+            "identity-value",
+            {"key": "value"},
+            resolution_mechanism="reaudit",
         )
 
 

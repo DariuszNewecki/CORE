@@ -5,8 +5,8 @@ Assisted Remediation Lane API endpoints (ADR-109 D1/D5, issue #652).
 
 Surfaces the delegated-finding work queue over HTTP so the external-agent
 contract (`core-admin lane`) can read what is waiting for human-gated
-remediation. A delegated finding is one parked at `status=indeterminate`
-with `resolution_mechanism=human` — the governor-inbox predicate.
+remediation. `GET /lane` lists the whole governor inbox, alarms included; the
+other routes take only the findings in it that a patch can solve.
 
 This module is intentionally thin: it routes through the Will-layer
 LaneService (API → Will), which delegates blackboard reads/writes to Body. It
@@ -68,27 +68,28 @@ class ProposeRequest(BaseModel):
 @router.get(
     "",
     response_model=LaneFindingListResponse,
-    summary="List delegated findings (the assisted-lane work queue)",
+    summary="List everything that waits for the governor (the inbox)",
     description=(
-        "Return findings delegated for human-gated remediation — the "
-        "Assisted Remediation Lane work queue. A delegated finding is one "
-        "at `status=indeterminate` with `resolution_mechanism=human` "
-        "(ADR-109). Ordered oldest-first; the `limit` query param caps the "
-        "response size. The context-bundle exporter (#653) will enrich each "
-        "entry later; for now the raw finding payload is returned."
+        "Return every finding that waits for the governor, one item per "
+        "subject, oldest first: `resolution_mechanism=human` and not closed, "
+        "so alarms too. `for_lane` says whether an item is work for the "
+        "Assisted Remediation Lane (ADR-109) or only for the governor; "
+        "`/lane/next`, `claim` and `propose` take lane work only. `copies` is "
+        "the number of rows of the subject, and `close_command` closes them "
+        "all. The `limit` query param caps the response size."
     ),
 )
 # ID: 602fbaff-134e-413a-ab19-c8fb9f23aa53
 async def list_delegated_findings(
-    limit: int = Query(50, ge=1, description="Max delegated findings to return."),
+    limit: int = Query(50, ge=1, description="Max items to return."),
 ) -> dict:
-    """List delegated findings awaiting assisted remediation.
+    """List what waits for the governor.
 
-    Routes through LaneService (Will), which reads the canonical
-    governor-inbox predicate. No action execution happens here — validation
+    Routes through LaneService (Will), which reads the one inbox definition
+    (``body.services.governor_inbox``). No action execution happens here — validation
     is decoupled and runs CLI-side (#652 gate-location decision).
     """
-    findings = await LaneService().list_delegated_findings(limit=limit)
+    findings = await LaneService().list_governor_inbox(limit=limit)
     return {
         "count": len(findings),
         "findings": findings,
@@ -120,8 +121,8 @@ async def next_delegated_finding() -> dict:
     response_model=LaneFindingWithBundle,
     summary="Get a single delegated finding with its context bundle",
     description=(
-        "Return one delegated finding by id (same governor-inbox predicate as "
-        "the list) enriched with the #653 context bundle — rule rationale, "
+        "Return one delegated finding by id (lane work only, not an alarm "
+        "from the list) enriched with the #653 context bundle — rule rationale, "
         "whether the rule is still in the active registry, and the "
         "remediation-map guidance. 404 if it is not a live lane item — already "
         "worked, resolved, or never delegated."

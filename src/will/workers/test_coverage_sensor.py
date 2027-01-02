@@ -50,6 +50,8 @@ from shared.workers.scheduled_worker import ScheduledWorker
 
 logger = getLogger(__name__)
 
+_UNAVAILABLE = "test_coverage_sensor.instrument_unavailable"
+
 # What TestRunnerSensor answers to a file that was handed on.
 _ANSWER_MISSING = "python::test.runner.missing::"
 _ANSWER_FAILURE = "python::test.runner.failure::"
@@ -108,11 +110,12 @@ class TestCoverageSensor(ScheduledWorker):
             uncovered = self._scan_uncovered_files(config)
         except InstrumentUnavailable as exc:
             await self.post_unavailable(
-                subject="test_coverage_sensor.instrument_unavailable",
+                subject=_UNAVAILABLE,
                 reason=str(exc),
             )
             logger.warning("TestCoverageSensor: coverage scan unavailable — %s", exc)
             return
+        await self._close_could_not_look()
 
         if not uncovered:
             await self.post_report(
@@ -214,6 +217,17 @@ class TestCoverageSensor(ScheduledWorker):
     # -------------------------------------------------------------------------
     # Blackboard helpers
     # -------------------------------------------------------------------------
+
+    async def _close_could_not_look(self) -> None:
+        """The scan works again: what said that it could not look is over."""
+        from body.services.service_registry import service_registry
+
+        svc = await service_registry.get_blackboard_service()
+        await svc.adjudicate_indeterminate_findings(
+            subject_prefix=_UNAVAILABLE,
+            current_violation_subjects=set(),
+            resolved_by="test_coverage_sensor",
+        )
 
     # ID: 6045bb50-ef1d-4c28-a6f1-8528937303fa
     async def _fetch_existing_subjects(self) -> set[str]:

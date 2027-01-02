@@ -303,12 +303,22 @@ class LaneFindingWithBundle(LaneFindingItem):
     bundle: LaneBundle
 
 
+# ID: 30145ff5-0d2b-4887-999a-5eb10b16ac25
+class GovernorInboxItem(LaneFindingItem):
+    """One subject that waits for the governor."""
+
+    status: str
+    copies: int
+    for_lane: bool
+    close_command: str
+
+
 # ID: fac60698-1614-4e2c-8f6b-0a805f7aa13c
 class LaneFindingListResponse(BaseModel):
-    """GET /v1/lane response — paginated delegated finding list."""
+    """GET /v1/lane response — what waits for the governor."""
 
     count: int
-    findings: list[LaneFindingItem]
+    findings: list[GovernorInboxItem]
 
 
 # ID: 1b2c3d4e-5f6a-4b7c-8d9e-0f1a2b3c4d5e

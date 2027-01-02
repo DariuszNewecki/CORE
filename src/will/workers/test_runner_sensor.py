@@ -55,6 +55,7 @@ _FAILED_TEST_PATTERN = re.compile(r"FAILED (tests/\S+)")
 _COVERAGE_CONSUMER_PREFIX = "python::test.coverage::"
 _MISSING_REAUDIT_PREFIX = "python::test.runner.missing"
 _FAILURE_REAUDIT_PREFIX = "python::test.runner.failure"
+_MISSING_DRAIN_UNAVAILABLE = "test_runner_sensor.missing_drain.instrument_unavailable"
 
 
 # ID: 3a7c9e1b-d4f2-4680-b8a5-6e0f2c3d5a19
@@ -127,6 +128,9 @@ class TestRunnerSensor(ScheduledWorker):
         # Fetch once per cycle; skip posting if the subject is already open.
         existing_missing = await svc.fetch_active_finding_subjects_by_prefix(
             f"{self._artifact_type}::{self._rule_namespace}.missing::%"
+        )
+        existing_failures = await svc.fetch_active_finding_subjects_by_prefix(
+            f"{_FAILURE_REAUDIT_PREFIX}::%"
         )
 
         for finding in findings:
@@ -204,12 +208,19 @@ class TestRunnerSensor(ScheduledWorker):
                 # Parse FAILED test names from output. Post under
                 # python::test.runner.failure with identity key
                 # `<test_file>::<test_name>` (ADR-091 D2).
-                failed_tests = _FAILED_TEST_PATTERN.findall(output)
+                # A failure that is active already says it: a second row
+                # would only be a copy (#1782). No FAILED line in the output
+                # is one failure without a name.
+                failed_tests = _FAILED_TEST_PATTERN.findall(output) or ["unknown"]
+                count_failed += len(failed_tests)
                 for test_name in failed_tests:
+                    identity = f"{test_file}::{test_name}"
+                    if f"{_FAILURE_REAUDIT_PREFIX}::{identity}" in existing_failures:
+                        continue
                     await self.post_artifact_finding(
                         artifact_type=self._artifact_type,
                         sub_namespace=f"{self._rule_namespace}.failure",
-                        identity_key_value=f"{test_file}::{test_name}",
+                        identity_key_value=identity,
                         payload={
                             "rule": f"{self._rule_namespace}.failure",
                             "file_path": source_file,
@@ -219,24 +230,6 @@ class TestRunnerSensor(ScheduledWorker):
                             "output": output[:2000],
                         },
                     )
-                    count_failed += 1
-
-                if not failed_tests:
-                    # exit_code != 0 but no FAILED pattern matched
-                    await self.post_artifact_finding(
-                        artifact_type=self._artifact_type,
-                        sub_namespace=f"{self._rule_namespace}.failure",
-                        identity_key_value=f"{test_file}::unknown",
-                        payload={
-                            "rule": f"{self._rule_namespace}.failure",
-                            "file_path": source_file,
-                            "source_file": source_file,
-                            "test_file": test_file,
-                            "test_name": "unknown",
-                            "output": output[:2000],
-                        },
-                    )
-                    count_failed += 1
             else:
                 count_passed += result.get("passed", 0)
                 # A passing test file can still leave public symbols untested
@@ -265,6 +258,14 @@ class TestRunnerSensor(ScheduledWorker):
                             },
                         )
                     count_missing += 1
+
+            # The file was just run: a failure of it that waits for the governor
+            # and is not in this run is gone (ADR-127), #1782.
+            await svc.adjudicate_indeterminate_findings(
+                subject_prefix=f"{_FAILURE_REAUDIT_PREFIX}::{test_file}",
+                current_violation_subjects=_still_failing(test_file, result),
+                resolved_by="test_runner_sensor",
+            )
 
             # Resolve the python::test.coverage entry regardless of pass/fail
             await svc.resolve_entries([entry_id])
@@ -352,7 +353,7 @@ class TestRunnerSensor(ScheduledWorker):
             uncovered = uncovered_source_files(self._repo_root, config)
         except InstrumentUnavailable as exc:
             await self.post_unavailable(
-                subject="test_runner_sensor.missing_drain.instrument_unavailable",
+                subject=_MISSING_DRAIN_UNAVAILABLE,
                 reason=str(exc),
             )
             logger.warning(
@@ -363,6 +364,12 @@ class TestRunnerSensor(ScheduledWorker):
             uncovered = None
 
         if uncovered is not None:
+            # The scan works again: what said that it could not look is over.
+            await bb_svc.adjudicate_indeterminate_findings(
+                subject_prefix=_MISSING_DRAIN_UNAVAILABLE,
+                current_violation_subjects=set(),
+                resolved_by="test_runner_sensor",
+            )
             missing_current = {f"{_MISSING_REAUDIT_PREFIX}::{src}" for src in uncovered}
 
             missing_reaudit = await bb_svc.adjudicate_awaiting_reaudit_findings(
@@ -466,25 +473,8 @@ class TestRunnerSensor(ScheduledWorker):
                 failure_current.update(quarantined_subjects)
                 continue
 
-            exit_code = result.get("exit_code", 1)
-            if exit_code == 0:
-                continue  # all green → leave out of current → resolved
-
-            output = result.get("output", "")
-            failed_test_names = set(_FAILED_TEST_PATTERN.findall(output))
-
-            for subject in quarantined_subjects:
-                # parts indices: 0=python, 1=test.runner.failure,
-                # 2=test_file, 3=test_name (ADR-091 D2)
-                parts = subject.split("::")
-                test_name = parts[3] if len(parts) >= 4 else "unknown"
-                if test_name == "unknown":
-                    # Original was posted as ::unknown when failures were
-                    # unparseable. If pytest still reports failure for the
-                    # file, the ::unknown subject remains "still failing".
-                    failure_current.add(subject)
-                elif test_name in failed_test_names:
-                    failure_current.add(subject)
+            still = _still_failing(test_file, result)
+            failure_current.update(still.intersection(quarantined_subjects))
 
         failure_reaudit = await bb_svc.adjudicate_awaiting_reaudit_findings(
             subject_prefix=_FAILURE_REAUDIT_PREFIX,
@@ -510,3 +500,16 @@ class TestRunnerSensor(ScheduledWorker):
                     "resolved_subjects": failure_reaudit["resolved_subjects"],
                 },
             )
+
+
+def _still_failing(test_file: str, result: dict[str, Any]) -> set[str]:
+    """The failure subjects that a run of *test_file* confirms.
+
+    A test name holds "::" itself (``tests/x.py::test_a``), so subjects are
+    compared whole and not by their parts. A run that fails keeps the failure
+    without a name alive.
+    """
+    if result.get("exit_code", 1) == 0:
+        return set()
+    names = [*_FAILED_TEST_PATTERN.findall(result.get("output", "")), "unknown"]
+    return {f"{_FAILURE_REAUDIT_PREFIX}::{test_file}::{name}" for name in names}

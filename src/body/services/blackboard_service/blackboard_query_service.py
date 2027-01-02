@@ -8,6 +8,11 @@ from typing import Any
 
 from sqlalchemy import text
 
+from body.services.governor_inbox import (
+    GOVERNOR_INBOX_ITEMS_SQL,
+    LANE_WORK,
+    inbox_item,
+)
 from shared.infrastructure.intent.operational_config import load_operational_config
 
 
@@ -385,6 +390,9 @@ class BlackboardQueryService:
                             'indeterminate'
                           )
                       AND entry_type IN ('finding', 'proposal')
+                      -- What waits for the governor is in the inbox; waiting
+                      -- for a person is not being stuck (#1713).
+                      AND resolution_mechanism IS DISTINCT FROM 'human'
                       AND subject NOT LIKE 'blackboard.entry_stale::%'
                       AND subject NOT LIKE 'worker.silent::%'
                       AND EXTRACT(EPOCH FROM (now() - last_seen_at)) >
@@ -494,34 +502,40 @@ class BlackboardQueryService:
             )
         return findings
 
+    # ID: 9db32d1c-638b-4b1d-9309-7a8d3c3e017d
+    async def fetch_governor_inbox(self, limit: int) -> list[dict[str, Any]]:
+        """Everything that waits for the governor, oldest first, one item per
+        subject (``body.services.governor_inbox``)."""
+        from body.services.service_registry import ServiceRegistry
+
+        async with ServiceRegistry.session() as session:
+            result = await session.execute(
+                text(
+                    f"SELECT * FROM ({GOVERNOR_INBOX_ITEMS_SQL}) AS items"
+                    " ORDER BY created_at ASC LIMIT :limit"
+                ),
+                {"limit": limit},
+            )
+            return [inbox_item(row) for row in result.fetchall()]
+
     # ID: 7a1656e3-2772-45f5-b07f-aaecc180919a
     async def fetch_delegated_findings(self, limit: int) -> list[dict[str, Any]]:
         """
-        Return up to *limit* delegated findings — the Assisted Remediation
-        Lane work queue (ADR-109 D1/D5, issue #652).
+        Return up to *limit* findings that the Assisted Remediation Lane may
+        hand out (ADR-109 D1/D5, issue #652), oldest first.
 
-        A delegated finding is the canonical governor-inbox predicate:
-        ``entry_type = 'finding' AND status = 'indeterminate' AND
-        resolution_mechanism = 'human'`` (post-ADR-091 D2 the machine-handled
-        reaudit queue lives under ``resolution_mechanism = 'reaudit'`` and is
-        deliberately excluded here). This is the SAME predicate
-        ``GOVERNOR_INBOX_SQL`` counts, so ``lane list`` cannot drift from the
-        dashboard inbox panel or the F-19 convergence operand.
-
-        Ordered oldest-first so the lane drains FIFO. Payload is always
-        returned as a dict.
+        ``LANE_WORK`` is the part of the governor inbox that a patch can solve;
+        alarms wait in the inbox only (``fetch_governor_inbox``).
         """
         from body.services.service_registry import ServiceRegistry
 
         async with ServiceRegistry.session() as session:
             result = await session.execute(
                 text(
-                    """
+                    f"""
                     SELECT id, subject, payload, created_at
                     FROM core.blackboard_entries
-                    WHERE entry_type = 'finding'
-                      AND status = 'indeterminate'
-                      AND resolution_mechanism = 'human'
+                    WHERE {LANE_WORK}
                     ORDER BY created_at ASC
                     LIMIT :limit
                     """
@@ -710,8 +724,8 @@ class BlackboardQueryService:
         Return a single delegated finding by id, or None if it is not a
         delegated finding (ADR-109 #652).
 
-        Same predicate as ``fetch_delegated_findings`` — ``entry_type='finding'
-        AND status='indeterminate' AND resolution_mechanism='human'`` — so a
+        Same predicate as ``fetch_delegated_findings`` (``LANE_WORK``), so an
+        alarm that waits for the governor, or a
         finding that has already been worked (deferred/resolved) or that was
         never delegated returns None. ``lane propose`` reads this to recover
         the finding's rule (for the validation gate and the proposal's
@@ -723,12 +737,10 @@ class BlackboardQueryService:
         async with ServiceRegistry.session() as session:
             result = await session.execute(
                 text(
-                    """
+                    f"""
                     SELECT id, subject, payload, created_at
                     FROM core.blackboard_entries
-                    WHERE entry_type = 'finding'
-                      AND status = 'indeterminate'
-                      AND resolution_mechanism = 'human'
+                    WHERE {LANE_WORK}
                       AND id = cast(:entry_id as uuid)
                     """
                 ),
@@ -822,10 +834,11 @@ class BlackboardQueryService:
 
     # ID: e1390924-1ead-490c-a548-3397a00f662f
     async def fetch_latest_finding_payloads(
-        self, subjects: list[str]
+        self, subjects: list[str], *, resolution_mechanism: str | None = None
     ) -> dict[str, dict[str, Any]]:
         """The payload of the newest finding per subject in *subjects*, in any
-        status; a subject without one is not in the answer."""
+        status (and with *resolution_mechanism*, when given); a subject without
+        one is not in the answer."""
         from body.services.service_registry import ServiceRegistry
 
         if not subjects:
@@ -837,10 +850,12 @@ class BlackboardQueryService:
                     SELECT DISTINCT ON (subject) subject, payload
                     FROM core.blackboard_entries
                     WHERE subject = ANY(:subjects) AND entry_type = 'finding'
+                      AND (cast(:mechanism as text) IS NULL
+                           OR resolution_mechanism = :mechanism)
                     ORDER BY subject, created_at DESC
                     """
                 ),
-                {"subjects": subjects},
+                {"subjects": subjects, "mechanism": resolution_mechanism},
             )
             return {row.subject: row.payload or {} for row in result.fetchall()}
 

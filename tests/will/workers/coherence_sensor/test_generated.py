@@ -41,6 +41,7 @@ async def test_CoherenceSensorWorker_run() -> None:
     )
     blackboard = MagicMock()
     blackboard.fetch_latest_finding_payloads = AsyncMock(return_value={})
+    blackboard.fetch_open_findings = AsyncMock(return_value=[])
     blackboard.adjudicate_indeterminate_findings = AsyncMock()
     registry = MagicMock()
     registry.get_blackboard_service = AsyncMock(return_value=blackboard)
@@ -59,6 +60,9 @@ async def test_CoherenceSensorWorker_run() -> None:
 
     worker.post_heartbeat.assert_awaited_once()
     worker.post_artifact_finding.assert_awaited_once()
+    post = worker.post_artifact_finding.await_args.kwargs
+    assert post["resolution_mechanism"] == "human"
+    assert post["payload"]["message"] == "a.rule in src/a.py came back 2 times."
     report = worker.post_report.await_args.kwargs["payload"]
     assert report == {
         "subjects_looked_at": 7,
@@ -66,6 +70,7 @@ async def test_CoherenceSensorWorker_run() -> None:
         "repairs_not_arrived": 1,
         "returning": 1,
         "posted": 1,
+        "closed": 0,
     }
 
 

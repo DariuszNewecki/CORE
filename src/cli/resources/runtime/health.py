@@ -29,7 +29,8 @@ from rich.panel import Panel
 from rich.table import Table
 from sqlalchemy import text
 
-from body.services.health_log_service import F19_CONVERGENCE_SQL, GOVERNOR_INBOX_SQL
+from body.services.governor_inbox import GOVERNOR_INBOX_SQL
+from body.services.health_log_service import F19_CONVERGENCE_SQL
 from cli.utils import async_command
 from shared.infrastructure.database.session_manager import get_session
 from shared.infrastructure.intent.operational_config import load_operational_config
@@ -544,8 +545,8 @@ async def _query_dashboard_data(session: Any, schedule_state: Any) -> dict[str, 
     # --- Panel 2: Governor Inbox ---
     # Reads GOVERNOR_INBOX_SQL — the SAME predicate ObserverWorker persists as the
     # F-19 governor-inbox backlog component (#563), so the dashboard number and the
-    # convergence operand cannot drift. Distinct `indeterminate`+`human` subjects
-    # (was: a raw row count over any-mechanism indeterminate findings).
+    # convergence operand cannot drift. Distinct subjects that wait for the
+    # governor, alarms included.
     inbox_row = (await session.execute(text(GOVERNOR_INBOX_SQL))).fetchone()
     approval_row = (
         await session.execute(

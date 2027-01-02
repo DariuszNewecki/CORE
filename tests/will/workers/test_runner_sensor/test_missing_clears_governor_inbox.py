@@ -31,7 +31,7 @@ async def test_covered_source_clears_its_delegated_missing_finding() -> None:
         registry.get_blackboard_service = AsyncMock(return_value=svc)
         await worker._adjudicate_test_quarantine({})
 
-    svc.adjudicate_indeterminate_findings.assert_awaited_once_with(
+    svc.adjudicate_indeterminate_findings.assert_any_await(
         subject_prefix="python::test.runner.missing",
         current_violation_subjects={
             "python::test.runner.missing::src/still_uncovered.py"

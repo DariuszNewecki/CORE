@@ -10,8 +10,8 @@ Covers:
 F-19 backlog vector (#563, governor call 2026-06-13): the convergence goal is
 re-anchored onto open-backlog *net trajectory*, evaluated as two components both
 flat-or-declining — machine backlog (`open_findings`, the open + reaudit-queue
-count) and governor-inbox backlog (`governor_inbox`, distinct `indeterminate` +
-`resolution_mechanism='human'` subjects). `governor_inbox` is persisted into
+count) and governor-inbox backlog (`governor_inbox`, the distinct subjects that
+wait for the governor: `body.services.governor_inbox`). `governor_inbox` is persisted into
 `system_health_log.payload` beside `flow_24h` so its 30-day trajectory is
 observable, not only the machine half ("persistence mirrors metric definition").
 See `.specs/planning/CORE-Operational-Completeness.md` §2.2 note (6).
@@ -25,6 +25,7 @@ from typing import Any
 
 from sqlalchemy import text
 
+from body.services.governor_inbox import GOVERNOR_INBOX_SQL
 from body.services.worker_registry_service import WorkerRegistryService
 from shared.infrastructure.bootstrap_registry import bootstrap_registry
 from shared.infrastructure.intent.law_roots import intent_root_for
@@ -66,7 +67,7 @@ WITH window_data AS (
         BOOL_OR(status = 'resolved' AND resolved_at >= :cutoff) AS resolved_in_window,
         BOOL_OR(status = 'abandoned' AND resolved_at >= :cutoff) AS abandoned_in_window,
         BOOL_OR(
-            status = 'open'
+            (status = 'open' AND resolution_mechanism IS DISTINCT FROM 'human')
             OR (status = 'indeterminate' AND resolution_mechanism = 'reaudit')
         ) AS is_open,
         MAX(CASE
@@ -93,23 +94,6 @@ SELECT
     ) AS stuck_24h,
     COUNT(*) FILTER (WHERE is_open) AS total_open
 FROM window_data
-"""
-
-# F-19 governor-inbox backlog (#563). Single source of truth — the convergence
-# operand persisted by ObserverWorker AND the live "Governor Inbox" dashboard
-# panel (`cli/resources/runtime/health.py`) read this SAME predicate, so the two
-# numbers cannot drift (mirrors the F19_CONVERGENCE_SQL single-source pattern).
-# COUNT(DISTINCT subject): the governor acts on a subject, not each recycled row.
-# `resolution_mechanism='human'` only: the reaudit queue is machine-handled and
-# already folded into open_findings, so it is not the governor's inbox.
-GOVERNOR_INBOX_SQL = """
-SELECT
-    COUNT(DISTINCT subject) AS governor_inbox,
-    MIN(created_at) AS oldest_delegate
-FROM core.blackboard_entries
-WHERE entry_type = 'finding'
-  AND status = 'indeterminate'
-  AND resolution_mechanism = 'human'
 """
 
 
@@ -155,7 +139,9 @@ class HealthLogService:
                     SELECT COUNT(DISTINCT subject) FROM core.blackboard_entries
                     WHERE entry_type = 'finding'
                       AND (
-                          status = 'open'
+                          -- what waits for the governor is counted below
+                          (status = 'open'
+                              AND resolution_mechanism IS DISTINCT FROM 'human')
                           OR (status = 'indeterminate'
                               AND resolution_mechanism = 'reaudit')
                       )
@@ -177,7 +163,8 @@ class HealthLogService:
                     """
                     SELECT COUNT(*) FROM core.blackboard_entries
                     WHERE (
-                          status = 'open'
+                          (status = 'open'
+                              AND resolution_mechanism IS DISTINCT FROM 'human')
                           OR (status = 'indeterminate'
                               AND resolution_mechanism = 'reaudit')
                       )

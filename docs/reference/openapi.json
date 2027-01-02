@@ -643,8 +643,8 @@
         "tags": [
           "Lane"
         ],
-        "summary": "List delegated findings (the assisted-lane work queue)",
-        "description": "Return findings delegated for human-gated remediation — the Assisted Remediation Lane work queue. A delegated finding is one at `status=indeterminate` with `resolution_mechanism=human` (ADR-109). Ordered oldest-first; the `limit` query param caps the response size. The context-bundle exporter (#653) will enrich each entry later; for now the raw finding payload is returned.",
+        "summary": "List everything that waits for the governor (the inbox)",
+        "description": "Return every finding that waits for the governor, one item per subject, oldest first: `resolution_mechanism=human` and not closed, so alarms too. `for_lane` says whether an item is work for the Assisted Remediation Lane (ADR-109) or only for the governor; `/lane/next`, `claim` and `propose` take lane work only. `copies` is the number of rows of the subject, and `close_command` closes them all. The `limit` query param caps the response size.",
         "operationId": "list_delegated_findings_v1_lane_get",
         "parameters": [
           {
@@ -654,11 +654,11 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
-              "description": "Max delegated findings to return.",
+              "description": "Max items to return.",
               "default": 50,
               "title": "Limit"
             },
-            "description": "Max delegated findings to return."
+            "description": "Max items to return."
           }
         ],
         "responses": {
@@ -713,7 +713,7 @@
           "Lane"
         ],
         "summary": "Get a single delegated finding with its context bundle",
-        "description": "Return one delegated finding by id (same governor-inbox predicate as the list) enriched with the #653 context bundle — rule rationale, whether the rule is still in the active registry, and the remediation-map guidance. 404 if it is not a live lane item — already worked, resolved, or never delegated.",
+        "description": "Return one delegated finding by id (lane work only, not an alarm from the list) enriched with the #653 context bundle — rule rationale, whether the rule is still in the active registry, and the remediation-map guidance. 404 if it is not a live lane item — already worked, resolved, or never delegated.",
         "operationId": "get_delegated_finding_v1_lane__finding_id__get",
         "parameters": [
           {
@@ -4726,6 +4726,72 @@
         "title": "GovernanceChainResponse",
         "description": "GET /v1/proposals/{id}/chain and /v1/findings/{id}/chain response.\n\nTraces a finding from detection through approval, execution, and file\nchanges. consequence is None when the proposal has not yet been executed."
       },
+      "GovernorInboxItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "subject": {
+            "type": "string",
+            "title": "Subject"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Payload"
+          },
+          "created_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created At"
+          },
+          "could_not_solve": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LaneCouldNotSolve"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "copies": {
+            "type": "integer",
+            "title": "Copies"
+          },
+          "for_lane": {
+            "type": "boolean",
+            "title": "For Lane"
+          },
+          "close_command": {
+            "type": "string",
+            "title": "Close Command"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "subject",
+          "payload",
+          "status",
+          "copies",
+          "for_lane",
+          "close_command"
+        ],
+        "title": "GovernorInboxItem",
+        "description": "One subject that waits for the governor."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5013,52 +5079,6 @@
         "title": "LaneCouldNotSolve",
         "description": "What CORE tried on a finding before its tries ran out, and why it fails."
       },
-      "LaneFindingItem": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "subject": {
-            "type": "string",
-            "title": "Subject"
-          },
-          "payload": {
-            "additionalProperties": true,
-            "type": "object",
-            "title": "Payload"
-          },
-          "created_at": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Created At"
-          },
-          "could_not_solve": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/LaneCouldNotSolve"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "subject",
-          "payload"
-        ],
-        "title": "LaneFindingItem",
-        "description": "A single delegated finding from the Assisted Remediation Lane."
-      },
       "LaneFindingListResponse": {
         "properties": {
           "count": {
@@ -5067,7 +5087,7 @@
           },
           "findings": {
             "items": {
-              "$ref": "#/components/schemas/LaneFindingItem"
+              "$ref": "#/components/schemas/GovernorInboxItem"
             },
             "type": "array",
             "title": "Findings"
@@ -5079,7 +5099,7 @@
           "findings"
         ],
         "title": "LaneFindingListResponse",
-        "description": "GET /v1/lane response — paginated delegated finding list."
+        "description": "GET /v1/lane response — what waits for the governor."
       },
       "LaneFindingWithBundle": {
         "properties": {

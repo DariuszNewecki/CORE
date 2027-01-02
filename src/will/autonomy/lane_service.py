@@ -70,13 +70,23 @@ class LaneService:
     which owns its own session. Mirrors ProposalService's delegation shape.
     """
 
+    # ID: 5f62839c-50d4-41f0-97de-b570d9c41f80
+    async def list_governor_inbox(self, limit: int = 50) -> list[dict[str, Any]]:
+        """Return everything that waits for the governor, one item per subject.
+
+        ``for_lane`` says whether an item is work for the lane or only for the
+        governor; ``next``, ``claim`` and ``propose`` take lane work only.
+        """
+        bb_service = await service_registry.get_blackboard_service()
+        items = await bb_service.fetch_governor_inbox(limit=limit)
+        return [_with_outcome(item) for item in items]
+
     # ID: 2a9692eb-9b24-448b-a1de-4cd586846289
     async def list_delegated_findings(self, limit: int = 50) -> list[dict[str, Any]]:
         """Return the delegated findings awaiting assisted remediation.
 
-        Delegates to the canonical governor-inbox predicate
-        (`indeterminate` + `human`) on the BlackboardService query layer, so
-        the lane queue cannot drift from the dashboard inbox panel.
+        The part of the governor inbox that a patch can solve (``LANE_WORK`` in
+        ``body.services.governor_inbox``); an alarm is not in it.
         """
         bb_service = await service_registry.get_blackboard_service()
         findings = await bb_service.fetch_delegated_findings(limit=limit)
@@ -86,7 +96,7 @@ class LaneService:
     async def get_delegated_finding(self, finding_id: str) -> dict[str, Any] | None:
         """Return a single delegated finding by id, or None if not a live lane item.
 
-        Same governor-inbox predicate as the list surface; a finding already
+        Same predicate as ``list_delegated_findings``; a finding already
         worked (deferred/resolved) or never delegated returns None.
         """
         bb_service = await service_registry.get_blackboard_service()
