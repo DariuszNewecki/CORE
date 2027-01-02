@@ -25,7 +25,15 @@ def test_repo_path_from_environment_moves_every_unset_root(
     assert s.REPO_PATH == tmp_path
     assert s.MIND == tmp_path / ".intent"
     assert s.SPECS == tmp_path / ".specs"
-    assert Path(s.CORE_ACTION_LOG_PATH) == tmp_path / "var" / "logs" / "actions.jsonl"
+
+
+def test_a_project_that_still_sets_the_removed_action_log_starts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("REPO_PATH", str(tmp_path))
+    monkeypatch.setenv("CORE_ACTION_LOG_PATH", "logs/actions.jsonl")
+    assert Settings().REPO_PATH == tmp_path
+    assert Settings(CORE_ACTION_LOG_PATH="logs/actions.jsonl").REPO_PATH == tmp_path
 
 
 # ID: 16128d1e-5063-4ffa-a258-d3b23d8e4bd3

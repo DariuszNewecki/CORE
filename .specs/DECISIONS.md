@@ -1281,7 +1281,7 @@ Enforced by: src/mind/coherence/checks/dispatch_parity.py, src/mind/logic/engine
 2026-07-02 · was `ADR-137-instrument-no-data-semantics-sanctuary-registry.md`  
 D1 — No-data guard in AuditViolationSensor; D2 — Sanctuary registry; D3 — Update SANCTUARY comments;
 D4 (future) — Graduate to a named rule.  
-Enforced by: src/shared/action_logger.py, src/will/workers/audit_violation_sensor.py
+Enforced by: src/will/workers/audit_violation_sensor.py
 
 ## ADR-138 — Prompt Governance and Authorship Integrity Enforcement Dispatch
 

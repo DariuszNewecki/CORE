@@ -13,7 +13,6 @@
           - "src/shared/infrastructure/validation/ruff_linter.py" # Linting infrastructure
           - "src/shared/infrastructure/git_service.py" # Git + ephemeral worktree sanctuary
           - "src/shared/infrastructure/context/cache.py" # Runtime cache infrastructure
-          - "src/shared/action_logger.py" # Bootstrap-tier: module-level singleton instantiated at import; append-mode action audit log; FileHandler has no append surface
           - "src/shared/infrastructure/storage/integrity_service.py" # Bootstrap-tier (circular): sibling of file_handler.py; SHA256 baseline writer validates governance, cannot depend on it
           - "src/cli/logic/byor.py" # BYOR CLI: shutil.rmtree on external project staging dir (outside CORE repo root); cannot route through FileHandler
           - "src/cli/logic/demo/isolation.py" # ADR-155 D3: writes run-identity marker + isolation-fingerprint records under CORE_DEMO_STATE_DIR (outside any repo root); FileHandler is repo-bound and refuses out-of-repo paths

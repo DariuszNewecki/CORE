@@ -42,7 +42,7 @@ def test_installed_release_falls_back_to_the_working_directory(
     assert configured_repo_root() == work
     settings = Settings()
     assert settings.REPO_PATH == work
-    assert not Path(settings.CORE_ACTION_LOG_PATH).is_relative_to(lib)
+    assert not Path(settings.MIND).is_relative_to(lib)
 
 
 # ID: 8aa6c5f9-1a59-4705-9b42-55eefd9803eb
