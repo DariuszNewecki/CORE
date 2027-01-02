@@ -1252,6 +1252,9 @@ Enforced by: src/body/atomic/build_test_for_symbol_action.py, src/body/atomic/bu
 D1 — adr_anchor field added to model.yaml manifest schema; D2 — New blocking rule:
 ai.prompt.governed_prompt_must_have_anchor; D3 — New reporting rule:
 ai.prompt.constitutional_grounding_section …  
+Amended 2027-01-02 (governor; D6, cause #1720): an installed release uses its own copy of CORE's
+prompts, never the one merged to main, and the drift alarm compares the prompts in use with that
+release's commit. The promotion is the review. Without a release, D6 holds as it was.  
 Enforced by: src/body/services/blackboard_service/blackboard_query_service.py,
   src/mind/logic/engines/artifact_gate.py, src/shared/ai/prompt_model.py (+1 more src/ files)
 
