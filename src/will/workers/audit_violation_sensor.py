@@ -60,6 +60,7 @@ from shared.workers.base import Worker
 from will.audit_violation.drain import drain_cleared_findings
 from will.audit_violation.filter import (
     filter_actionable_violations,
+    finding_identity,
     non_remediable_violations,
 )
 from will.audit_violation.normalizer import normalize_audit_findings
@@ -410,14 +411,17 @@ class AuditViolationSensor(Worker):
         escalated = 0
         for v in delegated:
             rule_id = v.get("rule_id", self._rule_namespace)
-            subject = f"{artifact_type_id}::{rule_id}::{v['file_path']}"
-            if subject in existing:
+            identity = finding_identity(v)
+            subject = f"{artifact_type_id}::{rule_id}::{identity}"
+            # The path alone: a decision from before each had its own subject.
+            if existing & {subject, f"{artifact_type_id}::{rule_id}::{v['file_path']}"}:
                 continue
+            existing.add(subject)
             suffix = Path(v["file_path"]).suffix or "extension-less"
             entry_id = await self.post_artifact_finding(
                 artifact_type=artifact_type_id,
                 sub_namespace=rule_id,
-                identity_key_value=v["file_path"],
+                identity_key_value=identity,
                 payload={
                     "rule_namespace": self._rule_namespace,
                     "rule": rule_id,

@@ -19,6 +19,7 @@ from mind.logic.engines.exclusion_gate import (
     _repo_files,
     find_dead_excludes,
 )
+from shared.config import settings
 from shared.path_resolver import PathResolver
 
 
@@ -154,6 +155,20 @@ def test_repo_files_prunes_structural_dirs_but_keeps_hidden_intent(
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("")
     assert sorted(_repo_files(tmp_path)) == [".intent/META/x.json", "src/a.py"]
+
+
+def test_repo_files_finds_the_law_beside_the_clone(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An installed CORE: an exclude that names a law file matches it."""
+    clone, law = tmp_path / "clone", tmp_path / "law"
+    for path in (clone / "src/a.py", law / ".intent/META/x.json", law / ".specs/y.md"):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+    monkeypatch.setattr(settings, "REPO_PATH", clone)
+    monkeypatch.setattr(settings, "MIND", law / ".intent")
+    monkeypatch.setattr(settings, "SPECS", law / ".specs")
+    assert _repo_files(clone) == [".intent/META/x.json", ".specs/y.md", "src/a.py"]
 
 
 async def test_unknown_check_type_is_refused() -> None:
