@@ -36,6 +36,9 @@ This project follows **Keep a Changelog** and **Semantic Versioning**, but with 
 - **A style fault in an order's independent test no longer ends the order after the change is paid for (#1784).** The test is
   now put in shape and checked by ruff before it is used. What ruff can't fix safely goes back to the AI that wrote the test,
   for its one second try. If ruff can't run, the order ends and says so.
+- **An item that waits for you closes when its own cause is gone.** Several faults on one path shared one item, so a solved one
+  stayed as long as any other was there. Each now has its own. An installed CORE also no longer reports an exception in the
+  rules as useless when it names a rule file that lies beside the code.
 - **A prompt that does not fit the model is no longer cut in silence (#1762).** Ollama used its default window, dropped what did
   not fit, and reported no error. CORE now asks for the window it needs. If the model can't hold the prompt and the answer,
   nothing is sent, and CORE says how much is needed, how much the model has, and what to do. `llm-resources setup` and `check`

@@ -24,6 +24,7 @@ from __future__ import annotations
 from typing import Any
 
 from shared.logger import getLogger
+from will.audit_violation.filter import finding_identity
 
 
 logger = getLogger(__name__)
@@ -50,13 +51,13 @@ async def drain_cleared_findings(
     # adjudicate without a second evaluation pass.
     #
     # ADR-091 D2 canonical subject format applies: subjects emitted by
-    # this sensor are `<artifact_type>::<rule_id>::<file_path>` and the
+    # this sensor are `<artifact_type>::<rule_id>::<identity>` and the
     # reaudit drain scopes by `<artifact_type>::<rule_namespace>`.
     # Delegated violations still hold, so they count as current: otherwise
     # the indeterminate drain below would resolve each delegated finding
     # the cycle after it was escalated, and the sensor would re-post it.
     current_subjects = {
-        f"{artifact_type_id}::{v.get('rule_id', rule_namespace)}::{v['file_path']}"
+        f"{artifact_type_id}::{v.get('rule_id', rule_namespace)}::{finding_identity(v)}"
         for v in current_violations
     }
     reaudit = await bb_svc.adjudicate_awaiting_reaudit_findings(

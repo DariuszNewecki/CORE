@@ -31,9 +31,12 @@ list. No IO, no side effects beyond debug logging.
 
 from __future__ import annotations
 
+import hashlib
+import re
 from typing import Any
 
 from shared.logger import getLogger
+from shared.models.audit_models import EvidenceClass
 
 
 logger = getLogger(__name__)
@@ -147,3 +150,24 @@ def non_remediable_violations(
         if not is_autonomously_remediable_target(file_path):
             delegated.append(v)
     return delegated
+
+
+# ID: 2ed3f0c6-58b7-4c19-a4de-91b60c7f35a8
+def finding_identity(violation: dict[str, Any]) -> str:
+    """The last part of a finding's subject: what makes it this finding.
+
+    A Python file is repaired as a whole, so the file is enough. What waits for
+    the governor is decided one by one: a rule can have several violations on
+    one path (every exclude entry is filed under the mappings folder), and under
+    one subject a solved one stays open as long as any other is there. So the
+    message counts too, without its line numbers. Not for an AI's judgement: its
+    words differ each time.
+    """
+    file_path = str(violation["file_path"])
+    if (
+        is_autonomously_remediable_target(file_path)
+        or violation.get("evidence_class") != EvidenceClass.PROVEN.value
+    ):
+        return file_path
+    message = re.sub(r"(?i)\blines? \d+", "line", str(violation.get("message") or ""))
+    return f"{file_path}::{hashlib.sha256(message.encode()).hexdigest()[:12]}"

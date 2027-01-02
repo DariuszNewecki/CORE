@@ -41,6 +41,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from shared.infrastructure.intent.law_roots import law_path
 from shared.logger import getLogger
 from shared.models import AuditFinding, AuditSeverity
 
@@ -207,7 +208,7 @@ async def _none_violate(
 ) -> bool:
     """True only if every file was probed and found clean."""
     for rel in files:
-        verdict = await probe(rule, repo_root / rel)
+        verdict = await probe(rule, law_path(repo_root, rel))
         if verdict is not False:
             return False
     return True
@@ -217,13 +218,20 @@ def _repo_files(repo_root: Path) -> list[str]:
     """Every file under ``repo_root`` (repo-relative POSIX), structural dirs pruned.
 
     Same prune set as the audit walker (ADR-076 D5); deliberately no
-    rule-scope filter, since an exclude may name files no rule walks.
+    rule-scope filter, since an exclude may name files no rule walks. The law
+    is walked where it lives: in an installed CORE that is beside the clone.
     """
     from mind.governance.audit_context import _STRUCTURAL_DIR_PARTS
 
-    files: list[str] = []
-    for dirpath, dirnames, filenames in os.walk(repo_root):
-        dirnames[:] = [d for d in dirnames if d not in _STRUCTURAL_DIR_PARTS]
-        rel_dir = Path(dirpath).relative_to(repo_root)
-        files.extend((rel_dir / name).as_posix() for name in filenames)
-    return files
+    roots = [(Path(), repo_root)]
+    for name in (".intent", ".specs"):
+        root = law_path(repo_root, name)
+        if root != repo_root / name:
+            roots.append((Path(name), root))
+    files: set[str] = set()
+    for prefix, root in roots:
+        for dirpath, dirnames, filenames in os.walk(root):
+            dirnames[:] = [d for d in dirnames if d not in _STRUCTURAL_DIR_PARTS]
+            rel_dir = prefix / Path(dirpath).relative_to(root)
+            files.update((rel_dir / name).as_posix() for name in filenames)
+    return sorted(files)

@@ -39,7 +39,7 @@ async def normalize_audit_findings(
     return normalized violation dicts.
 
     Each returned dict has keys: file_path, line_number, message,
-    severity, rule_id, context. When the auditor emits a finding without
+    severity, rule_id, context, evidence_class. When the auditor emits a finding without
     a real file_path (symbol-pair findings, project-scope findings),
     this function attempts a fallback recovery via context.symbol_a and
     auditor_context.symbols_map; if no path can be recovered, it
@@ -68,6 +68,7 @@ async def normalize_audit_findings(
             line_number = finding.get("line_number")
             rule_id = finding.get("check_id", rule_namespace)
             ctx = finding.get("context", {})
+            evidence = finding.get("evidence_class")
         else:
             file_path = getattr(finding, "file_path", None)
             message = getattr(finding, "message", "")
@@ -75,6 +76,7 @@ async def normalize_audit_findings(
             line_number = getattr(finding, "line_number", None)
             rule_id = getattr(finding, "check_id", rule_namespace)
             ctx = getattr(finding, "context", {}) or {}
+            evidence = getattr(finding, "evidence_class", None)
 
         if not file_path:
             symbol_a = ctx.get("symbol_a", "")
@@ -102,6 +104,7 @@ async def normalize_audit_findings(
                 "severity": severity,
                 "rule_id": rule_id,
                 "context": ctx,
+                "evidence_class": getattr(evidence, "value", evidence),
             }
         )
 
