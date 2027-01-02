@@ -252,3 +252,186 @@ def test_ActionExecutor():
         assert res.data["action_ok"] is True
 
     asyncio.run(run_all())
+
+
+from shared.governance_token import authorize_execution
+
+
+# ID: 77b0d72a-079c-46c5-8ec8-15e1ec335099
+def test_ActionExecutor_execute():
+    # Build a real ActionExecutor without invoking the heavy __init__ side effects
+    executor = ActionExecutor.__new__(ActionExecutor)
+    executor.core_context = MagicMock()
+
+    # ---------------- Failure 1: action not found ----------------
+    registry = MagicMock()
+    registry.get.return_value = None
+    registry.list_all.return_value = []
+    executor.registry = registry
+
+    with authorize_execution("action.execute"):
+        res = asyncio.run(executor.execute("action.execute"))
+
+    assert res.ok is False
+    assert "Action not found" in res.data["error"]
+
+    # ---------------- Failure 2: unregistered artifact_type ----------------
+    defined_definition = SimpleNamespace(
+        action_id="test.action",
+        category=SimpleNamespace(value="read"),
+        impact_level="read",
+        artifact_type=("weird.artifact",),
+        executor=AsyncMock(return_value={"x": 1}),
+    )
+    registry.get.return_value = defined_definition
+    registry.list_all.return_value = [defined_definition]
+
+    intent_repo = MagicMock()
+    intent_repo.list_artifact_types.return_value = []
+    with patch(
+        "body.atomic.executor.get_intent_repository",
+        return_value=intent_repo,
+    ):
+        with authorize_execution("test.action"):
+            res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert "unregistered artifact_type" in res.data["error"]
+
+    # Definition without artifact_type bypasses the F-43 registry-coupling check
+    clean_definition = SimpleNamespace(
+        action_id="test.action",
+        category=SimpleNamespace(value="read"),
+        impact_level="read",
+        artifact_type=(),
+        executor=AsyncMock(return_value={"x": 1}),
+    )
+    registry.get.return_value = clean_definition
+    registry.list_all.return_value = [clean_definition]
+
+    # Set up the rest of the executor collaborators
+    executor._validate_policies = AsyncMock(
+        return_value={"ok": False, "reason": "nope"}
+    )
+    executor._check_authorization = MagicMock(return_value={"authorized": True})
+    executor._pre_execute_hooks = AsyncMock()
+    executor._post_execute_hooks = AsyncMock()
+    executor._prepare_params = MagicMock(return_value={})
+    executor._sandbox = MagicMock()
+    executor._sandbox.build_execution_context.return_value = (MagicMock(), None)
+
+    # ---------------- Failure 3: policy validation failure ----------------
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value=None,
+    ):
+        with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+            MockAudit.return_value.record = AsyncMock(return_value=None)
+            with authorize_execution("test.action"):
+                res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert "Policy validation failed" in res.data["error"]
+
+    # ---------------- Failure 4: authorization failed ----------------
+    executor._validate_policies = AsyncMock(return_value={"ok": True})
+    executor._check_authorization = MagicMock(return_value={"authorized": False})
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value=None,
+    ):
+        with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+            MockAudit.return_value.record = AsyncMock(return_value=None)
+            with authorize_execution("test.action"):
+                res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert "Authorization failed" in res.data["error"]
+
+    # ---------------- Failure 5: physical containment violation ----------------
+    executor._check_authorization = MagicMock(return_value={"authorized": True})
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value="escape detected",
+    ):
+        with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+            MockAudit.return_value.record = AsyncMock(return_value=None)
+            with authorize_execution("test.action"):
+                res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert res.data["error"] == "Physical containment violation"
+
+    # ---------------- Failure 6: exception raised by the action ----------------
+    failing_definition = SimpleNamespace(
+        action_id="test.action",
+        category=SimpleNamespace(value="read"),
+        impact_level="read",
+        artifact_type=(),
+        executor=AsyncMock(side_effect=RuntimeError("boom")),
+    )
+    registry.get.return_value = failing_definition
+    registry.list_all.return_value = [failing_definition]
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value=None,
+    ):
+        with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+            MockAudit.return_value.record = AsyncMock(return_value=None)
+            with authorize_execution("test.action"):
+                res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert res.data["error"] == "boom"
+    assert res.data["error_type"] == "RuntimeError"
+
+    # ---------------- Failure 7: audit record lost ----------------
+    ok_definition = SimpleNamespace(
+        action_id="test.action",
+        category=SimpleNamespace(value="read"),
+        impact_level="read",
+        artifact_type=(),
+        executor=AsyncMock(return_value={"x": 1}),
+    )
+    registry.get.return_value = ok_definition
+    registry.list_all.return_value = [ok_definition]
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value=None,
+    ):
+        with patch(
+            "body.atomic.executor._validate_action_result",
+            side_effect=lambda aid, rr: ActionResult(
+                action_id=aid,
+                ok=True,
+                data=rr if isinstance(rr, dict) else {"value": rr},
+                duration_sec=0.01,
+            ),
+        ):
+            with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+                MockAudit.return_value.record = AsyncMock(
+                    return_value="audit write failed"
+                )
+                with authorize_execution("test.action"):
+                    res = asyncio.run(executor.execute("test.action"))
+    assert res.ok is False
+    assert res.data["error"] == "audit write failed"
+    assert res.data["error_type"] == "AuditRecordLost"
+    assert res.data["action_ok"] is True
+    assert res.data["x"] == 1
+
+    # ---------------- Normal execution path ----------------
+    with patch(
+        "body.atomic.executor._check_physical_containment",
+        return_value=None,
+    ):
+        with patch(
+            "body.atomic.executor._validate_action_result",
+            side_effect=lambda aid, rr: ActionResult(
+                action_id=aid,
+                ok=True,
+                data=rr if isinstance(rr, dict) else {"value": rr},
+                duration_sec=0.01,
+            ),
+        ):
+            with patch("body.atomic.executor.ActionAuditRecorder") as MockAudit:
+                MockAudit.return_value.record = AsyncMock(return_value=None)
+                with authorize_execution("test.action"):
+                    res = asyncio.run(executor.execute("test.action", write=True))
+    assert res.ok is True
+    assert res.data == {"x": 1}
