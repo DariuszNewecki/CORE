@@ -19,6 +19,12 @@ from shared.action_types import ActionResult
 from will.workers.llm_partition_archiver import LlmPartitionArchiverWorker
 
 
+@pytest.fixture(autouse=True)
+def _no_alarm_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Closing needs a database: tests/will/workers/test_alarms_close_themselves.py."""
+    monkeypatch.setattr("will.workers.llm_partition_archiver.close_alarm", AsyncMock())
+
+
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
 

@@ -48,6 +48,12 @@ async def test_LlmPartitionArchiverWorker_run() -> None:
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _no_alarm_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Closing needs a database: tests/will/workers/test_alarms_close_themselves.py."""
+    monkeypatch.setattr("will.workers.llm_partition_archiver.close_alarm", AsyncMock())
+
+
 @pytest.mark.asyncio
 # ID: a86b962d-eb68-46f9-bf16-c1b599cd916a
 async def test_LlmPartitionArchiverWorker() -> None:
