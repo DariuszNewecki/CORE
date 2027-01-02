@@ -16,7 +16,8 @@ Blocking semantics per sub-phase:
   CanaryValidationPhase  — import integrity gate is BLOCKING, including
                            when the check cannot run (fail-closed);
                            test failures are ADVISORY
-  SandboxValidationPhase — test failures are ADVISORY (phase returns ok=True)
+  SandboxValidationPhase — BLOCKING (a failed sandbox validation, or one that
+                           ran no tests, fails the audit)
   StyleCheckPhase        — style errors are BLOCKING; warnings are advisory
 """
 
@@ -58,8 +59,8 @@ class AuditPhase:
     active workflow type. Aggregates results and enforces blocking
     semantics: if any blocking sub-phase fails, the audit fails.
 
-    Advisory failures (canary test failures, sandbox test failures) are
-    recorded but do not block the workflow.
+    Advisory failures (canary test failures) are recorded but do not block
+    the workflow. Sandbox validation failures are blocking.
     """
 
     def __init__(self, core_context: CoreContext):
@@ -110,18 +111,23 @@ class AuditPhase:
                 # A check that could not run blocks too: unknown is not a pass (#904).
                 import_unavailable = result.data.get("import_check_unavailable", False)
                 is_style = sub_phase_name == "style_check"
+                # Sandbox validation is blocking: a failing or empty sandbox
+                # stage must fail the audit rather than being advisory (#1680).
+                is_sandbox = sub_phase_name == "sandbox_validation"
 
-                if import_failed or import_unavailable or is_style:
-                    # Hard block — import integrity and style errors are constitutional
+                if import_failed or import_unavailable or is_style or is_sandbox:
+                    # Hard block — import integrity, style errors and sandbox
+                    # validation failures are constitutional
+                    reason = result.error or result.data.get("reason") or "failed"
                     logger.error(
                         "❌ AUDIT: sub-phase '%s' BLOCKED workflow: %s",
                         sub_phase_name,
-                        result.error,
+                        reason,
                     )
                     return PhaseResult(
                         name="audit",
                         ok=False,
-                        error=f"{sub_phase_name} blocked: {result.error}",
+                        error=f"{sub_phase_name} blocked: {reason}",
                         data=aggregated_data,
                         duration_sec=time.time() - start,
                     )
