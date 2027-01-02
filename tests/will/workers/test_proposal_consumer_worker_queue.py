@@ -15,6 +15,14 @@ from tests.will.workers.test_proposal_consumer_worker_lifecycle_gating import (
 from will.workers import proposal_consumer_worker as module
 
 
+@pytest.fixture(autouse=True)
+def _no_alarm_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Closing needs a database: tests/will/workers/test_alarms_close_themselves.py."""
+    monkeypatch.setattr(
+        "will.workers.proposal_consumer_worker._close_spend_cap_alarms", AsyncMock()
+    )
+
+
 def _p(pid: str, authority: str = "risk_classification.safe_auto_approval", **kw):
     fields = {
         "proposal_id": pid,

@@ -2,7 +2,17 @@ from __future__ import annotations
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import pytest
+
 from will.workers.llm_partition_maintainer import LlmPartitionMaintainerWorker
+
+
+@pytest.fixture(autouse=True)
+def _no_alarm_to_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Closing needs a database: tests/will/workers/test_alarms_close_themselves.py."""
+    monkeypatch.setattr(
+        "will.workers.llm_partition_maintainer.close_alarm", AsyncMock()
+    )
 
 
 # ID: 17e70d78-c6b2-474a-bb31-9745051ba972
