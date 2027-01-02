@@ -189,3 +189,157 @@ def test_SymbolExtractor(tmp_path):
     assert gen_res.ok is False
     assert gen_res.data["error"] == "boom"
     failing._extract_symbols.assert_called_once()
+
+
+from pathlib import Path
+from unittest.mock import patch
+
+import pytest
+
+
+@pytest.mark.asyncio
+# ID: 7e1aad8e-7809-427d-8e26-7db436ce5695
+async def test_SymbolExtractor_execute(tmp_path):
+    # --- Setup helper: a CoreContext-like object with a git_service exposing repo_path ---
+    # ID: 14869407-f9c3-4926-a8f2-d2fbf9a77bc2
+    def make_context(repo_root: Path):
+        ctx = MagicMock()
+        ctx.git_service = MagicMock()
+        ctx.git_service.repo_path = repo_root
+        return ctx
+
+    extractor = SymbolExtractor()
+
+    # Extractors are often protocol/component objects with attributes; ensure needed attrs exist.
+    if not hasattr(extractor, "component_id"):
+        extractor.component_id = "symbol_extractor"
+    if not hasattr(extractor, "phase"):
+        extractor.phase = "analyze"
+
+    # --- Case 1: No context / no git_service -> fail fast error ---
+    ext_no_ctx = SymbolExtractor(context=None)
+    if not hasattr(ext_no_ctx, "component_id"):
+        ext_no_ctx.component_id = "symbol_extractor"
+    if not hasattr(ext_no_ctx, "phase"):
+        ext_no_ctx.phase = "analyze"
+
+    res_none = await ext_no_ctx.execute("foo.py")
+    assert res_none.ok is False
+    assert res_none.confidence == 0.0
+    assert "CoreContext" in res_none.data["error"]
+    assert "git_service" in res_none.data["error"]
+
+    ext_no_git = SymbolExtractor(context=MagicMock(git_service=None))
+    if not hasattr(ext_no_git, "component_id"):
+        ext_no_git.component_id = "symbol_extractor"
+    if not hasattr(ext_no_git, "phase"):
+        ext_no_git.phase = "analyze"
+    res_no_git = await ext_no_git.execute("foo.py")
+    assert res_no_git.ok is False
+    assert res_no_git.confidence == 0.0
+    assert "git_service" in res_no_git.data["error"]
+
+    # --- Case 2: File not found ---
+    ctx = make_context(tmp_path)
+    extractor.context = ctx
+    res_missing = await extractor.execute("does_not_exist.py")
+    assert res_missing.ok is False
+    assert res_missing.confidence == 0.0
+    assert "File not found" in res_missing.data["error"]
+
+    # --- Case 3: Test file short-circuit (ok=True, skipped) ---
+    test_file = tmp_path / "test_something.py"
+    test_file.write_text("def test_x():\n    pass\n", encoding="utf-8")
+    res_test = await extractor.execute("test_something.py")
+    assert res_test.ok is True
+    assert res_test.confidence == 1.0
+    assert res_test.data.get("skipped") is True
+    assert res_test.data.get("reason") == "is_test_file"
+    assert res_test.data.get("symbols") == []
+
+    test_file2 = tmp_path / "mod_test.py"
+    test_file2.write_text("def test_y():\n    pass\n", encoding="utf-8")
+    res_test2 = await extractor.execute("mod_test.py")
+    assert res_test2.ok is True
+    assert res_test2.data.get("skipped") is True
+    assert res_test2.data.get("reason") == "is_test_file"
+
+    # --- Case 4: Syntax error handled ---
+    bad_file = tmp_path / "bad.py"
+    bad_file.write_text("def broken(:\n    pass\n", encoding="utf-8")
+    res_syntax = await extractor.execute("bad.py")
+    assert res_syntax.ok is False
+    assert res_syntax.confidence == 0.0
+    assert "Syntax error" in res_syntax.data["error"]
+
+    # --- Case 5: Generic exception in read_text handled, logged ---
+    # Create a valid path that exists but make read_text raise.
+    err_file = tmp_path / "boom.py"
+    err_file.write_text("x = 1\n", encoding="utf-8")
+
+    with patch.object(Path, "read_text", side_effect=RuntimeError("read boom")):
+        with patch("body.analyzers.symbol_extractor.logger") as mock_logger:
+            res_err = await extractor.execute("boom.py")
+            assert res_err.ok is False
+            assert res_err.confidence == 0.0
+            assert res_err.data["error"] == "read boom"
+            mock_logger.error.assert_called_once()
+
+    # --- Case 6: Normal extraction ---
+    good_file = tmp_path / "good.py"
+    good_file.write_text(
+        "class MyClass:\n"
+        "    def method(self):\n"
+        "        return 1\n"
+        "\n"
+        "def public_func():\n"
+        "    return 2\n"
+        "\n"
+        "def _private_func():\n"
+        "    return 3\n",
+        encoding="utf-8",
+    )
+
+    # Patch internal extraction to return deterministic symbol objects so we can assert counts.
+    class _Sym:
+        def __init__(self, name, type_, is_public):
+            self.name = name
+            self.type = type_
+            self.is_public = is_public
+            self.__dict__ = {
+                "name": name,
+                "type": type_,
+                "is_public": is_public,
+            }
+
+    fake_symbols = [
+        _Sym("MyClass", "class", True),
+        _Sym("method", "function", True),
+        _Sym("public_func", "function", True),
+        _Sym("_private_func", "function", False),
+    ]
+
+    with patch.object(
+        extractor, "_extract_symbols", return_value=fake_symbols
+    ) as mock_extract:
+        res_ok = await extractor.execute("good.py", include_private=True)
+        assert mock_extract.called is True
+        assert mock_extract.call_args[0][2] is True  # include_private passed through
+
+    assert res_ok.ok is True
+    assert res_ok.confidence == 1.0
+    assert res_ok.next_suggested == "test_strategist"
+    assert res_ok.data["total_count"] == 4
+    assert res_ok.data["public_count"] == 3
+    assert res_ok.data["class_count"] == 1
+    assert res_ok.data["function_count"] == 3  # total - class_count
+    assert len(res_ok.data["symbols"]) == 4
+    assert res_ok.data["symbols"][0]["name"] == "MyClass"
+    assert res_ok.metadata["file_path"] == "good.py"
+    assert "Discovered 4 structural symbols in good.py" == res_ok.metadata["rationale"]
+    assert res_ok.metadata["extraction_context"] == {
+        "file": "good.py",
+        "total_found": 4,
+        "public_api_count": 3,
+    }
+    assert res_ok.duration_sec >= 0.0
