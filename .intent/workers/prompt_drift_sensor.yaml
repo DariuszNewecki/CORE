@@ -4,7 +4,7 @@ kind: worker
 metadata:
   id: workers.prompt_drift_sensor
   title: Prompt Drift Sensor
-  version: "1.0.0"
+  version: "1.1.0"
   authority: policy
   status: active
 
@@ -14,12 +14,12 @@ identity:
 
 mandate:
   responsibility: >
-    Hash the content of every governed AI prompt (listed in
-    .intent/enforcement/config/governed_prompts.yaml) each cycle, compare
-    against the persisted baseline, and post a prompt::drift::<name> finding
-    for any prompt whose system.txt or user.txt changed. Posts a baseline
-    report each cycle so restart does not cause false-drift alerts.
-    Governed by ADR-134 D6.
+    Hash every governed AI prompt (governed_prompts.yaml) each cycle, compare
+    with the stored baseline, and post a prompt::drift::<name> finding for a
+    changed one. In an installed release, compare CORE's own prompts in use
+    with the release's commit: the same text was approved with its promotion
+    and closes the finding, another text is a finding, and a release that
+    cannot be read approves nothing. ADR-134 D6.
   phase: audit
   permitted_tools: []
   approval_required: false
